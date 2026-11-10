@@ -17,6 +17,7 @@
     "d1:tayang": "wrangler d1 execute dashboard-pipeline --remote --file=./schema.sql && wrangler d1 execute dashboard-pipeline --remote --file=./seed.sql"
   },
   "devDependencies": {
+    "playwright": "^1.56.0",
     "wrangler": "^4.42.0"
   },
   "allowScripts": {
