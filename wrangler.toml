@@ -12,7 +12,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "dashboard-pipeline"
-database_id = "ISI_SETELAH_D1_DIBUAT"
+database_id = "6ae383b9-75bc-4d18-ba12-a02d5574019f"
 
 [observability]
 enabled = true
