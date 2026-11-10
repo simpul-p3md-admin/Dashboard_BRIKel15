@@ -1,0 +1,241 @@
+/* Inti: pemanggilan API, kerangka layar, dan komponen tampilan bersama. */
+'use strict';
+
+const S = { token: localStorage.getItem('dpp_token') || '', saya: null, layar: 'ringkasan', data: {} };
+
+/* ---------- API: POST /api {fn,args,token} ---------- */
+async function api(fn, ...args) {
+  const bar = document.createElement('div'); bar.id = 'loading'; document.body.appendChild(bar);
+  try {
+    const r = await fetch('/api', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ fn, args, token: S.token }),
+    });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'Gagal');
+    return j.hasil;
+  } finally { bar.remove(); }
+}
+
+/* ---------- utilitas ---------- */
+const E = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (s) => document.querySelector(s);
+const angka = (n, d = 0) => n === null || n === undefined || Number.isNaN(n) ? '—'
+  : Number(n).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+const tanggalID = (t) => !t ? '—' : new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+const inisial = (n) => (n || '?').split(' ').slice(0, 2).map(x => x[0]).join('').toUpperCase();
+
+function toast(pesan, salah) {
+  const t = $('#toast'); t.textContent = pesan; t.className = 'show' + (salah ? ' err' : '');
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = ''), 2800);
+}
+
+/* ---------- komponen bersama ---------- */
+const BADGE_CONTOH = '<span class="tcontoh">[contoh]</span>';
+
+/* Pita status data — tiap layar wajib punya (brief bagian 6). */
+function pita(p) {
+  if (!p) return '';
+  const pr = Math.round((p.terisi / p.total) * 100);
+  const blok = Object.entries(p.blok).map(([k, v]) =>
+    `<span class="${v === 'tunggu' ? 'tunggu' : ''}" title="${E(v)}">${E(k.replace(/_/g, ' '))}</span>`).join('');
+  return `<div class="pita">
+    <div class="tr"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 8v5M12 16h.01"/><circle cx="12" cy="12" r="9"/></svg>
+      <span>Pembaruan terakhir <b>${E(tanggalID(p.pembaruan))}</b></span></div>
+    <div class="tr"><span>Terisi <b>${p.terisi} dari ${p.total}</b> blok</span>
+      <span class="mtr"><i style="width:${pr}%"></i></span></div>
+    <div class="bl">${blok}</div>
+  </div>`;
+}
+
+/* Keadaan ketiga: menunggu akses data. Jangan diisi angka, jangan disembunyikan. */
+function tunggu(judul, alasan, daftar) {
+  return `<div class="blok-tunggu">
+    <svg class="i" viewBox="0 0 24 24" style="width:26px;height:26px;color:#9ca3af"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <b>Menunggu akses data</b>
+    <span>${E(judul)}${alasan ? ' — ' + E(alasan) : ''}</span>
+    ${daftar ? `<ul>${daftar.map(d => `<li>${E(d)}</li>`).join('')}</ul>` : ''}
+  </div>`;
+}
+
+function kartuMetrik(m, keadaan = 'contoh') {
+  const kosong = m.nilai === null || m.nilai === undefined;
+  return `<div class="${E(m.lampu || '')}">
+    ${keadaan === 'contoh' && !kosong ? BADGE_CONTOH : ''}
+    <div class="lbl"><span class="lampu ${E(m.lampu || 'netral')}"></span>${E(m.nama)}</div>
+    <div class="val${kosong ? ' kosong' : ''}">${kosong ? 'menunggu data' : angka(m.nilai, Number.isInteger(m.nilai) ? 0 : 1) + (m.satuan ? `<small>${E(m.satuan)}</small>` : '')}</div>
+    ${m.catatan ? `<div class="cat">${E(m.catatan)}</div>` : ''}</div>`;
+}
+const gridMetrik = (daftar, keadaan) => `<div class="mtk">${daftar.map(m => kartuMetrik(m, keadaan)).join('')}</div>`;
+
+const CATATAN_AMBANG = '<p class="sumber">Ambang warna di layar ini adalah <b>usulan tim, belum dikalibrasi dan belum disahkan</b>. Admin dapat mengubahnya di Pengaturan.</p>';
+
+/* ---------- grafik SVG sederhana (tanpa pustaka luar) ---------- */
+function gBatang(judul, data, opsi = {}) {
+  const w = 640, h = 190, kiri = 34, bawah = 28, atas = 14;
+  const maks = Math.max(1, ...data.map(d => d.jumlah));
+  const lebar = (w - kiri - 10) / data.length;
+  const tinggi = (v) => (h - atas - bawah) * (v / maks);
+  const batang = data.map((d, i) => {
+    const t = tinggi(d.jumlah), x = kiri + i * lebar + lebar * .16, lw = lebar * .68;
+    return `<rect x="${x}" y="${h - bawah - t}" width="${lw}" height="${t}" rx="4" fill="${d.lewat ? '#b91c1c' : '#2c50a8'}"/>
+      <text x="${x + lw / 2}" y="${h - bawah - t - 5}" text-anchor="middle" font-size="12" font-weight="700" fill="#111827">${d.jumlah}</text>
+      <text x="${x + lw / 2}" y="${h - 9}" text-anchor="middle" font-size="11" fill="#6b7280">${E(d.label)}</text>`;
+  }).join('');
+  const garis = opsi.garisAmbang ? `<line x1="${kiri}" x2="${w - 10}" y1="${atas}" y2="${atas}" stroke="#b45309" stroke-dasharray="5 4"/>` : '';
+  return `<div class="gfk">${opsi.contoh === false ? '' : BADGE_CONTOH}<div class="jd">${E(judul)}</div>
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${E(judul)}">
+      <line x1="${kiri}" x2="${w - 10}" y1="${h - bawah}" y2="${h - bawah}" stroke="#e5e7eb"/>${garis}${batang}
+    </svg>${opsi.ket ? `<div class="legenda">${E(opsi.ket)}</div>` : ''}</div>`;
+}
+
+function gDonat(judul, bagian) {
+  const total = bagian.reduce((s, b) => s + b.jumlah, 0) || 1;
+  let sudut = -Math.PI / 2;
+  const R = 54, r = 34, cx = 70, cy = 70;
+  const potong = bagian.map(b => {
+    const a = (b.jumlah / total) * Math.PI * 2, a2 = sudut + a;
+    const besar = a > Math.PI ? 1 : 0;
+    const p = (rad, ang) => `${cx + rad * Math.cos(ang)} ${cy + rad * Math.sin(ang)}`;
+    const d = `M ${p(R, sudut)} A ${R} ${R} 0 ${besar} 1 ${p(R, a2)} L ${p(r, a2)} A ${r} ${r} 0 ${besar} 0 ${p(r, sudut)} Z`;
+    sudut = a2;
+    return b.jumlah ? `<path d="${d}" fill="${b.warna}"/>` : '';
+  }).join('');
+  const legenda = bagian.map(b => `<span><i style="background:${b.warna}"></i>${E(b.label)} ${b.jumlah} (${Math.round(b.jumlah / total * 100)}%)</span>`).join('');
+  return `<div class="gfk">${BADGE_CONTOH}<div class="jd">${E(judul)}</div>
+    <svg viewBox="0 0 140 140" style="max-width:180px;margin:0 auto" role="img" aria-label="${E(judul)}">${potong}
+      <text x="70" y="68" text-anchor="middle" font-size="22" font-weight="800" fill="#111827">${total}</text>
+      <text x="70" y="84" text-anchor="middle" font-size="10" fill="#6b7280">klaim</text></svg>
+    <div class="legenda">${legenda}</div></div>`;
+}
+
+function gMeteran(judul, nilai, ambang) {
+  const w = 300, h = 170, cx = 150, cy = 140, R = 110;
+  const titik = (f) => { const a = Math.PI * (1 - f); return [cx + R * Math.cos(a), cy - R * Math.sin(a)]; };
+  const busur = (a, b, warna) => {
+    const [x1, y1] = titik(a), [x2, y2] = titik(b);
+    return `<path d="M ${x1} ${y1} A ${R} ${R} 0 0 1 ${x2} ${y2}" stroke="${warna}" stroke-width="18" fill="none" stroke-linecap="butt"/>`;
+  };
+  const kosong = nilai === null || nilai === undefined;
+  const f = kosong ? 0 : Math.max(0, Math.min(1, nilai / 100));
+  const [jx, jy] = titik(f);
+  return `<div class="gfk"><div class="jd">${E(judul)}</div>
+    <svg viewBox="0 0 ${w} ${h}" style="max-width:320px;margin:0 auto" role="img" aria-label="${E(judul)}">
+      ${busur(0, ambang.hijau / 100, '#15803d')}${busur(ambang.hijau / 100, ambang.kuning / 100, '#d97706')}${busur(ambang.kuning / 100, 1, '#b91c1c')}
+      ${kosong ? '' : `<line x1="${cx}" y1="${cy}" x2="${jx}" y2="${jy}" stroke="#111827" stroke-width="3"/><circle cx="${cx}" cy="${cy}" r="6" fill="#111827"/>`}
+      <text x="${cx}" y="${cy - 26}" text-anchor="middle" font-size="${kosong ? 14 : 30}" font-weight="800" fill="${kosong ? '#9ca3af' : '#111827'}">${kosong ? 'menunggu data' : angka(nilai, 1)}</text>
+      <text x="26" y="${cy + 18}" font-size="11" fill="#6b7280">0</text><text x="${w - 32}" y="${cy + 18}" font-size="11" fill="#6b7280">100</text>
+    </svg>
+    <div class="legenda"><span><i style="background:#15803d"></i>&lt; ${ambang.hijau}</span><span><i style="background:#d97706"></i>${ambang.hijau}–${ambang.kuning}</span><span><i style="background:#b91c1c"></i>&gt; ${ambang.kuning}</span></div></div>`;
+}
+
+function gFunnel(data) {
+  const maks = Math.max(1, ...data.map(d => d.jumlah));
+  const awal = data[0]?.jumlah || 0;
+  return `<div class="gfk">${BADGE_CONTOH}<div class="jd">Perjalanan rujukan</div><div class="funnel">${data.map(d => `
+    <div class="fr"><span class="fl">${E(d.label)}</span>
+      <span class="fb"><i style="width:${Math.round(d.jumlah / maks * 100)}%"></i></span>
+      <span class="fv">${d.jumlah}<small>${awal ? Math.round(d.jumlah / awal * 100) : 0}% dari awal</small></span></div>`).join('')}</div></div>`;
+}
+
+/* ---------- sheet ---------- */
+function sheet(judul, isiHtml) {
+  const w = $('#modalWadah');
+  w.innerHTML = `<div class="modal"><div class="sheet">
+    <div class="sheet-head"><b>${E(judul)}</b><button type="button" aria-label="Tutup">✕</button></div>
+    <div id="sheetIsi">${isiHtml}</div></div></div>`;
+  const tutup = () => (w.innerHTML = '');
+  w.querySelector('.sheet-head button').onclick = tutup;
+  w.querySelector('.modal').onclick = (e) => { if (e.target.classList.contains('modal')) tutup(); };
+  return { tutup, isi: w.querySelector('#sheetIsi') };
+}
+
+/* ---------- daftar layar ---------- */
+const LAYAR = [
+  { id: 'ringkasan', kode: '0', nama: 'Ringkasan', modul: null, ikon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 7h8V3h-8z"/>' },
+  { id: 'peta', kode: 'A', nama: 'Peta Ekosistem', modul: 'A', ikon: '<path d="M9 20l-6 2V6l6-2m0 16 6 2m-6-2V4m6 18 6-2V4l-6 2m0 14V6m0 0L9 4"/>' },
+  { id: 'pipeline', kode: 'B', nama: 'Pipeline', modul: 'B', ikon: '<path d="M3 6h18M6 12h12M10 18h4"/>' },
+  { id: 'validasi', kode: 'C', nama: 'Validasi', modul: 'C', ikon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11 2 2 4-4"/>' },
+  { id: 'kebocoran', kode: 'D', nama: 'Kebocoran', modul: 'D', ikon: '<path d="M12 2.7 7 8a7 7 0 1 0 10 0z"/>' },
+  { id: 'risiko', kode: 'E', nama: 'Risiko', modul: 'E', ikon: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>' },
+  { id: 'pengaturan', kode: '⚙', nama: 'Pengaturan', peran: ['ADMIN'], ikon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a1.7 1.7 0 0 0-1.6-1H1a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 2.7 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.7a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>' },
+  { id: 'jejak', kode: '⎘', nama: 'Jejak akses', peran: ['ADMIN', 'RISK'], ikon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>' },
+];
+
+const bolehLayar = (l) => l.peran ? l.peran.includes(S.saya.peran) : (!l.modul || S.saya.akses[l.modul] !== 'tidak');
+
+function gambarMenu() {
+  const boleh = LAYAR.filter(bolehLayar);
+  $('#menuSide').innerHTML = boleh.map(l => `<button class="nav${l.id === S.layar ? ' on' : ''}" data-l="${l.id}">
+    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg><span>${E(l.nama)}</span><span class="kode">${E(l.kode)}</span></button>`).join('');
+  const utama = boleh.length > 5 ? boleh.slice(0, 4) : boleh;
+  const sisa = boleh.slice(utama.length);
+  $('#menuBawah').innerHTML = utama.map(l => `<button class="${l.id === S.layar ? 'on' : ''}" data-l="${l.id}">
+    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg>${E(l.nama.split(' ')[0])}</button>`).join('')
+    + (sisa.length ? `<button id="btnLainnya" class="${sisa.some(l => l.id === S.layar) ? 'on' : ''}">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Lainnya</button>` : '');
+  for (const b of document.querySelectorAll('[data-l]')) b.onclick = () => buka(b.dataset.l);
+  const bl = $('#btnLainnya');
+  if (bl) bl.onclick = () => {
+    const { tutup } = sheet('Layar lain', sisa.map(l => `<button class="btn sec" data-ls="${l.id}" style="width:100%;justify-content:flex-start;margin-bottom:8px">
+      <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg>${E(l.nama)}</button>`).join(''));
+    for (const b of document.querySelectorAll('[data-ls]')) b.onclick = () => { tutup(); buka(b.dataset.ls); };
+  };
+}
+
+async function buka(id) {
+  const l = LAYAR.find(x => x.id === id);
+  if (!l || !bolehLayar(l)) return toast('Peran Anda tidak berhak membuka layar itu', true);
+  S.layar = id;
+  $('#judulTab').textContent = l.nama;
+  gambarMenu();
+  $('#isi').innerHTML = '<section class="tab"><div class="empty">Memuat…</div></section>';
+  try {
+    await window['layar_' + id]();
+  } catch (e) {
+    $('#isi').innerHTML = `<section class="tab"><div class="info warn">${E(e.message)}</div></section>`;
+  }
+  window.scrollTo(0, 0);
+}
+
+function pasangApp() {
+  const s = S.saya;
+  $('#namaSaya').textContent = s.nama;
+  $('#peranSaya').textContent = `${s.peran} · ${s.lingkup}`;
+  $('#avatar').textContent = inisial(s.nama);
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  $('#btnSegar').onclick = () => buka(S.layar);
+  $('#btnProfil').onclick = profilSheet;
+  buka(bolehLayar(LAYAR[0]) ? 'ringkasan' : LAYAR.find(bolehLayar).id);
+}
+
+function profilSheet() {
+  const s = S.saya;
+  const baris = Object.entries(s.akses).map(([m, t]) => {
+    const nama = LAYAR.find(l => l.modul === m).nama;
+    const w = t === 'penuh' ? 'g' : t === 'agregat' ? 'w' : 'n';
+    return `<div class="kv"><span class="k">${E(m)}. ${E(nama)}</span><span class="v"><span class="bdg ${w}">${E(t)}</span></span></div>`;
+  }).join('');
+  const { isi } = sheet('Profil & hak akses', `
+    <div class="card"><div class="kv"><span class="k">Nama</span><span class="v">${E(s.nama)}</span></div>
+      <div class="kv"><span class="k">Jabatan</span><span class="v">${E(s.jabatan)}</span></div>
+      <div class="kv"><span class="k">Peran</span><span class="v"><b>${E(s.peran)}</b></span></div>
+      <div class="kv"><span class="k">Cakupan data</span><span class="v">${E(s.lingkup)}</span></div>
+      <div class="kv"><span class="k">Pelaku terlihat</span><span class="v">${angka(s.jumlahPelaku)} pelaku</span></div></div>
+    <h3>Hak lihat per modul</h3><div class="card">${baris}</div>
+    <p class="sumber">Matriks ini usulan tim dan belum ditinjau unit kepatuhan maupun hukum. Pembatasan wilayah dipasang di lapisan kueri, bukan di tampilan.</p>
+    <button class="btn sec" id="btnKeluar" style="width:100%">Keluar</button>`);
+  isi.querySelector('#btnKeluar').onclick = async () => {
+    try { await api('keluar'); } catch {}
+    localStorage.removeItem('dpp_token'); location.reload();
+  };
+}
+
+async function mulai() {
+  if (S.token) {
+    try { S.saya = await api('saya'); return pasangApp(); }
+    catch { localStorage.removeItem('dpp_token'); S.token = ''; }
+  }
+  layarMasuk();
+}

@@ -1,0 +1,133 @@
+-- Skema Dashboard Pengawalan Pipeline. Mengikuti Brief Teknis Dashboard v1 bagian 4.
+-- Dipakai untuk basis data lokal (node:sqlite) maupun Cloudflare D1.
+
+CREATE TABLE IF NOT EXISTS pelaku (
+  id_pelaku TEXT PRIMARY KEY,
+  lapisan TEXT NOT NULL CHECK (lapisan IN ('L0','L1','L2','L3')),
+  nama_badan_usaha TEXT NOT NULL,
+  nib_atau_npwp TEXT,
+  alamat TEXT,
+  lat REAL, lng REAL,
+  kode_wilayah TEXT NOT NULL,
+  kabupaten_kota TEXT NOT NULL,
+  induk_pelaku TEXT REFERENCES pelaku(id_pelaku),
+  unit_bri_terdekat TEXT,
+  status_nasabah_bri TEXT CHECK (status_nasabah_bri IN ('belum','simpanan','pinjaman')),
+  dasar_pemrosesan TEXT NOT NULL,
+  tanggal_pembaruan_data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pelaku_lapisan ON pelaku(lapisan);
+CREATE INDEX IF NOT EXISTS idx_pelaku_wilayah ON pelaku(kabupaten_kota);
+CREATE INDEX IF NOT EXISTS idx_pelaku_unit ON pelaku(unit_bri_terdekat);
+CREATE INDEX IF NOT EXISTS idx_pelaku_induk ON pelaku(induk_pelaku);
+
+CREATE TABLE IF NOT EXISTS rujukan (
+  id_rujukan TEXT PRIMARY KEY,
+  id_pelaku TEXT NOT NULL REFERENCES pelaku(id_pelaku),
+  unit_penerima TEXT NOT NULL,
+  nama_mantri_penanggung_jawab TEXT,
+  tanggal_dirujuk TEXT NOT NULL,
+  tanggal_diterima_unit TEXT,
+  tanggal_dikunjungi TEXT,
+  tanggal_rekening_dibuka TEXT,
+  tanggal_jadi_debitur TEXT,
+  plafon_disetujui REAL,
+  alasan_keluar TEXT CHECK (alasan_keluar IN ('tidak_layak','menolak'))
+);
+CREATE INDEX IF NOT EXISTS idx_rujukan_pelaku ON rujukan(id_pelaku);
+CREATE INDEX IF NOT EXISTS idx_rujukan_mantri ON rujukan(nama_mantri_penanggung_jawab);
+
+CREATE TABLE IF NOT EXISTS kunjungan (
+  id_kunjungan INTEGER PRIMARY KEY AUTOINCREMENT,
+  id_rujukan TEXT NOT NULL REFERENCES rujukan(id_rujukan),
+  tanggal TEXT NOT NULL,
+  oleh TEXT NOT NULL,
+  hasil_kunjungan TEXT NOT NULL,
+  catatan TEXT,
+  catatan_lapangan_risiko TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_kunjungan_rujukan ON kunjungan(id_rujukan);
+
+CREATE TABLE IF NOT EXISTS riwayat_tahap (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id_rujukan TEXT NOT NULL REFERENCES rujukan(id_rujukan),
+  dari TEXT, ke TEXT NOT NULL, waktu TEXT NOT NULL, oleh TEXT NOT NULL, catatan TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_riwayat_rujukan ON riwayat_tahap(id_rujukan);
+
+CREATE TABLE IF NOT EXISTS daftar_resmi_principal (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama_badan_usaha TEXT NOT NULL,
+  lapisan TEXT NOT NULL,
+  induk TEXT,
+  berlaku_sejak TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS validasi (
+  id_validasi TEXT PRIMARY KEY,
+  id_pelaku TEXT NOT NULL REFERENCES pelaku(id_pelaku),
+  klaim_pelaku TEXT NOT NULL,
+  skor_kemiripan_nama INTEGER NOT NULL,
+  hasil_cocok TEXT NOT NULL CHECK (hasil_cocok IN ('cocok','perlu_ditinjau','tidak_cocok')),
+  bukti_pendukung TEXT,
+  status_izin_publik TEXT,
+  tanggal_validasi TEXT NOT NULL,
+  diputuskan_oleh TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_validasi_pelaku ON validasi(id_pelaku);
+
+CREATE TABLE IF NOT EXISTS transaksi_bulanan (
+  id_pelaku TEXT NOT NULL REFERENCES pelaku(id_pelaku),
+  periode TEXT NOT NULL,
+  nilai_transaksi_lewat_bri REAL,
+  nilai_transaksi_total_rantai REAL,
+  kanal_dipakai TEXT,
+  saldo_mengendap REAL,
+  PRIMARY KEY (id_pelaku, periode)
+);
+
+CREATE TABLE IF NOT EXISTS sinyal_risiko (
+  id_sinyal INTEGER PRIMARY KEY AUTOINCREMENT,
+  id_pelaku TEXT REFERENCES pelaku(id_pelaku),
+  jenis TEXT NOT NULL,
+  nilai REAL,
+  aktif_sejak TEXT NOT NULL,
+  sumber TEXT NOT NULL CHECK (sumber IN ('internal','publik')),
+  keterangan TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sinyal_pelaku ON sinyal_risiko(id_pelaku);
+
+CREATE TABLE IF NOT EXISTS indikator_publik (
+  kode TEXT PRIMARY KEY,
+  nama TEXT NOT NULL,
+  nilai REAL NOT NULL,
+  satuan TEXT NOT NULL,
+  periode TEXT NOT NULL,
+  arah TEXT,
+  sumber_judul TEXT NOT NULL,
+  sumber_url TEXT NOT NULL,
+  tanggal_akses TEXT NOT NULL,
+  keadaan TEXT NOT NULL DEFAULT 'contoh'
+);
+
+CREATE TABLE IF NOT EXISTS jejak_akses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  waktu TEXT NOT NULL, pengguna TEXT NOT NULL, peran TEXT NOT NULL,
+  layar TEXT NOT NULL, id_pelaku_terlihat TEXT, jumlah INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS pengguna (
+  id_pengguna TEXT PRIMARY KEY,
+  nama TEXT NOT NULL, jabatan TEXT NOT NULL, peran TEXT NOT NULL, pin TEXT NOT NULL,
+  lingkup_wilayah TEXT, lingkup_unit TEXT, lingkup_principal TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_pengguna_pin ON pengguna(pin);
+
+CREATE TABLE IF NOT EXISTS sesi (
+  token TEXT PRIMARY KEY, id_pengguna TEXT NOT NULL, dibuat TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pengaturan (
+  kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL, label TEXT NOT NULL,
+  kelompok TEXT NOT NULL, satuan TEXT, catatan TEXT
+);

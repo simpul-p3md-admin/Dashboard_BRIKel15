@@ -1,0 +1,26 @@
+{
+  "name": "dashboard-pipeline",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototipe dashboard pengawalan pipeline Corporate Banking - BRI Unit (ALP Kelompok 15)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "mulai": "node server.mjs",
+    "seed": "node tools/buat-seed.mjs",
+    "uji": "node test/uji.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "d1:lokal": "wrangler d1 execute dashboard-pipeline --local --file=./schema.sql && wrangler d1 execute dashboard-pipeline --local --file=./seed.sql",
+    "d1:tayang": "wrangler d1 execute dashboard-pipeline --remote --file=./schema.sql && wrangler d1 execute dashboard-pipeline --remote --file=./seed.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.42.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261109.1": true
+  }
+}

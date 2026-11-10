@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b3266">
+<title>Dashboard Pengawalan Pipeline</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/gaya.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lgRantai" viewBox="0 0 48 48">
+  <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 9v9M14 30l7-8M34 30l-7-8M9 40h4M21 40h6M35 40h4"/>
+    <circle cx="24" cy="7" r="4"/><circle cx="11" cy="33" r="3.4"/><circle cx="37" cy="33" r="3.4"/>
+  </g>
+  <g fill="#C9A227"><circle cx="11" cy="41" r="2.2"/><circle cx="24" cy="41" r="2.2"/><circle cx="37" cy="41" r="2.2"/></g>
+</symbol></svg>
+
+<!-- ================= MASUK ================= -->
+<div id="login" class="hidden">
+  <div class="lgn">
+    <section class="lgn-kiri">
+      <div class="lgn-brand">
+        <svg class="lg"><use href="#lgRantai"/></svg>
+        <div><b>Pengawalan Pipeline</b><span>CORPORATE BANKING → BRI UNIT</span></div>
+      </div>
+      <h1 class="lgn-judul">Rantai yang <em>terlihat</em>, pipeline yang terkawal.</h1>
+      <p class="lgn-sub">Dari principal sampai kios, satu layar untuk melihat siapa ada di mana dan sudah sampai tahap apa.</p>
+      <ul class="lgn-fitur">
+        <li><svg class="i" viewBox="0 0 24 24"><path d="M9 20l-5.4 2.3A1 1 0 0 1 2 21.4V6.6a1 1 0 0 1 .6-.9L9 3m0 17 6 2m-6-2V3m6 19 5.4-2.3a1 1 0 0 0 .6-.9V4a1 1 0 0 0-1.4-.9L15 5m0 17V5m0 0L9 3"/></svg><span>Peta ekosistem L0–L3</span></li>
+        <li><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></svg><span>Pipeline per pelaku</span></li>
+        <li><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11 2 2 4-4"/></svg><span>Hak akses per peran</span></li>
+      </ul>
+    </section>
+    <section class="lgn-kanan">
+      <div class="lgn-form">
+        <h2>Masuk</h2>
+        <p class="lgn-ket">Prototipe. Seluruh isinya data contoh, bukan data nasabah.</p>
+        <form id="fLogin" autocomplete="off" novalidate>
+          <label class="lgn-lb" for="pin">PIN</label>
+          <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Masukkan PIN">
+          <button type="submit" class="lgn-masuk" id="btnMasuk">Masuk
+            <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </form>
+        <div class="pinlist" id="pinList"></div>
+      </div>
+      <div class="lgn-kaki">ALP Kelompok 15 · P3MD Batch-1 · SBM ITB<br>Prototipe, bukan sistem produksi</div>
+    </section>
+  </div>
+</div>
+
+<!-- ================= APLIKASI ================= -->
+<div id="app" class="hidden">
+  <aside class="side">
+    <div class="brand">
+      <svg class="lgSide"><use href="#lgRantai"/></svg>
+      <div><b>Pengawalan <i>Pipeline</i></b><span>Prototipe · data contoh</span></div>
+    </div>
+    <div class="nlbl">Layar</div>
+    <div id="menuSide"></div>
+    <div class="sidefoot">Angka bertanda <b style="color:#c9a227">[contoh]</b> berasal dari data seed.<br>Blok berarsir menunggu akses data.</div>
+  </aside>
+
+  <div class="kolom">
+    <header class="top">
+      <span id="judulTab">Ringkasan</span>
+      <span class="sp"></span>
+      <button class="iconbtn" id="btnSegar" title="Muat ulang data">
+        <svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>
+      <button class="profil" id="btnProfil">
+        <span class="avatar" id="avatar">?</span>
+        <span class="ptxt"><b id="namaSaya">—</b><span id="peranSaya">—</span></span>
+      </button>
+    </header>
+    <main id="isi"></main>
+    <nav class="bnav" id="menuBawah"></nav>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="modalWadah"></div>
+
+<script src="/js/00-inti.js"></script>
+<script src="/js/10-masuk.js"></script>
+<script src="/js/20-ringkasan.js"></script>
+<script src="/js/30-peta.js"></script>
+<script src="/js/40-pipeline.js"></script>
+<script src="/js/50-validasi.js"></script>
+<script src="/js/60-kebocoran.js"></script>
+<script src="/js/70-risiko.js"></script>
+<script src="/js/80-admin.js"></script>
+<script>mulai()</script>
+</body>
+</html>
