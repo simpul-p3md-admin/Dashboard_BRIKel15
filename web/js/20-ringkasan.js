@@ -1,19 +1,12 @@
-/* Layar 0 · Ringkasan — rantai, rujukan aktif, lampu 5 modul, indikator publik. */
+/* Layar 0 · Ringkasan — rantai anchor→PUD→PTS→petani, prospek utama, lampu lima modul, indikator publik. */
 'use strict';
-
-const NAMA_LAPISAN = {
-  L0: ['Principal / anchor', 'puncak rantai, nasabah Corporate Banking'],
-  L1: ['Distributor', 'jaringan utama principal'],
-  L2: ['Cabang distributor', 'penyalur wilayah'],
-  L3: ['Kios / pengecer', 'dilayani BRI Unit'],
-};
 
 function blokRantai(perLapisan) {
   const maks = Math.max(1, ...perLapisan.map(l => l.jumlah));
   return `<div class="rantai">${perLapisan.map(l => `
     <div class="lap ${l.lapisan}">
-      <span class="kd">${l.lapisan}</span>
-      <span class="nm"><b>${E(NAMA_LAPISAN[l.lapisan][0])}</b><small>${E(NAMA_LAPISAN[l.lapisan][1])}</small></span>
+      <span class="kd">${E(l.kode)}</span>
+      <span class="nm"><b>${E(l.nama)}</b><small>${E(l.ket)} · ditangani ${E(l.kantor)}</small></span>
       <span class="btg"><i style="width:${Math.round(l.jumlah / maks * 100)}%"></i></span>
       <span class="jml">${angka(l.jumlah)}</span>
     </div>`).join('')}</div>`;
@@ -42,18 +35,20 @@ async function layar_ringkasan() {
 
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal"><span class="kd">0 ·</span> Ringkasan</h1>
-    <p class="ket">Posisi rantai dan pipeline dalam lingkup peran Anda: <b>${E(S.saya.lingkup)}</b>.</p>
+    <p class="ket">Posisi jaringan Pupuk Kujang dan prospeknya dalam lingkup peran Anda: <b>${E(S.saya.lingkup)}</b>.</p>
     ${pita(d.pita)}
 
     <div class="kotak4">
       <div><b>${angka(d.totalPelaku)}</b><span>pelaku terpetakan</span></div>
-      <div><b>${angka(d.rujukanAktif)}</b><span>rujukan aktif</span></div>
-      <div><b>${d.kedalaman}/4</b><span>lapisan terisi</span></div>
+      <div><b>${angka(d.prospekUtama)}</b><span>prospek utama</span></div>
+      <div><b>${angka(d.belumDikunjungi)}</b><span>belum dikunjungi</span></div>
       <div><b>${d.cakupan === null ? '—' : angka(d.cakupan, 1) + '%'}</b><span>cakupan pemetaan</span></div>
     </div>
 
-    <h3>Rantai L0 → L3 <span class="sisa">dari ${angka(d.didaftarkan)} pelaku yang didaftarkan principal</span></h3>
+    <h3>Rantai distribusi <span class="sisa">dari ${angka(d.didaftarkan)} pelaku yang didaftarkan anchor</span></h3>
     ${blokRantai(d.perLapisan)}
+    <p class="sumber">Rantai mengikuti keterangan RO Jakarta (12 November 2026): Pupuk Kujang → PUD → PTS → petani.
+      Jumlah pelaku adalah <b>data contoh</b>.</p>
 
     <h3>Lampu status lima modul</h3>
     <div class="mtk">${lampu}</div>
@@ -61,6 +56,7 @@ async function layar_ringkasan() {
 
     <h3>Tekanan dari luar <span class="sisa">indikator publik</span></h3>
     ${blokIndikator(d.indikator)}
-    <p class="sumber">Setiap angka di layar ini punya baris di tabel <code>indikator_publik</code> atau dihitung dari basis data; tidak ada angka yang ditulis langsung di kode tampilan.</p>
+    <p class="sumber">Setiap angka di layar ini punya baris di tabel <code>indikator_publik</code> atau dihitung dari basis data;
+      tidak ada angka yang ditulis langsung di kode tampilan.</p>
   </section>`;
 }

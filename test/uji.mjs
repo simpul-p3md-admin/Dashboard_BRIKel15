@@ -1,4 +1,5 @@
-/* Uji aturan hak akses dan perhitungan. Jalankan server dulu, lalu: node test/uji.mjs */
+/* Uji aturan hak akses dan perhitungan. Jalankan server dulu, lalu: node test/uji.mjs
+   Bisa diarahkan ke mana saja: $env:API = "https://.../api" */
 const URL_API = process.env.API || 'http://localhost:8080/api';
 let lulus = 0, gagal = 0;
 
@@ -41,7 +42,8 @@ for (const [peran, baris] of Object.entries(MATRIKS)) {
 console.log('\n2. Pemisahan wilayah bersifat keras');
 {
   const ro = (await panggil(token.RO, 'peta')).hasil;
-  const sah = ['Kota Jakarta Pusat', 'Kota Jakarta Utara', 'Kota Jakarta Barat', 'Kota Jakarta Selatan', 'Kota Jakarta Timur'];
+  const sah = ['Kota Jakarta Pusat', 'Kota Jakarta Utara', 'Kota Jakarta Barat', 'Kota Jakarta Selatan',
+    'Kota Jakarta Timur', 'Kota Depok', 'Kota Bekasi', 'Kota Tangerang'];
   cek('RO hanya melihat wilayahnya', ro.titik.every(t => sah.includes(t.wilayah)));
   const semua = (await panggil(token.RM_CB, 'peta')).hasil;
   cek('RO melihat lebih sedikit pelaku daripada RM_CB', ro.titik.length < semua.titik.length);
@@ -55,45 +57,87 @@ console.log('\n3. Tingkat agregat tidak memuat identitas');
   const risk = (await panggil(token.RISK, 'peta')).hasil;
   cek('RISK tidak menerima nama pelaku di peta', risk.titik.every(t => !t.nama) && risk.pohon === null);
   const p = (await panggil(token.PRINCIPAL, 'pipeline')).hasil;
-  cek('PRINCIPAL tidak menerima daftar tugas', p.tugas === undefined && p.semua === undefined);
-  cek('PRINCIPAL tetap menerima funnel agregat', Array.isArray(p.funnel) && p.funnel.length === 5);
+  cek('PRINCIPAL tidak menerima daftar prospek', p.prospek === undefined && p.teratas === undefined);
+  cek('PRINCIPAL tetap menerima rekap kantor dan metrik', Array.isArray(p.perKantor) && Array.isArray(p.metrik));
 }
 
-console.log('\n4. Lingkup Mantri dan Kepala Unit');
+console.log('\n4. Lingkup Kepala Unit dan Mantri');
 {
-  const m = (await panggil(token.MANTRI, 'pipeline')).hasil;
-  cek('MANTRI hanya melihat rujukan yang ditugaskan kepadanya',
-    m.semua.length > 0 && m.semua.every(r => r.mantri === 'Dedi Haryanto'));
   const k = (await panggil(token.KEPALA_UNIT, 'pipeline')).hasil;
-  cek('KEPALA_UNIT hanya melihat unitnya', k.semua.every(r => r.unit === 'Unit Cempaka Putih'));
+  const semua = (await panggil(token.RM_CB, 'pipeline')).hasil;
+  cek('KEPALA_UNIT melihat lebih sedikit prospek daripada RM_CB', k.prospek.length > 0 && k.prospek.length < semua.prospek.length);
+  const m = (await panggil(token.MANTRI, 'pipeline')).hasil;
+  cek('MANTRI juga dibatasi lingkupnya', m.prospek.length > 0 && m.prospek.length < semua.prospek.length);
   const e = (await panggil(token.KEPALA_UNIT, 'risiko')).hasil;
   cek('KEPALA_UNIT mendapat daftar pelaku bersinyal di unitnya', Array.isArray(e.daftarPantau));
 }
 
-console.log('\n5. Modul D dan indeks berantai menunggu akses data');
+console.log('\n5. Prioritas: urutan, saringan, dan pembagian kantor');
+{
+  const d = (await panggil(token.RM_CB, 'pipeline')).hasil;
+  cek('prospek terurut dari skor tertinggi',
+    d.prospek.every((p, i) => i === 0 || (d.prospek[i - 1].skor ?? -1) >= (p.skor ?? -1)));
+  cek('anchor tidak ikut jadi prospek', d.prospek.every(p => p.kode_lapisan !== 'Anchor'));
+  cek('tiap prospek punya mutu usaha', d.prospek.every(p => p.volume_ton !== null && p.frekuensi !== null && p.lama_usaha !== null));
+  cek('pembagian kantor terisi', d.perKantor.length > 1 && d.perKantor.every(k => k.kantor && k.jumlah > 0));
+  cek('teratas hanya yang belum dikunjungi', d.teratas.every(p => !p.sudah_dikunjungi));
+
+  const saring = (await panggil(token.RM_CB, 'pipeline', { minTon: 50 })).hasil;
+  cek('saringan volume menyaring', saring.prospek.length < d.prospek.length && saring.prospek.every(p => p.volume_ton >= 50));
+  const satu = (await panggil(token.RM_CB, 'pipeline', { lapisan: 'L1' })).hasil;
+  cek('saringan lapisan menyaring', satu.prospek.every(p => p.kode_lapisan === 'PUD'));
+}
+
+console.log('\n6. Bobot prioritas tersimpan di basis data, bukan di kode');
+{
+  const awal = (await panggil(token.RM_CB, 'pipeline')).hasil.prospek[0];
+  await panggil(token.ADMIN, 'simpanPengaturan', 'bobot_volume', '0');
+  await panggil(token.ADMIN, 'simpanPengaturan', 'bobot_lama_usaha', '1');
+  const sesudah = (await panggil(token.RM_CB, 'pipeline')).hasil.prospek[0];
+  cek('mengubah bobot mengubah peringkat teratas', awal.id !== sesudah.id || awal.skor !== sesudah.skor);
+  await panggil(token.ADMIN, 'simpanPengaturan', 'bobot_volume', '0.5');
+  await panggil(token.ADMIN, 'simpanPengaturan', 'bobot_lama_usaha', '0.2');
+  const pulih = (await panggil(token.RM_CB, 'pipeline')).hasil.prospek[0];
+  cek('peringkat kembali seperti semula', pulih.id === awal.id);
+  const tolak = await panggil(token.RM_CB, 'simpanPengaturan', 'bobot_volume', '9');
+  cek('non-admin ditolak mengubah pengaturan', !tolak.ok);
+}
+
+console.log('\n7. Validasi: status kunjungan dan alasan tidak cocok');
+{
+  const d = (await panggil(token.RM_CB, 'validasi')).hasil;
+  cek('ringkasan kunjungan tersedia', d.kunjungan && d.kunjungan.total > 0);
+  cek('daftar alasan tersedia', Array.isArray(d.alasanTersedia) && d.alasanTersedia.length >= 3);
+
+  const antre = d.antrean[0];
+  if (!antre) { cek('ada antrean untuk diuji', false); }
+  else {
+    const tanpaAlasan = await panggil(token.RM_CB, 'putusValidasi', antre.id_validasi, 'tidak_cocok');
+    cek('tidak cocok tanpa alasan ditolak', !tanpaAlasan.ok && /alasan/i.test(tanpaAlasan.error));
+    const dengan = await panggil(token.RM_CB, 'putusValidasi', antre.id_validasi, 'tidak_cocok', d.alasanTersedia[0]);
+    cek('tidak cocok dengan alasan diterima', dengan.ok);
+    cek('alasan tersimpan dan terbaca', dengan.hasil.diputus.some(v => v.id_pelaku === antre.id_pelaku && v.alasan === d.alasanTersedia[0]));
+  }
+
+  const p = (await panggil(token.KEPALA_UNIT, 'pipeline')).hasil.prospek[0];
+  const tandai = await panggil(token.KEPALA_UNIT, 'tandaiKunjungan', p.id, !p.sudah_dikunjungi);
+  cek('unit kerja bisa menandai kunjungan', tandai.ok && tandai.hasil.sudah_dikunjungi === !p.sudah_dikunjungi);
+  await panggil(token.KEPALA_UNIT, 'tandaiKunjungan', p.id, p.sudah_dikunjungi);
+  const tolak = await panggil(token.MANTRI, 'tandaiKunjungan', 'A0', true);
+  cek('menandai pelaku di luar lingkup ditolak', !tolak.ok);
+}
+
+console.log('\n8. Modul D dan indeks berantai menunggu akses data');
 {
   const d = (await panggil(token.RISK, 'kebocoran')).hasil;
   cek('porsi kanal BRI tidak diisi angka', d.porsiPerLapisan.every(p => p.porsi === null));
+  cek('tangga alat transaksi memakai istilah PUD/PTS', d.tangga.some(t => t.kode === 'PUD') && d.tangga.some(t => t.kode === 'PTS'));
   const e = (await panggil(token.RISK, 'risiko')).hasil;
   cek('indeks berantai tidak dihitung sebagian', e.indeks.nilai === null && e.indeks.keadaan === 'tunggu');
   cek('tiga komponen indeks menunggu data', e.komponen.filter(k => k.keadaan === 'tunggu').length === 3);
 }
 
-console.log('\n6. Ambang tersimpan di basis data, bukan di kode');
-{
-  const awal = (await panggil(token.RM_CB, 'validasi')).hasil;
-  await panggil(token.ADMIN, 'simpanPengaturan', 'ambang_cocok', '60');
-  const sesudah = (await panggil(token.RM_CB, 'validasi')).hasil;
-  cek('menurunkan ambang menambah jumlah klaim cocok',
-    sesudah.hitung[0].jumlah > awal.hitung[0].jumlah);
-  await panggil(token.ADMIN, 'simpanPengaturan', 'ambang_cocok', '90');
-  const pulih = (await panggil(token.RM_CB, 'validasi')).hasil;
-  cek('nilai kembali seperti semula', pulih.hitung[0].jumlah === awal.hitung[0].jumlah);
-  const tolak = await panggil(token.RM_CB, 'simpanPengaturan', 'ambang_cocok', '10');
-  cek('non-admin ditolak mengubah pengaturan', !tolak.ok);
-}
-
-console.log('\n7. Jejak akses tercatat');
+console.log('\n9. Jejak akses tercatat');
 {
   const sebelum = (await panggil(token.ADMIN, 'jejak')).hasil.length;
   await panggil(token.RM_CB, 'peta');
@@ -102,20 +146,13 @@ console.log('\n7. Jejak akses tercatat');
   cek('jejak memuat peran dan jumlah pelaku', sesudah[0].peran && sesudah[0].jumlah > 0);
 }
 
-console.log('\n8. Status pipeline turunan dan riwayat');
+console.log('\n10. Kartu pelaku dan multiplier');
 {
-  const p = (await panggil(token.MANTRI, 'pipeline')).hasil;
-  const t = p.tugas[0];
-  if (!t) { cek('ada tugas untuk diuji', false); }
-  else {
-    const d = (await panggil(token.MANTRI, 'tambahKunjungan', t.id_rujukan, { hasil: 'bertemu_pemilik', catatan: 'uji' })).hasil;
-    cek('kunjungan berhasil mengubah tahap menjadi dikunjungi', d.status_pipeline === 'dikunjungi');
-    const mundur = (await panggil(token.MANTRI, 'ubahTahap', t.id_rujukan, 'dirujuk', 'uji mundur')).hasil;
-    cek('tahap mundur tidak menghapus riwayat', mundur.status_pipeline === 'dirujuk' && mundur.riwayat.length >= 3);
-    cek('riwayat kunjungan tetap tersimpan', mundur.kunjungan.length >= 1);
-    const tolak = await panggil(token.MANTRI, 'ubahTahap', t.id_rujukan, 'rekening_dibuka');
-    cek('tahap bersumber sistem bank ditolak', !tolak.ok);
-  }
+  const pud = (await panggil(token.RM_CB, 'pipeline', { lapisan: 'L1' })).hasil.prospek[0];
+  const d = (await panggil(token.RM_CB, 'pelaku', pud.id)).hasil;
+  cek('kartu PUD memuat multiplier seluruh keturunan', d.multiplier.seluruh >= d.multiplier.langsung && d.multiplier.langsung > 0);
+  cek('kartu memuat jaringan langsung', Array.isArray(d.anak) && d.anak.length === d.multiplier.langsung);
+  cek('kartu memuat mutu usaha', d.pelaku.volume_pembelian_ton > 0 && d.pelaku.lama_usaha > 0);
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal\n`);

@@ -7,8 +7,8 @@ async function layar_kebocoran() {
   const tangga = `<div class="gfk"><div class="jd">Tangga alat transaksi per lapisan</div>
     <div class="rantai" style="margin-bottom:0">${d.tangga.map(t => `
       <div class="lap ${t.lapisan}">
-        <span class="kd">${t.lapisan}</span>
-        <span class="nm"><b>${E(t.pelaku)}</b><small>${E(t.keterangan)}</small></span>
+        <span class="kd">${E(t.kode)}</span>
+        <span class="nm"><b>${E(t.nama)}</b><small>${E(t.ket)} · ${E(t.kantor)}</small></span>
         <span class="row" style="flex:none;gap:4px">${t.alat.map(a => `<span class="bdg s">${E(a)}</span>`).join('')}</span>
         <span class="jml">${angka(t.jumlah_pelaku)}</span>
       </div>`).join('')}</div>

@@ -14,7 +14,15 @@ CREATE TABLE IF NOT EXISTS pelaku (
   unit_bri_terdekat TEXT,
   status_nasabah_bri TEXT CHECK (status_nasabah_bri IN ('belum','simpanan','pinjaman')),
   dasar_pemrosesan TEXT NOT NULL,
-  tanggal_pembaruan_data TEXT NOT NULL
+  tanggal_pembaruan_data TEXT NOT NULL,
+  -- Mutu prospek (arahan RO Jakarta 12 Nov 2026). Tidak tersedia di sumber publik:
+  -- seluruhnya data contoh, ditandai [contoh] di layar.
+  tahun_berdiri INTEGER,
+  frekuensi_pembelian REAL,        -- kali per bulan
+  volume_pembelian_ton REAL,       -- ton per bulan
+  nilai_pembelian_rp REAL,         -- rupiah per bulan
+  kantor_penanganan TEXT,          -- kantor BRI yang berwenang menggarap
+  sudah_dikunjungi INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_pelaku_lapisan ON pelaku(lapisan);
 CREATE INDEX IF NOT EXISTS idx_pelaku_wilayah ON pelaku(kabupaten_kota);
@@ -72,7 +80,8 @@ CREATE TABLE IF NOT EXISTS validasi (
   bukti_pendukung TEXT,
   status_izin_publik TEXT,
   tanggal_validasi TEXT NOT NULL,
-  diputuskan_oleh TEXT
+  diputuskan_oleh TEXT,
+  alasan_tidak_cocok TEXT          -- diisi unit kerja saat menandai tidak cocok
 );
 CREATE INDEX IF NOT EXISTS idx_validasi_pelaku ON validasi(id_pelaku);
 

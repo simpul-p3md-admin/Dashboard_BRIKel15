@@ -14,7 +14,7 @@ async function layar_risiko() {
 
   const sinyalLapisan = `<div class="tbl"><table>
     <thead><tr><th>Lapisan</th><th class="r">Pelaku</th><th class="r">Bersinyal</th><th class="r">Porsi</th><th>Status</th></tr></thead>
-    <tbody>${d.perLapisan.map(l => `<tr><td><b>${l.lapisan}</b></td><td class="r">${l.total}</td><td class="r">${l.bersinyal}</td>
+    <tbody>${d.perLapisan.map(l => `<tr><td><b>${E(l.kode)}</b></td><td class="r">${l.total}</td><td class="r">${l.bersinyal}</td>
       <td class="r">${l.persen === null ? '—' : angka(l.persen, 1) + '%'}</td>
       <td><span class="lampu ${E(l.lampu)}"></span> ${l.lampu === 'tunggu' ? '—' : E(l.lampu)}</td></tr>`).join('')}</tbody></table></div>`;
 
@@ -28,7 +28,7 @@ async function layar_risiko() {
 
   const pantau = d.daftarPantau ? (d.daftarPantau.length ? `<div class="tbl"><table>
       <thead><tr><th>Pelaku</th><th>Lapisan</th><th>Unit</th><th>Sinyal</th><th>Sejak</th><th>Sumber</th></tr></thead>
-      <tbody>${d.daftarPantau.map(s => `<tr><td>${E(s.nama)}</td><td>${E(s.lapisan)}</td><td>${E(s.unit || '—')}</td>
+      <tbody>${d.daftarPantau.map(s => `<tr><td>${E(s.nama)}</td><td>${E(s.kode_lapisan || s.lapisan)}</td><td>${E(s.kantor || '—')}</td>
         <td>${E(s.jenis.replace(/_/g, ' '))}</td><td>${E(tanggalID(s.sejak))}</td><td><span class="bdg n">${E(s.sumber)}</span></td></tr>`).join('')}</tbody></table></div>`
     : '<div class="info ok">Tidak ada pelaku bersinyal dalam lingkup Anda.</div>') : '';
 

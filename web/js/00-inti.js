@@ -154,7 +154,7 @@ function sheet(judul, isiHtml) {
 const LAYAR = [
   { id: 'ringkasan', kode: '0', nama: 'Ringkasan', modul: null, ikon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 7h8V3h-8z"/>' },
   { id: 'peta', kode: 'A', nama: 'Peta Ekosistem', modul: 'A', ikon: '<path d="M9 20l-6 2V6l6-2m0 16 6 2m-6-2V4m6 18 6-2V4l-6 2m0 14V6m0 0L9 4"/>' },
-  { id: 'pipeline', kode: 'B', nama: 'Pipeline', modul: 'B', ikon: '<path d="M3 6h18M6 12h12M10 18h4"/>' },
+  { id: 'pipeline', kode: 'B', nama: 'Prioritas', modul: 'B', ikon: '<path d="M3 6h18M6 12h12M10 18h4"/>' },
   { id: 'validasi', kode: 'C', nama: 'Validasi', modul: 'C', ikon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11 2 2 4-4"/>' },
   { id: 'kebocoran', kode: 'D', nama: 'Kebocoran', modul: 'D', ikon: '<path d="M12 2.7 7 8a7 7 0 1 0 10 0z"/>' },
   { id: 'risiko', kode: 'E', nama: 'Risiko', modul: 'E', ikon: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>' },

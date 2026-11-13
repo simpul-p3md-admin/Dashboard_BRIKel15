@@ -1,6 +1,9 @@
 /* Membuat seed.sql berisi DATA CONTOH. Jalankan ulang bila tanggalnya sudah terlalu mundur:
      node tools/buat-seed.mjs
-   Tanggal di seed bersifat relatif terhadap hari pembuatan, jadi umur rujukan ikut menua. */
+   Rantai mengikuti keterangan RO Jakarta (12 Nov 2026):
+     Pupuk Kujang (anchor) -> PUD -> PTS -> petani/kelompok tani
+   Mutu prospek (lama usaha, frekuensi, volume, nilai) TIDAK tersedia di sumber publik;
+   semuanya karangan dan ditandai [contoh] di layar. */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -11,141 +14,191 @@ const v = (x) => x === null || x === undefined ? 'NULL' : typeof x === 'number' 
 const ins = (tabel, kolom, nilai) => baris.push(`INSERT INTO ${tabel} (${kolom.join(',')}) VALUES (${nilai.map(v).join(',')});`);
 
 function acak(benih) { let s = benih >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
-const r = acak(1509);
+const r = acak(2611);
 const pilih = (a) => a[Math.floor(r() * a.length)];
+const antara = (a, b) => a + r() * (b - a);
+const bulat = (a, b) => Math.floor(antara(a, b + 1));
 const hariLalu = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const hariIni = new Date().toISOString().slice(0, 10);
 
+/* kode BPS, kabupaten/kota, BRI Unit, lat, lng, kantor cabang */
 const WILAYAH = [
-  ['3171', 'Kota Jakarta Pusat', 'Unit Cempaka Putih', -6.182, 106.843],
-  ['3172', 'Kota Jakarta Utara', 'Unit Koja', -6.121, 106.900],
-  ['3173', 'Kota Jakarta Barat', 'Unit Kalideres', -6.155, 106.713],
-  ['3174', 'Kota Jakarta Selatan', 'Unit Pasar Minggu', -6.284, 106.844],
-  ['3175', 'Kota Jakarta Timur', 'Unit Cakung', -6.226, 106.927],
-  ['3276', 'Kota Depok', 'Unit Sawangan', -6.400, 106.818],
-  ['3275', 'Kota Bekasi', 'Unit Pondok Gede', -6.283, 106.952],
-  ['3671', 'Kota Tangerang', 'Unit Ciledug', -6.202, 106.631],
-  ['3201', 'Kabupaten Bogor', 'Unit Cibinong', -6.482, 106.854],
+  ['3171', 'Kota Jakarta Pusat', 'Unit Cempaka Putih', -6.182, 106.843, 'KC Jakarta Cempaka Putih'],
+  ['3172', 'Kota Jakarta Utara', 'Unit Koja', -6.121, 106.900, 'KC Jakarta Tanjung Priok'],
+  ['3173', 'Kota Jakarta Barat', 'Unit Kalideres', -6.155, 106.713, 'KC Jakarta Daan Mogot'],
+  ['3174', 'Kota Jakarta Selatan', 'Unit Pasar Minggu', -6.284, 106.844, 'KC Jakarta Pasar Minggu'],
+  ['3175', 'Kota Jakarta Timur', 'Unit Cakung', -6.226, 106.927, 'KC Jakarta Cakung'],
+  ['3276', 'Kota Depok', 'Unit Sawangan', -6.400, 106.818, 'KC Depok'],
+  ['3275', 'Kota Bekasi', 'Unit Pondok Gede', -6.283, 106.952, 'KC Bekasi'],
+  ['3671', 'Kota Tangerang', 'Unit Ciledug', -6.202, 106.631, 'KC Tangerang'],
+  ['3201', 'Kabupaten Bogor', 'Unit Cibinong', -6.482, 106.854, 'KC Cibinong'],
+  ['3216', 'Kabupaten Bekasi', 'Unit Cikarang', -6.305, 107.172, 'KC Cikarang'],
+  ['3203', 'Kabupaten Cianjur', 'Unit Cianjur Kota', -6.820, 107.142, 'KC Cianjur'],
+  ['3214', 'Kabupaten Purwakarta', 'Unit Purwakarta', -6.556, 107.443, 'KC Purwakarta'],
+  ['3215', 'Kabupaten Karawang', 'Unit Karawang', -6.306, 107.304, 'KC Karawang'],
+  ['3213', 'Kabupaten Subang', 'Unit Subang', -6.571, 107.760, 'KC Subang'],
 ];
+
 const MANTRI = ['Dedi Haryanto', 'Siti Maesaroh', 'Bagus Wicaksono', 'Rina Oktaviani', 'Yusuf Maulana', 'Tri Lestari'];
-const HASIL_KUNJUNGAN = ['bertemu_pemilik', 'bertemu_pegawai', 'tutup', 'alamat_tidak_ditemukan'];
+const HARGA_PER_TON = 2250000;   // harga acuan contoh, dipakai menghitung nilai pembelian
 
 const KOLOM_PELAKU = ['id_pelaku', 'lapisan', 'nama_badan_usaha', 'nib_atau_npwp', 'alamat', 'lat', 'lng',
   'kode_wilayah', 'kabupaten_kota', 'induk_pelaku', 'unit_bri_terdekat', 'status_nasabah_bri',
-  'dasar_pemrosesan', 'tanggal_pembaruan_data'];
+  'dasar_pemrosesan', 'tanggal_pembaruan_data', 'tahun_berdiri', 'frekuensi_pembelian',
+  'volume_pembelian_ton', 'nilai_pembelian_rp', 'kantor_penanganan', 'sudah_dikunjungi'];
 
-const baruPelaku = (id, lapisan, nama, w, induk, status, umurData, dasar) =>
-  ins('pelaku', KOLOM_PELAKU, [id, lapisan, nama,
-    lapisan === 'L3' ? null : `NIB ${8100000000 + Math.floor(r() * 8999999)}`,
-    `Jl. ${pilih(['Melati', 'Kenanga', 'Raya Bakti', 'Cempaka', 'Pahlawan', 'Industri'])} No. ${1 + Math.floor(r() * 90)}, ${w[1]}`,
-    +(w[3] + (r() - .5) * .06).toFixed(5), +(w[4] + (r() - .5) * .06).toFixed(5),
-    w[0], w[1], induk, w[2], status, dasar, hariLalu(umurData)]);
+function baruPelaku(o) {
+  const volume = o.volume === null ? null : Math.round(o.volume * 10) / 10;
+  ins('pelaku', KOLOM_PELAKU, [
+    o.id, o.lapisan, o.nama,
+    o.lapisan === 'L3' ? null : `NIB ${8100000000 + bulat(0, 8999999)}`,
+    `Jl. ${pilih(['Raya Industri', 'Pahlawan', 'Melati', 'Kenanga', 'Raya Bakti', 'Pasar Baru'])} No. ${bulat(1, 90)}, ${o.w[1]}`,
+    +(o.w[3] + (r() - .5) * .08).toFixed(5), +(o.w[4] + (r() - .5) * .08).toFixed(5),
+    o.w[0], o.w[1], o.induk, o.w[2], o.status, o.dasar, hariLalu(o.umurData),
+    o.tahun, o.frekuensi === null ? null : Math.round(o.frekuensi * 10) / 10,
+    volume, volume === null ? null : Math.round(volume * HARGA_PER_TON),
+    o.kantor, o.dikunjungi ? 1 : 0,
+  ]);
+}
 
 baris.push('-- DATA CONTOH Dashboard Pengawalan Pipeline. Dibuat ' + hariIni + ' oleh tools/buat-seed.mjs.');
-baris.push('-- Tidak memuat data nasabah. Semua nama badan usaha, orang, dan angka adalah karangan.');
+baris.push('-- Rantai: Pupuk Kujang -> PUD -> PTS -> petani (keterangan RO Jakarta, 12 Nov 2026).');
+baris.push('-- Tidak memuat data nasabah. Semua nama, angka, lama usaha, dan volume adalah karangan.');
 
 const W = WILAYAH;
-baruPelaku('P0', 'L0', 'PT Pupuk Nusantara Jaya (contoh)', W[0], null, 'simpanan', 4, 'kontrak_kerja_sama');
 
-const namaL1 = ['PT Tani Makmur Distribusi', 'PT Sarana Agro Perkasa', 'PT Mitra Subur Abadi', 'PT Nusa Pupuk Sejahtera'];
-const L1 = [];
-namaL1.forEach((n, i) => {
-  const id = `D1-${i + 1}`, w = W[i % 5];
-  baruPelaku(id, 'L1', n, w, 'P0', i < 3 ? 'simpanan' : 'belum', 6 + i * 4, 'kontrak_kerja_sama');
-  L1.push({ id, w, nama: n });
+/* ---------- L0 · anchor ---------- */
+baruPelaku({
+  id: 'A0', lapisan: 'L0', nama: 'PT Pupuk Kujang (contoh)', w: W[0], induk: null, status: 'simpanan',
+  umurData: 3, dasar: 'kontrak_kerja_sama', tahun: 1975, frekuensi: null, volume: null,
+  kantor: 'Corporate Banking', dikunjungi: true,
 });
 
-const L2 = []; let n2 = 0;
-for (const p of L1) {
-  const jml = 2 + Math.floor(r() * 3);
+/* ---------- L1 · PUD (Pelaku Usaha Distribusi) — ±20 menurut keterangan RO ---------- */
+const NAMA_PUD = ['Tani Makmur Sejahtera', 'Sarana Agro Perkasa', 'Mitra Subur Abadi', 'Nusa Tani Lestari',
+  'Karya Bumi Agung', 'Panen Jaya Utama', 'Agro Mandiri Perkasa', 'Sumber Tani Nusantara',
+  'Bumi Hijau Sentosa', 'Cipta Tani Mandiri', 'Harapan Agro Sejahtera', 'Dharma Tani Perkasa',
+  'Sinar Agro Nusantara', 'Griya Tani Makmur', 'Barokah Agro Lestari', 'Wira Tani Sentosa',
+  'Jaya Agro Persada', 'Tunas Subur Mandiri', 'Pertiwi Agro Utama', 'Lumbung Tani Jaya'];
+const PUD = [];
+NAMA_PUD.forEach((n, i) => {
+  const id = `PUD-${String(i + 1).padStart(2, '0')}`;
+  const w = W[i % W.length];
+  baruPelaku({
+    id, lapisan: 'L1', nama: `PT ${n}`, w, induk: 'A0',
+    status: r() < .7 ? 'simpanan' : 'belum', umurData: bulat(3, 70), dasar: 'kontrak_kerja_sama',
+    tahun: bulat(1994, 2019), frekuensi: antara(4, 26), volume: antara(180, 2400),
+    kantor: 'RO Jakarta · Komersial', dikunjungi: r() < .45,
+  });
+  PUD.push({ id, w, nama: `PT ${n}` });
+});
+
+/* ---------- L2 · PTS (Penerima Pupuk pada Titik Serah) ---------- */
+const NAMA_PTS = ['Kios Tani', 'UD Sumber Tani', 'Toko Subur Jaya', 'Kios Harapan Tani', 'UD Pupuk Berkah',
+  'Kios Mitra Tani', 'Toko Sinar Tani', 'UD Agro Lestari', 'Kios Rejeki Tani', 'Toko Panen Raya',
+  'UD Tani Sejahtera', 'Kios Sumber Rejeki'];
+const PTS = []; let nPts = 0;
+for (const p of PUD) {
+  const jml = bulat(2, 6);
   for (let i = 0; i < jml; i++) {
-    const w = W[Math.floor(r() * W.length)], id = `D2-${++n2}`;
-    const nama = `${p.nama.replace(/^PT /, 'Cabang ')} ${w[1].replace('Kota ', '').replace('Kabupaten ', '')} ${i + 1}`;
-    baruPelaku(id, 'L2', nama, w, p.id, r() < .6 ? 'simpanan' : 'belum', 10 + Math.floor(r() * 60), 'kontrak_kerja_sama');
-    L2.push({ id, w, nama, induk: p.id });
+    const w = r() < .72 ? p.w : W[bulat(0, W.length - 1)];
+    const id = `PTS-${String(++nPts).padStart(3, '0')}`;
+    baruPelaku({
+      id, lapisan: 'L2', nama: `${pilih(NAMA_PTS)} ${nPts}`, w, induk: p.id,
+      status: r() < .4 ? 'simpanan' : r() < .12 ? 'pinjaman' : 'belum',
+      umurData: bulat(5, 110), dasar: 'persetujuan_pemilik_usaha',
+      tahun: bulat(2004, 2024), frekuensi: antara(1, 12), volume: antara(4, 95),
+      kantor: w[5], dikunjungi: r() < .3,
+    });
+    PTS.push({ id, w });
   }
 }
 
-const kios = ['Kios Tani', 'Toko Sumber Tani', 'UD Subur Jaya', 'Kios Harapan Tani', 'Toko Pupuk Berkah',
-  'UD Mitra Tani', 'Kios Sinar Tani', 'Toko Agro Lestari', 'Kios Rejeki Tani', 'UD Panen Raya'];
-const L3 = []; let n3 = 0;
-for (const p of L2) {
-  const jml = 2 + Math.floor(r() * 5);
+/* ---------- L3 · petani dan kelompok tani (jaringan hilir, potensi mikro & BRILink) ---------- */
+const NAMA_TANI = ['Kelompok Tani Sri Rejeki', 'Poktan Sumber Makmur', 'Kelompok Tani Tunas Harapan',
+  'Poktan Karya Bakti', 'Kelompok Tani Mekar Jaya', 'Poktan Sido Rukun', 'Kelompok Tani Bina Usaha',
+  'Poktan Harapan Mulya'];
+const TANI = []; let nTani = 0;
+for (const p of PTS) {
+  const jml = bulat(0, 3);
   for (let i = 0; i < jml; i++) {
-    const w = r() < .75 ? p.w : W[Math.floor(r() * W.length)];
-    const id = `K3-${++n3}`;
-    baruPelaku(id, 'L3', `${pilih(kios)} ${n3}`, w, p.id,
-      r() < .35 ? 'simpanan' : r() < .12 ? 'pinjaman' : 'belum', 2 + Math.floor(r() * 110),
-      r() < .9 ? 'persetujuan_pemilik_usaha' : 'kepentingan_sah_bank');
-    L3.push({ id, w });
+    const id = `TANI-${String(++nTani).padStart(3, '0')}`;
+    baruPelaku({
+      id, lapisan: 'L3', nama: `${pilih(NAMA_TANI)} ${nTani}`, w: p.w, induk: p.id,
+      status: r() < .3 ? 'simpanan' : r() < .1 ? 'pinjaman' : 'belum',
+      umurData: bulat(5, 130), dasar: 'persetujuan_pemilik_usaha',
+      tahun: bulat(2008, 2025), frekuensi: antara(0.5, 4), volume: antara(0.4, 6),
+      kantor: p.w[2], dikunjungi: r() < .18,
+    });
+    TANI.push({ id, w: p.w });
   }
 }
 
-// daftar resmi principal (seed; daftar asli belum tersedia)
-for (const p of L1) ins('daftar_resmi_principal', ['nama_badan_usaha', 'lapisan', 'induk', 'berlaku_sejak'],
-  [p.nama, 'L1', 'PT Pupuk Nusantara Jaya (contoh)', hariLalu(400)]);
-for (const p of L2) ins('daftar_resmi_principal', ['nama_badan_usaha', 'lapisan', 'induk', 'berlaku_sejak'],
-  [p.nama, 'L2', p.induk, hariLalu(340)]);
+/* ---------- daftar resmi principal (seed; daftar asli belum tersedia) ---------- */
+for (const p of PUD) ins('daftar_resmi_principal', ['nama_badan_usaha', 'lapisan', 'induk', 'berlaku_sejak'],
+  [p.nama, 'L1', 'PT Pupuk Kujang (contoh)', hariLalu(380)]);
 
-// rujukan, kunjungan, riwayat tahap
+/* ---------- rujukan: riwayat perjalanan, bukan lagi layar utama ---------- */
 const KOLOM_RUJUKAN = ['id_rujukan', 'id_pelaku', 'unit_penerima', 'nama_mantri_penanggung_jawab', 'tanggal_dirujuk',
   'tanggal_diterima_unit', 'tanggal_dikunjungi', 'tanggal_rekening_dibuka', 'tanggal_jadi_debitur', 'plafon_disetujui', 'alasan_keluar'];
 const KOLOM_TAHAP = ['id_rujukan', 'dari', 'ke', 'waktu', 'oleh', 'catatan'];
 const KOLOM_KUNJUNGAN = ['id_rujukan', 'tanggal', 'oleh', 'hasil_kunjungan', 'catatan', 'catatan_lapangan_risiko'];
 
-const kandidat = [...L3, ...L2.slice(0, 6)];
+const kandidat = [...PTS, ...TANI.slice(0, 40)];
 let nr = 0;
 for (const p of kandidat) {
-  if (r() < .18) continue;
+  if (r() < .55) continue;
   const id = `R-${String(++nr).padStart(3, '0')}`;
-  const umur = 1 + Math.floor(r() * 75);
+  const umur = bulat(1, 70);
   const mantri = pilih(MANTRI);
   const tgl = hariLalu(umur);
   const maju = r();
   let diterima = null, dikunjungi = null, rekening = null, debitur = null, plafon = null, keluar = null;
-  if (umur > 2 && maju > .18) diterima = hariLalu(umur - 1 - Math.floor(r() * 2));
-  if (diterima && umur > 6 && maju > .42) dikunjungi = hariLalu(Math.max(0, umur - 4 - Math.floor(r() * 6)));
-  if (dikunjungi && maju > .66) rekening = hariLalu(Math.max(0, umur - 10 - Math.floor(r() * 8)));
-  if (rekening && maju > .86) { debitur = hariLalu(Math.max(0, umur - 18 - Math.floor(r() * 10))); plafon = (10 + Math.floor(r() * 40)) * 1e6; }
-  if (!dikunjungi && maju < .1) keluar = r() < .5 ? 'menolak' : 'tidak_layak';
+  if (umur > 2 && maju > .2) diterima = hariLalu(Math.max(0, umur - bulat(1, 3)));
+  if (diterima && umur > 6 && maju > .45) dikunjungi = hariLalu(Math.max(0, umur - bulat(4, 10)));
+  if (dikunjungi && maju > .68) rekening = hariLalu(Math.max(0, umur - bulat(10, 18)));
+  if (rekening && maju > .87) { debitur = hariLalu(Math.max(0, umur - bulat(18, 28))); plafon = bulat(10, 50) * 1e6; }
+  if (!dikunjungi && maju < .12) keluar = r() < .5 ? 'menolak' : 'tidak_layak';
   ins('rujukan', KOLOM_RUJUKAN, [id, p.id, p.w[2], mantri, tgl, diterima, dikunjungi, rekening, debitur, plafon, keluar]);
 
-  ins('riwayat_tahap', KOLOM_TAHAP, [id, null, 'dirujuk', tgl + 'T08:00:00', 'seed', 'rujukan masuk dari daftar principal']);
+  ins('riwayat_tahap', KOLOM_TAHAP, [id, null, 'dirujuk', tgl + 'T08:00:00', 'seed', 'masuk dari daftar jaringan anchor']);
   if (diterima) ins('riwayat_tahap', KOLOM_TAHAP, [id, 'dirujuk', 'diterima_unit', diterima + 'T09:00:00', p.w[2], null]);
   if (dikunjungi) {
     ins('riwayat_tahap', KOLOM_TAHAP, [id, 'diterima_unit', 'dikunjungi', dikunjungi + 'T13:00:00', mantri, null]);
-    ins('kunjungan', KOLOM_KUNJUNGAN, [id, dikunjungi, mantri, r() < .8 ? 'bertemu_pemilik' : pilih(HASIL_KUNJUNGAN),
+    ins('kunjungan', KOLOM_KUNJUNGAN, [id, dikunjungi, mantri, r() < .8 ? 'bertemu_pemilik' : 'bertemu_pegawai',
       'Kunjungan pertama, data usaha dicocokkan.', r() < .18 ? 'stok menipis, penjualan turun sejak musim lalu' : null]);
-    if (r() < .25) ins('kunjungan', KOLOM_KUNJUNGAN, [id, hariLalu(Math.max(0, umur - 20)), mantri, 'bertemu_pemilik', 'Kunjungan lanjutan.', null]);
   }
   if (rekening) ins('riwayat_tahap', KOLOM_TAHAP, [id, 'dikunjungi', 'rekening_dibuka', rekening + 'T10:00:00', p.w[2], null]);
   if (debitur) ins('riwayat_tahap', KOLOM_TAHAP, [id, 'rekening_dibuka', 'debitur', debitur + 'T10:30:00', p.w[2], `plafon ${plafon}`]);
   if (keluar) ins('riwayat_tahap', KOLOM_TAHAP, [id, 'dirujuk', 'keluar', hariLalu(Math.max(0, umur - 5)) + 'T11:00:00', p.w[2], keluar]);
 }
 
-// validasi
+/* ---------- validasi ---------- */
+const ALASAN = ['bukan jaringan resmi anchor', 'usaha tidak aktif lagi', 'alamat tidak ditemukan',
+  'skala usaha tidak sesuai segmen', 'pemilik menolak didata'];
 const KOLOM_VALIDASI = ['id_validasi', 'id_pelaku', 'klaim_pelaku', 'skor_kemiripan_nama', 'hasil_cocok',
-  'bukti_pendukung', 'status_izin_publik', 'tanggal_validasi', 'diputuskan_oleh'];
+  'bukti_pendukung', 'status_izin_publik', 'tanggal_validasi', 'diputuskan_oleh', 'alasan_tidak_cocok'];
 let nv = 0;
-for (const p of [...L2, ...L3.slice(0, 30)]) {
-  if (r() < .25) continue;
-  const skor = Math.floor(40 + r() * 60);
+for (const p of [...PUD, ...PTS]) {
+  if (r() < .3) continue;
+  const skor = bulat(40, 99);
   const hasil = skor >= 90 ? 'cocok' : skor >= 70 ? 'perlu_ditinjau' : 'tidak_cocok';
   const diputus = hasil === 'perlu_ditinjau' && r() < .5 ? null : 'sistem (seed)';
   ins('validasi', KOLOM_VALIDASI, [`V-${String(++nv).padStart(3, '0')}`, p.id,
-    `Mengaku ${p.id.startsWith('D2') ? 'cabang resmi distributor' : 'kios resmi di bawah cabang'} PT Pupuk Nusantara Jaya`,
+    `Mengaku ${p.id.startsWith('PUD') ? 'PUD resmi' : 'PTS resmi di bawah PUD'} jaringan PT Pupuk Kujang`,
     skor, hasil, r() < .5 ? 'foto papan nama' : null, r() < .3 ? 'izin_terdaftar' : null,
-    hariLalu(Math.floor(r() * 60)) + 'T09:00:00', diputus]);
+    hariLalu(bulat(0, 60)) + 'T09:00:00', diputus,
+    hasil === 'tidak_cocok' && diputus ? pilih(ALASAN) : null]);
 }
 
-// sinyal risiko — hanya sumber publik yang boleh terisi sekarang
+/* ---------- sinyal risiko: hanya sumber publik yang boleh terisi ---------- */
 const KOLOM_SINYAL = ['id_pelaku', 'jenis', 'nilai', 'aktif_sejak', 'sumber', 'keterangan'];
-for (const p of L3) if (r() < .14) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'catatan_lapangan', null, hariLalu(Math.floor(r() * 40)), 'publik', 'catatan mantri: penjualan turun']);
-for (const p of L2) if (r() < .18) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'stok_lambat', null, hariLalu(Math.floor(r() * 50)), 'publik', 'perputaran stok melambat']);
+for (const p of PTS) if (r() < .12) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'catatan_lapangan', null, hariLalu(bulat(0, 40)), 'publik', 'catatan mantri: penjualan turun']);
+for (const p of PUD) if (r() < .2) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'stok_lambat', null, hariLalu(bulat(0, 50)), 'publik', 'perputaran stok melambat']);
 ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 38, hariLalu(12), 'publik', 'Indeks Keyakinan Konsumen turun dibanding bulan sebelumnya']);
 ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 24, hariLalu(20), 'publik', 'Penjualan eceran melambat pada kelompok terkait pertanian']);
 
-// indikator publik — SETIAP ANGKA DI LAYAR HARUS PUNYA BARIS DI SINI
+/* ---------- indikator publik ---------- */
 const KOLOM_IND = ['kode', 'nama', 'nilai', 'satuan', 'periode', 'arah', 'sumber_judul', 'sumber_url', 'tanggal_akses', 'keadaan'];
 const BI_SK = 'https://www.bi.go.id/id/publikasi/laporan/Default.aspx?id=survei-konsumen';
 const BI_SPE = 'https://www.bi.go.id/id/publikasi/laporan/Default.aspx?id=survei-penjualan-eceran';
@@ -155,10 +208,10 @@ ins('indikator_publik', KOLOM_IND, ['penjualan_eceran', 'Indeks Penjualan Riil',
 ins('indikator_publik', KOLOM_IND, ['pdb_pertanian', 'PDB sektor pertanian', 1.4, '% yoy', 'Tw III 2026', 'turun', 'Berita Resmi Statistik BPS', BPS, hariIni, 'contoh']);
 ins('indikator_publik', KOLOM_IND, ['nilai_tukar_petani', 'Nilai Tukar Petani', 108.6, 'indeks', 'Sep 2026', 'naik', 'Berita Resmi Statistik BPS', BPS, hariIni, 'contoh']);
 
-// pengguna contoh — satu per peran. PIN WAJIB DIGANTI sebelum tautan disebar (lihat README).
+/* ---------- pengguna contoh ---------- */
 const KOLOM_USER = ['id_pengguna', 'nama', 'jabatan', 'peran', 'pin', 'lingkup_wilayah', 'lingkup_unit', 'lingkup_principal'];
-const wilayahRo = W.slice(0, 5).map(w => w[1]).join('|');
-ins('pengguna', KOLOM_USER, ['u-principal', 'Hendra Kusuma', 'Perwakilan principal', 'PRINCIPAL', '417203', null, null, 'P0']);
+const wilayahRo = W.slice(0, 8).map(w => w[1]).join('|');
+ins('pengguna', KOLOM_USER, ['u-principal', 'Hendra Kusuma', 'Perwakilan anchor', 'PRINCIPAL', '417203', null, null, 'A0']);
 ins('pengguna', KOLOM_USER, ['u-rmcb', 'Riza Pahlevi', 'RM Corporate Banking', 'RM_CB', '528614', null, null, null]);
 ins('pengguna', KOLOM_USER, ['u-ro', 'Dio Prakoso', 'RO Jakarta', 'RO', '630925', wilayahRo, null, null]);
 ins('pengguna', KOLOM_USER, ['u-kaunit', 'Ratna Dewi', 'Kepala Unit Cempaka Putih', 'KEPALA_UNIT', '741836', null, 'Unit Cempaka Putih', null]);
@@ -166,19 +219,20 @@ ins('pengguna', KOLOM_USER, ['u-mantri', 'Dedi Haryanto', 'Mantri', 'MANTRI', '8
 ins('pengguna', KOLOM_USER, ['u-risk', 'Lukman Hakim', 'Pengelola risiko', 'RISK', '963158', null, null, null]);
 ins('pengguna', KOLOM_USER, ['u-admin', 'Admin Dashboard', 'Pengelola dashboard', 'ADMIN', '174269', null, null, null]);
 
-// ambang & bobot — USULAN TIM, BELUM DIKALIBRASI. Disimpan di basis data, bukan di kode.
+/* ---------- ambang & bobot: USULAN TIM, BELUM DIKALIBRASI ---------- */
 const KOLOM_ATUR = ['kunci', 'nilai', 'label', 'kelompok', 'satuan'];
 const PENGATURAN = [
+  ['bobot_lama_usaha', '0.2', 'Bobot lama usaha pada skor prioritas', 'prioritas', 'bobot'],
+  ['bobot_frekuensi', '0.3', 'Bobot frekuensi pembelian pada skor prioritas', 'prioritas', 'bobot'],
+  ['bobot_volume', '0.5', 'Bobot volume pembelian pada skor prioritas', 'prioritas', 'bobot'],
+  ['acuan_lama_usaha', '15', 'Lama usaha yang dianggap nilai penuh', 'prioritas', 'tahun'],
+  ['prioritas_hijau', '70', 'Skor prioritas: prospek utama di atas', 'prioritas', 'skor 0–100'],
+  ['prioritas_kuning', '40', 'Skor prioritas: layak ditinjau di atas', 'prioritas', 'skor 0–100'],
+  ['harga_pupuk_per_ton', String(HARGA_PER_TON), 'Harga acuan untuk menghitung nilai pembelian', 'prioritas', 'rupiah/ton'],
   ['ambang_cocok', '90', 'Skor kemiripan minimal untuk "cocok"', 'validasi', 'skor 0–100'],
   ['ambang_tinjau', '70', 'Skor kemiripan minimal untuk "perlu ditinjau"', 'validasi', 'skor 0–100'],
-  ['tenggat_kunjungan', '10', 'Tenggat kunjungan setelah rujukan', 'pipeline', 'hari'],
-  ['batas_mangkrak', '30', 'Umur rujukan yang disebut mangkrak', 'pipeline', 'hari'],
-  ['konversi_kunjungan_hijau', '70', 'Konversi rujukan→kunjungan hijau', 'pipeline', '%'],
-  ['konversi_kunjungan_kuning', '40', 'Konversi rujukan→kunjungan kuning', 'pipeline', '%'],
-  ['konversi_rekening_hijau', '50', 'Konversi kunjungan→rekening hijau', 'pipeline', '%'],
-  ['konversi_rekening_kuning', '25', 'Konversi kunjungan→rekening kuning', 'pipeline', '%'],
-  ['konversi_debitur_hijau', '30', 'Konversi rekening→debitur hijau', 'pipeline', '%'],
-  ['konversi_debitur_kuning', '15', 'Konversi rekening→debitur kuning', 'pipeline', '%'],
+  ['tenggat_kunjungan', '10', 'Tenggat kunjungan setelah prospek dibagikan ke kantor', 'pipeline', 'hari'],
+  ['batas_mangkrak', '30', 'Umur prospek yang disebut mangkrak', 'pipeline', 'hari'],
   ['cakupan_hijau', '80', 'Cakupan pemetaan hijau', 'peta', '%'],
   ['cakupan_kuning', '50', 'Cakupan pemetaan kuning', 'peta', '%'],
   ['kesegaran_hijau', '30', 'Kesegaran data hijau', 'peta', 'hari'],
@@ -187,18 +241,19 @@ const PENGATURAN = [
   ['porsi_bri_kuning', '40', 'Porsi kanal BRI kuning', 'kebocoran', '%'],
   ['sinyal_hijau', '5', 'Sinyal per lapisan hijau di bawah', 'risiko', '%'],
   ['sinyal_kuning', '15', 'Sinyal per lapisan kuning di bawah', 'risiko', '%'],
-  ['konsentrasi_hijau', '25', 'Konsentrasi eksposur L1 hijau di bawah', 'risiko', '%'],
-  ['konsentrasi_kuning', '40', 'Konsentrasi eksposur L1 kuning di bawah', 'risiko', '%'],
+  ['konsentrasi_hijau', '25', 'Konsentrasi eksposur PUD hijau di bawah', 'risiko', '%'],
+  ['konsentrasi_kuning', '40', 'Konsentrasi eksposur PUD kuning di bawah', 'risiko', '%'],
   ['berantai_hijau', '30', 'Indeks berantai hijau di bawah', 'risiko', '0–100'],
   ['berantai_kuning', '60', 'Indeks berantai kuning di bawah', 'risiko', '0–100'],
-  ['bobot_tunggakan_l3', '0.4', 'Bobot tunggakan L3 pada indeks berantai', 'risiko', 'bobot'],
-  ['bobot_tunggakan_l2', '0.3', 'Bobot tunggakan L2 pada indeks berantai', 'risiko', 'bobot'],
-  ['bobot_transaksi_l1', '0.2', 'Bobot penurunan transaksi L1', 'risiko', 'bobot'],
+  ['bobot_tunggakan_l3', '0.4', 'Bobot tunggakan petani pada indeks berantai', 'risiko', 'bobot'],
+  ['bobot_tunggakan_l2', '0.3', 'Bobot tunggakan PTS pada indeks berantai', 'risiko', 'bobot'],
+  ['bobot_transaksi_l1', '0.2', 'Bobot penurunan transaksi PUD', 'risiko', 'bobot'],
   ['bobot_tekanan_sektor', '0.1', 'Bobot tekanan sektor', 'risiko', 'bobot'],
-  ['pelaku_didaftarkan_principal', '96', 'Jumlah pelaku yang didaftarkan principal', 'peta', 'pelaku'],
+  ['pelaku_didaftarkan_principal', String(1 + 20 + Math.round(nPts * 1.25) + Math.round(nTani * 1.3)),
+    'Jumlah pelaku yang didaftarkan anchor', 'peta', 'pelaku'],
 ];
 for (const p of PENGATURAN) baris.push(
   `INSERT OR IGNORE INTO pengaturan (kunci,nilai,label,kelompok,satuan) VALUES (${p.map(v).join(',')});`);
 
 writeFileSync(join(AKAR, 'seed.sql'), baris.join('\n') + '\n', 'utf8');
-console.log(`seed.sql dibuat: ${baris.length} pernyataan · ${1 + L1.length + L2.length + L3.length} pelaku · ${nr} rujukan · ${nv} validasi`);
+console.log(`seed.sql dibuat: ${baris.length} pernyataan · 1 anchor · ${PUD.length} PUD · ${nPts} PTS · ${nTani} kelompok tani · ${nr} riwayat rujukan · ${nv} validasi`);

@@ -1,152 +1,124 @@
-/* Layar B · Pipeline — layar yang dipakai setiap hari. Tugas hari ini didahulukan. */
+/* Layar B · Prioritas Kunjungan.
+   Diubah atas masukan RO Jakarta (12 Nov 2026): isinya mutu prospek dan urutan siapa
+   didatangi lebih dulu, bukan tahapan rujukan. Tahapan lama turun jadi riwayat di kartu pelaku. */
 'use strict';
 
-let saringPipeline = {};
+let saringPrioritas = {};
 
-function barisTugas(t) {
-  return `<div class="tgs${t.lewat_tenggat ? ' lewat' : ''}" data-r="${E(t.id_rujukan)}">
-    <span class="umur"><b>${t.umur}</b><span>hari</span></span>
-    <span class="t1"><b>${E(t.nama)}</b><span>${E(t.wilayah)} · ${E(t.unit)} · ${E(t.mantri || 'belum ada mantri')}</span></span>
-    <span class="bdg ${t.tahap === 'dirujuk' ? 'w' : ''}">${E(t.label_tahap)}</span>
+const rupiahSingkat = (n) => {
+  if (!n) return '—';
+  if (n >= 1e9) return 'Rp' + angka(n / 1e9, 1) + ' M';
+  if (n >= 1e6) return 'Rp' + angka(n / 1e6, 0) + ' jt';
+  return 'Rp' + angka(n);
+};
+
+function barisProspek(p, urutan) {
+  return `<div class="tgs${p.sudah_dikunjungi ? ' sudah' : ''}" data-p="${E(p.id)}">
+    <span class="umur skor ${E(p.lampu)}"><b>${p.skor === null ? '—' : p.skor}</b><span>skor</span></span>
+    <span class="t1">
+      <b>${urutan ? `<i class="no">${urutan}</i>` : ''}${E(p.nama)}</b>
+      <span>${E(p.kode_lapisan)} · ${E(p.wilayah)} · ${E(p.kantor || 'kantor belum ditentukan')}</span>
+      <span class="angka-prospek">${angka(p.volume_ton, 1)} ton/bln · ${angka(p.frekuensi, 1)}×/bln · usaha ${p.lama_usaha ?? '—'} th · ${rupiahSingkat(p.nilai_rp)}</span>
+    </span>
+    <span class="bdg ${p.sudah_dikunjungi ? 'g' : 'w'}">${p.sudah_dikunjungi ? 'dikunjungi' : 'belum'}</span>
   </div>`;
 }
 
 async function layar_pipeline() {
-  const d = await api('pipeline', saringPipeline);
+  const d = await api('pipeline', saringPrioritas);
   const agregat = d.tingkat !== 'penuh';
+  const s = d.saring || {};
 
-  const tabelWilayah = `<div class="tbl"><table>
-    <thead><tr><th>Wilayah</th><th class="r">Dirujuk</th><th class="r">Dikunjungi</th><th class="r">Rekening</th><th class="r">Debitur</th><th class="r">Mangkrak</th></tr></thead>
-    <tbody>${d.perWilayah.map(w => `<tr><td>${E(w.wilayah)}</td><td class="r">${w.dirujuk}</td><td class="r">${w.dikunjungi}</td>
-      <td class="r">${w.rekening}</td><td class="r">${w.debitur}</td>
-      <td class="r"${w.mangkrak ? ' style="color:#b91c1c;font-weight:700"' : ''}>${w.mangkrak}</td></tr>`).join('')}</tbody></table></div>`;
+  const chipLapisan = `<div class="chips">
+    <button class="chip${!s.lapisan ? ' on' : ''}" data-f="lapisan" data-v="">Semua lapisan</button>
+    ${d.pilihan.lapisan.map(l => `<button class="chip${s.lapisan === l.kode ? ' on' : ''}" data-f="lapisan" data-v="${E(l.kode)}">${E(l.kode)}</button>`).join('')}
+  </div>`;
 
-  const chipWilayah = d.wilayahTersedia.length > 1 ? `<div class="chips">
-    <button class="chip${!saringPipeline.wilayah ? ' on' : ''}" data-w="">Semua wilayah</button>
-    ${d.wilayahTersedia.map(w => `<button class="chip${saringPipeline.wilayah === w ? ' on' : ''}" data-w="${E(w)}">${E(w)}</button>`).join('')}</div>` : '';
+  const chipKantor = d.pilihan.kantor.length > 1 ? `<div class="chips">
+    <button class="chip${!s.kantor ? ' on' : ''}" data-f="kantor" data-v="">Semua kantor</button>
+    ${d.pilihan.kantor.map(k => `<button class="chip${s.kantor === k ? ' on' : ''}" data-f="kantor" data-v="${E(k)}">${E(k)}</button>`).join('')}
+  </div>` : '';
+
+  const tabelKantor = `<div class="tbl"><table>
+    <thead><tr><th>Kantor penanganan</th><th class="r">Prospek</th><th class="r">Utama</th><th class="r">Belum dikunjungi</th><th class="r">Volume/bln</th><th class="r">Nilai/bln</th></tr></thead>
+    <tbody>${d.perKantor.map(k => `<tr><td>${E(k.kantor)}</td><td class="r">${k.jumlah}</td>
+      <td class="r"><b>${k.utama}</b></td><td class="r">${k.belum_dikunjungi}</td>
+      <td class="r">${angka(k.volume_ton, 0)} t</td><td class="r">${rupiahSingkat(k.nilai_rp)}</td></tr>`).join('')}</tbody></table></div>`;
+
+  const tabelLapisan = `<div class="tbl"><table>
+    <thead><tr><th>Lapisan</th><th>Segmen</th><th class="r">Pelaku</th><th class="r">Volume/bln</th><th class="r">Belum dikunjungi</th></tr></thead>
+    <tbody>${d.perLapisan.map(l => `<tr><td><b>${E(l.kode)}</b> <span class="small">${E(l.ket)}</span></td>
+      <td>${E(l.segmen)}</td><td class="r">${l.jumlah}</td><td class="r">${angka(l.volume_ton, 0)} t</td>
+      <td class="r">${l.belum_dikunjungi}</td></tr>`).join('')}</tbody></table></div>`;
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal"><span class="kd">B ·</span> Pipeline</h1>
-    <p class="ket">Perjalanan tiap rujukan dari dirujuk sampai menjadi debitur.
-      ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>: tanpa identitas pelaku.' : `Tenggat kunjungan <b>${d.tenggat} hari</b> (usulan tim, belum ketentuan resmi).`}</p>
+    <h1 class="hal"><span class="kd">B ·</span> Prioritas Kunjungan</h1>
+    <p class="ket">Dari seluruh jaringan yang terpetakan, siapa yang paling layak didatangi lebih dulu.
+      Urutan dihitung dari <b>lama usaha, frekuensi pembelian, dan volume pembelian</b>.
+      ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>: tanpa identitas pelaku.' : ''}</p>
     ${pita(d.pita)}
-    ${chipWilayah}
 
-    ${agregat ? '' : `
-      <h3>Tugas hari ini <span class="sisa">${d.tugas.length} rujukan belum dikunjungi</span></h3>
-      ${d.tugas.length ? d.tugas.map(barisTugas).join('') : '<div class="empty">Tidak ada rujukan yang menunggu kunjungan.</div>'}`}
-
-    <h3>Metrik pipeline</h3>
     ${gridMetrik(d.metrik)}
-    ${CATATAN_AMBANG}
-
-    ${gFunnel(d.funnel)}
-    ${d.keluar ? `<div class="info warn">${d.keluar} rujukan keluar dari pipeline (menolak atau tidak layak).</div>` : ''}
-
-    ${gBatang('Umur tunggu rujukan yang belum dikunjungi', d.histogram, { ket: `Batang merah melewati tenggat ${d.tenggat} hari.` })}
+    <p class="sumber">Skor menimbang lama usaha ${d.bobot.lama_usaha}, frekuensi ${d.bobot.frekuensi}, volume ${d.bobot.volume};
+      volume dan frekuensi dibandingkan terhadap pelaku tertinggi <b>di lapisannya sendiri</b>, karena satu PUD tidak sebanding dengan satu kios.
+      Bobot dan ambang ini <b>usulan tim, belum dikalibrasi</b> — admin dapat mengubahnya di Pengaturan.</p>
 
     ${agregat ? '' : `
-      <h3>Rujukan mangkrak <span class="sisa">umur &gt; ${d.batasMangkrak} hari, status masih dirujuk</span></h3>
-      ${d.mangkrakDaftar.length ? `<div class="tbl"><table>
-        <thead><tr><th>Pelaku</th><th>Wilayah</th><th>Unit</th><th>Mantri</th><th class="r">Umur</th></tr></thead>
-        <tbody>${d.mangkrakDaftar.map(t => `<tr class="klik" data-r="${E(t.id_rujukan)}"><td>${E(t.nama)}</td><td>${E(t.wilayah)}</td>
-          <td>${E(t.unit)}</td><td>${E(t.mantri || '—')}</td><td class="r" style="color:#b91c1c;font-weight:700">${t.umur}</td></tr>`).join('')}</tbody></table></div>`
-        : '<div class="info ok">Tidak ada rujukan mangkrak.</div>'}`}
+      ${chipLapisan}${chipKantor}
+      <div class="saringan">
+        <label class="lb">Volume minimal <small>(ton per bulan)</small></label>
+        <div class="row">
+          <input type="number" id="fTon" min="0" step="1" value="${E(s.minTon || '')}" placeholder="mis. 50">
+          <button class="chip${s.belumDikunjungi ? ' on' : ''}" id="fBelum">Hanya yang belum dikunjungi</button>
+          <button class="btn pri sm" id="fTerap">Terapkan</button>
+          <button class="btn sec sm" id="fHapus">Hapus saringan</button>
+        </div>
+      </div>
 
-    <h3>Rekap wilayah</h3>
-    ${tabelWilayah}
+      <h3>Sepuluh teratas yang belum dikunjungi <span class="sisa">didatangi lebih dulu</span></h3>
+      ${d.teratas.length ? d.teratas.map((p, i) => barisProspek(p, i + 1)).join('')
+        : '<div class="info ok">Semua prospek dalam saringan ini sudah dikunjungi.</div>'}
+    `}
 
-    ${tunggu('Tanggal rekening dibuka, tanggal jadi debitur, dan plafon disetujui',
-      'tiga field itu bersumber dari sistem bank', ['tanggal_rekening_dibuka', 'tanggal_jadi_debitur', 'plafon_disetujui'])}
-    <p class="sumber">Angka seed di layar ini sudah mengisi tahap rekening dan debitur agar bentuk funnel terlihat; di sistem nyata ketiga field itu baru terisi setelah ada akses data.</p>
+    <h3>Pembagian ke kantor <span class="sisa">dikelola RO, dibagikan ke cabang dan unit</span></h3>
+    ${tabelKantor}
+
+    <h3>Mutu prospek per lapisan</h3>
+    ${tabelLapisan}
+
+    ${agregat ? '' : `
+      <h3>Seluruh prospek <span class="sisa">${d.prospek.length} pelaku, urut skor</span></h3>
+      <div class="tbl"><table>
+        <thead><tr><th>#</th><th>Pelaku</th><th>Lapisan</th><th>Kantor</th><th class="r">Usaha</th><th class="r">Frek</th><th class="r">Ton/bln</th><th class="r">Skor</th><th>Kunjungan</th></tr></thead>
+        <tbody>${d.prospek.slice(0, 60).map((p, i) => `<tr class="klik" data-p="${E(p.id)}">
+          <td>${i + 1}</td><td>${E(p.nama)}</td><td>${E(p.kode_lapisan)}</td><td>${E(p.kantor || '—')}</td>
+          <td class="r">${p.lama_usaha ?? '—'} th</td><td class="r">${angka(p.frekuensi, 1)}</td>
+          <td class="r">${angka(p.volume_ton, 1)}</td>
+          <td class="r"><span class="lampu ${E(p.lampu)}"></span> <b>${p.skor ?? '—'}</b></td>
+          <td>${p.sudah_dikunjungi ? '<span class="bdg g">sudah</span>' : '<span class="bdg w">belum</span>'}</td></tr>`).join('')}</tbody></table></div>
+      ${d.prospek.length > 60 ? `<p class="sumber">Menampilkan 60 teratas dari ${d.prospek.length}. Persempit dengan penyaring di atas.</p>` : ''}
+    `}
+
+    ${tunggu('Nilai transaksi yang benar-benar lewat kanal BRI',
+      'volume dan frekuensi di layar ini berasal dari data contoh; angka transaksi nyata ada di sistem bank dan di anchor')}
   </section>`;
 
-  for (const el of document.querySelectorAll('[data-r]')) el.onclick = () => detailRujukan(el.dataset.r);
-  for (const el of document.querySelectorAll('[data-w]')) el.onclick = () => {
-    saringPipeline = el.dataset.w ? { wilayah: el.dataset.w } : {};
+  for (const el of document.querySelectorAll('[data-p]')) el.onclick = () => kartuPelaku(el.dataset.p);
+  for (const el of document.querySelectorAll('[data-f]')) el.onclick = () => {
+    const k = el.dataset.f;
+    if (el.dataset.v) saringPrioritas[k] = el.dataset.v; else delete saringPrioritas[k];
     layar_pipeline();
   };
-}
-
-async function detailRujukan(id) {
-  const { isi } = sheet('Rujukan', '<div class="empty">Memuat…</div>');
-  const gambar = (d) => {
-    const urut = ['dirujuk', 'diterima_unit', 'dikunjungi', 'rekening_dibuka', 'debitur'];
-    const kini = urut.indexOf(d.status_pipeline);
-    const langkah = urut.map((t, i) => {
-      const kunciBank = i >= 3;
-      return `<div class="it"><b style="color:${i <= kini ? '#15803d' : '#9ca3af'}">${i <= kini ? '●' : '○'} ${E(t.replace(/_/g, ' '))}</b>
-        <span>${kunciBank ? ' — sumber sistem bank' : ''}</span></div>`;
-    }).join('');
-
-    isi.innerHTML = `
-      <div class="card">${BADGE_CONTOH}
-        <div style="font-size:17px;font-weight:700;color:#111827">${E(d.nama_badan_usaha)}</div>
-        <div class="small" style="margin-bottom:8px"><span class="bdg">${E(d.lapisan)}</span> ${E(d.kabupaten_kota)} · ${E(d.unit_penerima)}</div>
-        <div class="kv"><span class="k">Tahap sekarang</span><span class="v"><b>${E(d.label_tahap)}</b></span></div>
-        <div class="kv"><span class="k">Umur rujukan</span><span class="v">${d.hari_sejak_rujukan} hari sejak ${E(tanggalID(d.tanggal_dirujuk))}</span></div>
-        <div class="kv"><span class="k">Mantri</span><span class="v">${E(d.nama_mantri_penanggung_jawab || '—')}</span></div>
-        <div class="kv"><span class="k">Alamat</span><span class="v">${E(d.alamat)}</span></div>
-      </div>
-
-      <h3>Perjalanan</h3><div class="card"><div class="lng">${langkah}</div></div>
-
-      <h3>Ubah tahap</h3>
-      <div class="card">
-        <div class="row">
-          <button class="btn sec sm" data-ke="diterima_unit">Diterima unit</button>
-          <button class="btn pri sm" data-ke="dikunjungi">Sudah dikunjungi</button>
-          <button class="btn sec sm" data-ke="keluar" data-alasan="menolak">Menolak</button>
-          <button class="btn sec sm" data-ke="keluar" data-alasan="tidak_layak">Tidak layak</button>
-        </div>
-        <p class="sumber" style="margin-bottom:0">Tahap mundur tidak menghapus riwayat — setiap perubahan dicatat sebagai kejadian baru.
-          Tahap <b>rekening dibuka</b> dan <b>debitur</b> tidak bisa diisi di sini karena bersumber dari sistem bank.</p>
-      </div>
-
-      <h3>Catatan kunjungan</h3>
-      <div class="card">
-        <label class="lb" for="kHasil">Hasil kunjungan</label>
-        <select id="kHasil">
-          <option value="bertemu_pemilik">Bertemu pemilik</option>
-          <option value="bertemu_pegawai">Bertemu pegawai</option>
-          <option value="tutup">Tempat tutup</option>
-          <option value="alamat_tidak_ditemukan">Alamat tidak ditemukan</option>
-        </select>
-        <label class="lb" for="kCat">Catatan</label>
-        <textarea id="kCat" placeholder="Apa yang ditemukan di lapangan"></textarea>
-        <label class="lb" for="kRis">Catatan risiko (opsional)</label>
-        <input id="kRis" type="text" placeholder="mis. stok menipis, penjualan turun">
-        <button class="btn pri" id="kSimpan" style="margin-top:12px;width:100%">Simpan kunjungan</button>
-      </div>
-
-      ${d.kunjungan.length ? `<h3>Riwayat kunjungan</h3>${d.kunjungan.map(k => `<div class="card" style="padding:10px 12px">
-        <b>${E(tanggalID(k.tanggal))}</b> <span class="bdg n">${E(k.hasil_kunjungan.replace(/_/g, ' '))}</span>
-        <div class="small">${E(k.catatan || '')}${k.catatan_lapangan_risiko ? ` · <span style="color:#b45309">risiko: ${E(k.catatan_lapangan_risiko)}</span>` : ''}</div>
-        <div class="small" style="font-size:11.5px">oleh ${E(k.oleh)}</div></div>`).join('')}` : ''}
-
-      <h3>Riwayat tahap</h3><div class="card"><div class="lng">
-        ${d.riwayat.map(r => `<div class="it"><b>${E(r.label)}</b> <span>${E(tanggalID(r.waktu))} · ${E(r.oleh)}${r.catatan ? ' · ' + E(r.catatan) : ''}</span></div>`).join('')}
-      </div></div>`;
-
-    for (const b of isi.querySelectorAll('[data-ke]')) b.onclick = async () => {
-      b.disabled = true;
-      try {
-        const baru = await api('ubahTahap', id, b.dataset.ke, b.dataset.alasan || null);
-        toast('Tahap diperbarui'); gambar(baru); layar_pipeline();
-      } catch (e) { toast(e.message, true); b.disabled = false; }
-    };
-    isi.querySelector('#kSimpan').onclick = async (ev) => {
-      ev.target.disabled = true;
-      try {
-        const baru = await api('tambahKunjungan', id, {
-          hasil: isi.querySelector('#kHasil').value,
-          catatan: isi.querySelector('#kCat').value.trim(),
-          risiko: isi.querySelector('#kRis').value.trim(),
-        });
-        toast('Kunjungan tercatat'); gambar(baru); layar_pipeline();
-      } catch (e) { toast(e.message, true); ev.target.disabled = false; }
-    };
+  const bBelum = $('#fBelum'), bTerap = $('#fTerap'), bHapus = $('#fHapus');
+  if (bBelum) bBelum.onclick = () => {
+    if (saringPrioritas.belumDikunjungi) delete saringPrioritas.belumDikunjungi;
+    else saringPrioritas.belumDikunjungi = 1;
+    layar_pipeline();
   };
-  try { gambar(await api('rujukanDetail', id)); }
-  catch (e) { isi.innerHTML = `<div class="info warn">${E(e.message)}</div>`; }
+  if (bTerap) bTerap.onclick = () => {
+    const t = $('#fTon').value.trim();
+    if (t) saringPrioritas.minTon = t; else delete saringPrioritas.minTon;
+    layar_pipeline();
+  };
+  if (bHapus) bHapus.onclick = () => { saringPrioritas = {}; layar_pipeline(); };
 }
