@@ -131,7 +131,7 @@ console.log('\n8. Modul D dan indeks berantai menunggu akses data');
 {
   const d = (await panggil(token.RISK, 'kebocoran')).hasil;
   cek('porsi kanal BRI tidak diisi angka', d.porsiPerLapisan.every(p => p.porsi === null));
-  cek('tangga alat transaksi memakai istilah PUD/PTS', d.tangga.some(t => t.kode === 'PUD') && d.tangga.some(t => t.kode === 'PTS'));
+  cek('tangga alat transaksi memakai istilah PUD/PPTS', d.tangga.some(t => t.kode === 'PUD') && d.tangga.some(t => t.kode === 'PPTS'));
   const e = (await panggil(token.RISK, 'risiko')).hasil;
   cek('indeks berantai tidak dihitung sebagian', e.indeks.nilai === null && e.indeks.keadaan === 'tunggu');
   cek('tiga komponen indeks menunggu data', e.komponen.filter(k => k.keadaan === 'tunggu').length === 3);

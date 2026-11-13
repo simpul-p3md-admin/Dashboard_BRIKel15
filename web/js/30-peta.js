@@ -1,8 +1,8 @@
-/* Layar A · Peta Ekosistem — sebaran pelaku, pohon rantai anchor→PUD→PTS→petani, kartu pelaku. */
+/* Layar A · Peta Ekosistem — sebaran pelaku, pohon rantai anchor→PUD→PPTS→petani, kartu pelaku. */
 'use strict';
 
 const WARNA_LAPISAN = { L0: '#14254d', L1: '#22408a', L2: '#2c50a8', L3: '#c9a227' };
-const KODE_LAPISAN = { L0: 'Anchor', L1: 'PUD', L2: 'PTS', L3: 'Tani' };
+const KODE_LAPISAN = { L0: 'Anchor', L1: 'PUD', L2: 'PPTS', L3: 'Tani' };
 
 function gPeta(titik, bisaKlik) {
   if (!titik.length) return `<div class="gfk"><div class="empty">Belum ada pelaku berkoordinat dalam lingkup Anda.</div></div>`;

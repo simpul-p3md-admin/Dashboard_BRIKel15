@@ -1,4 +1,4 @@
-/* Layar 0 · Ringkasan — rantai anchor→PUD→PTS→petani, prospek utama, lampu lima modul, indikator publik. */
+/* Layar 0 · Ringkasan — rantai anchor→PUD→PPTS→petani, prospek utama, lampu lima modul, indikator publik. */
 'use strict';
 
 function blokRantai(perLapisan) {
@@ -47,7 +47,7 @@ async function layar_ringkasan() {
 
     <h3>Rantai distribusi <span class="sisa">dari ${angka(d.didaftarkan)} pelaku yang didaftarkan anchor</span></h3>
     ${blokRantai(d.perLapisan)}
-    <p class="sumber">Rantai mengikuti keterangan RO Jakarta (12 November 2026): Pupuk Kujang → PUD → PTS → petani.
+    <p class="sumber">Rantai mengikuti keterangan RO Jakarta (12 November 2026): Pupuk Kujang → PUD → PPTS → petani.
       Jumlah pelaku adalah <b>data contoh</b>.</p>
 
     <h3>Lampu status lima modul</h3>

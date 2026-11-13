@@ -4,7 +4,7 @@ Prototipe dashboard ALP Kelompok 15 (P3MD Batch-1 · SBM ITB × PT BRI): memetak
 memeringkat calon nasabah yang paling layak didatangi, dan membagikannya ke kantor BRI yang berwenang.
 
 Rantai mengikuti keterangan RO Jakarta (12 November 2026):
-**Pupuk Kujang (anchor) → PUD (Pelaku Usaha Distribusi) → PTS (Penerima Pupuk pada Titik Serah) → petani**.
+**Pupuk Kujang (anchor) → PUD (Pelaku Usaha Distribusi) → PPTS (Penerima Pupuk pada Titik Serah) → petani**.
 
 Tidak ada integrasi ke sistem bank mana pun dan tidak ada data nasabah. **Seluruh isi basis data adalah data
 contoh (seed).** Tampilannya mengikuti gaya Simpul P3MD: navy–emas, menu kiri di laptop, navigasi bawah di HP.

@@ -3,8 +3,8 @@
    Basis data dipakai lewat adapter `q` (node:sqlite di lokal, D1 di Cloudflare).
 
    Rantai mengikuti keterangan RO Jakarta 12 Nov 2026:
-     anchor (Pupuk Kujang) -> PUD -> PTS -> petani/kelompok tani
-   Kode L0–L3 tetap dipakai di basis data sebagai kode urut; yang dibaca pengguna PUD/PTS. */
+     anchor (Pupuk Kujang) -> PUD -> PPTS -> petani/kelompok tani
+   Kode L0–L3 tetap dipakai di basis data sebagai kode urut; yang dibaca pengguna PUD/PPTS. */
 
 /* ---------- matriks hak akses (brief 8.2) — usulan tim, belum ditinjau kepatuhan ---------- */
 export const AKSES = {
@@ -25,7 +25,7 @@ export const INFO_LAPISAN = {
         segmen: 'Corporate', kantor: 'Corporate Banking' },
   L1: { kode: 'PUD', nama: 'PUD · Pelaku Usaha Distribusi', ket: 'distributor resmi anchor',
         segmen: 'Komersial / menengah', kantor: 'RO Jakarta · Komersial' },
-  L2: { kode: 'PTS', nama: 'PTS · Penerima Pupuk pada Titik Serah', ket: 'menyalurkan ke petani',
+  L2: { kode: 'PPTS', nama: 'PPTS · Penerima Pupuk pada Titik Serah', ket: 'menyalurkan ke petani',
         segmen: 'Kecil', kantor: 'Kantor cabang' },
   L3: { kode: 'Tani', nama: 'Petani dan kelompok tani', ket: 'jaringan hilir, potensi mikro dan BRILink',
         segmen: 'Mikro', kantor: 'BRI Unit' },
@@ -279,7 +279,7 @@ export function buatApi(q) {
         { nama: 'Kesegaran data', nilai: segar, satuan: 'hari',
           lampu: lampu(segar, a.kesegaran_hijau, a.kesegaran_kuning, 'turun'), catatan: 'rata-rata hari sejak pembaruan' },
         { nama: 'Multiplier rata-rata PUD', nilai: l1 ? Math.round(((l2 + l3) / l1) * 10) / 10 : null, satuan: 'pelaku',
-          lampu: 'netral', catatan: `${l2} PTS dan ${l3} kelompok tani di bawah ${l1} PUD` },
+          lampu: 'netral', catatan: `${l2} PPTS dan ${l3} kelompok tani di bawah ${l1} PUD` },
       ],
       pita: await pita({ identitas: tingkat === 'penuh' ? 'contoh' : 'agregat', lokasi: 'contoh', hubungan: 'contoh', status_nasabah: 'tunggu' }, L),
     };
@@ -397,7 +397,7 @@ export function buatApi(q) {
       hasil.teratas = belumRows.slice(0, 10).map(ringkasPelaku);
       /* Skor dinormalkan per lapisan, jadi satu PUD tidak boleh diadu dengan satu kelompok tani
          dalam satu daftar. Tanpa penyaring lapisan, daftar teratas dipecah per lapisan:
-         RO menggarap PUD, kantor cabang menggarap PTS, unit menggarap jaringan hilir. */
+         RO menggarap PUD, kantor cabang menggarap PPTS, unit menggarap jaringan hilir. */
       hasil.teratasPerLapisan = saring.lapisan ? null
         : LAPISAN.filter(l => l !== 'L0').map(l => ({
             lapisan: l, ...INFO_LAPISAN[l],
@@ -516,7 +516,7 @@ export function buatApi(q) {
 
     const komponen = [
       { nama: 'Tunggakan petani / kelompok tani', bobot: a.bobot_tunggakan_l3, nilai: null, keadaan: 'tunggu', sumber: 'sistem bank' },
-      { nama: 'Tunggakan PTS', bobot: a.bobot_tunggakan_l2, nilai: null, keadaan: 'tunggu', sumber: 'sistem bank' },
+      { nama: 'Tunggakan PPTS', bobot: a.bobot_tunggakan_l2, nilai: null, keadaan: 'tunggu', sumber: 'sistem bank' },
       { nama: 'Penurunan transaksi PUD', bobot: a.bobot_transaksi_l1, nilai: null, keadaan: 'tunggu', sumber: 'Modul D' },
       { nama: 'Tekanan sektor', bobot: a.bobot_tekanan_sektor,
         nilai: sinyal.filter(s => s.jenis === 'tekanan_sektor').reduce((m, s) => Math.max(m, s.nilai || 0), 0) || null,

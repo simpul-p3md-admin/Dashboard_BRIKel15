@@ -1,7 +1,7 @@
 /* Membuat seed.sql berisi DATA CONTOH. Jalankan ulang bila tanggalnya sudah terlalu mundur:
      node tools/buat-seed.mjs
    Rantai mengikuti keterangan RO Jakarta (12 Nov 2026):
-     Pupuk Kujang (anchor) -> PUD -> PTS -> petani/kelompok tani
+     Pupuk Kujang (anchor) -> PUD -> PPTS -> petani/kelompok tani
    Mutu prospek (lama usaha, frekuensi, volume, nilai) TIDAK tersedia di sumber publik;
    semuanya karangan dan ditandai [contoh] di layar. */
 import { writeFileSync } from 'node:fs';
@@ -62,7 +62,7 @@ function baruPelaku(o) {
 }
 
 baris.push('-- DATA CONTOH Dashboard Pengawalan Pipeline. Dibuat ' + hariIni + ' oleh tools/buat-seed.mjs.');
-baris.push('-- Rantai: Pupuk Kujang -> PUD -> PTS -> petani (keterangan RO Jakarta, 12 Nov 2026).');
+baris.push('-- Rantai: Pupuk Kujang -> PUD -> PPTS -> petani (keterangan RO Jakarta, 12 Nov 2026).');
 baris.push('-- Tidak memuat data nasabah. Semua nama, angka, lama usaha, dan volume adalah karangan.');
 
 const W = WILAYAH;
@@ -93,16 +93,16 @@ NAMA_PUD.forEach((n, i) => {
   PUD.push({ id, w, nama: `PT ${n}` });
 });
 
-/* ---------- L2 · PTS (Penerima Pupuk pada Titik Serah) ---------- */
+/* ---------- L2 · PPTS (Penerima Pupuk pada Titik Serah) ---------- */
 const NAMA_PTS = ['Kios Tani', 'UD Sumber Tani', 'Toko Subur Jaya', 'Kios Harapan Tani', 'UD Pupuk Berkah',
   'Kios Mitra Tani', 'Toko Sinar Tani', 'UD Agro Lestari', 'Kios Rejeki Tani', 'Toko Panen Raya',
   'UD Tani Sejahtera', 'Kios Sumber Rejeki'];
-const PTS = []; let nPts = 0;
+const PPTS = []; let nPts = 0;
 for (const p of PUD) {
   const jml = bulat(2, 6);
   for (let i = 0; i < jml; i++) {
     const w = r() < .72 ? p.w : W[bulat(0, W.length - 1)];
-    const id = `PTS-${String(++nPts).padStart(3, '0')}`;
+    const id = `PPTS-${String(++nPts).padStart(3, '0')}`;
     baruPelaku({
       id, lapisan: 'L2', nama: `${pilih(NAMA_PTS)} ${nPts}`, w, induk: p.id,
       status: r() < .4 ? 'simpanan' : r() < .12 ? 'pinjaman' : 'belum',
@@ -110,7 +110,7 @@ for (const p of PUD) {
       tahun: bulat(2004, 2024), frekuensi: antara(1, 12), volume: antara(4, 95),
       kantor: w[5], dikunjungi: r() < .3,
     });
-    PTS.push({ id, w });
+    PPTS.push({ id, w });
   }
 }
 
@@ -119,7 +119,7 @@ const NAMA_TANI = ['Kelompok Tani Sri Rejeki', 'Poktan Sumber Makmur', 'Kelompok
   'Poktan Karya Bakti', 'Kelompok Tani Mekar Jaya', 'Poktan Sido Rukun', 'Kelompok Tani Bina Usaha',
   'Poktan Harapan Mulya'];
 const TANI = []; let nTani = 0;
-for (const p of PTS) {
+for (const p of PPTS) {
   const jml = bulat(0, 3);
   for (let i = 0; i < jml; i++) {
     const id = `TANI-${String(++nTani).padStart(3, '0')}`;
@@ -144,7 +144,7 @@ const KOLOM_RUJUKAN = ['id_rujukan', 'id_pelaku', 'unit_penerima', 'nama_mantri_
 const KOLOM_TAHAP = ['id_rujukan', 'dari', 'ke', 'waktu', 'oleh', 'catatan'];
 const KOLOM_KUNJUNGAN = ['id_rujukan', 'tanggal', 'oleh', 'hasil_kunjungan', 'catatan', 'catatan_lapangan_risiko'];
 
-const kandidat = [...PTS, ...TANI.slice(0, 40)];
+const kandidat = [...PPTS, ...TANI.slice(0, 40)];
 let nr = 0;
 for (const p of kandidat) {
   if (r() < .55) continue;
@@ -179,13 +179,13 @@ const ALASAN = ['bukan jaringan resmi anchor', 'usaha tidak aktif lagi', 'alamat
 const KOLOM_VALIDASI = ['id_validasi', 'id_pelaku', 'klaim_pelaku', 'skor_kemiripan_nama', 'hasil_cocok',
   'bukti_pendukung', 'status_izin_publik', 'tanggal_validasi', 'diputuskan_oleh', 'alasan_tidak_cocok'];
 let nv = 0;
-for (const p of [...PUD, ...PTS]) {
+for (const p of [...PUD, ...PPTS]) {
   if (r() < .3) continue;
   const skor = bulat(40, 99);
   const hasil = skor >= 90 ? 'cocok' : skor >= 70 ? 'perlu_ditinjau' : 'tidak_cocok';
   const diputus = hasil === 'perlu_ditinjau' && r() < .5 ? null : 'sistem (seed)';
   ins('validasi', KOLOM_VALIDASI, [`V-${String(++nv).padStart(3, '0')}`, p.id,
-    `Mengaku ${p.id.startsWith('PUD') ? 'PUD resmi' : 'PTS resmi di bawah PUD'} jaringan PT Pupuk Kujang`,
+    `Mengaku ${p.id.startsWith('PUD') ? 'PUD resmi' : 'PPTS resmi di bawah PUD'} jaringan PT Pupuk Kujang`,
     skor, hasil, r() < .5 ? 'foto papan nama' : null, r() < .3 ? 'izin_terdaftar' : null,
     hariLalu(bulat(0, 60)) + 'T09:00:00', diputus,
     hasil === 'tidak_cocok' && diputus ? pilih(ALASAN) : null]);
@@ -193,7 +193,7 @@ for (const p of [...PUD, ...PTS]) {
 
 /* ---------- sinyal risiko: hanya sumber publik yang boleh terisi ---------- */
 const KOLOM_SINYAL = ['id_pelaku', 'jenis', 'nilai', 'aktif_sejak', 'sumber', 'keterangan'];
-for (const p of PTS) if (r() < .12) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'catatan_lapangan', null, hariLalu(bulat(0, 40)), 'publik', 'catatan mantri: penjualan turun']);
+for (const p of PPTS) if (r() < .12) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'catatan_lapangan', null, hariLalu(bulat(0, 40)), 'publik', 'catatan mantri: penjualan turun']);
 for (const p of PUD) if (r() < .2) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'stok_lambat', null, hariLalu(bulat(0, 50)), 'publik', 'perputaran stok melambat']);
 ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 38, hariLalu(12), 'publik', 'Indeks Keyakinan Konsumen turun dibanding bulan sebelumnya']);
 ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 24, hariLalu(20), 'publik', 'Penjualan eceran melambat pada kelompok terkait pertanian']);
@@ -246,7 +246,7 @@ const PENGATURAN = [
   ['berantai_hijau', '30', 'Indeks berantai hijau di bawah', 'risiko', '0–100'],
   ['berantai_kuning', '60', 'Indeks berantai kuning di bawah', 'risiko', '0–100'],
   ['bobot_tunggakan_l3', '0.4', 'Bobot tunggakan petani pada indeks berantai', 'risiko', 'bobot'],
-  ['bobot_tunggakan_l2', '0.3', 'Bobot tunggakan PTS pada indeks berantai', 'risiko', 'bobot'],
+  ['bobot_tunggakan_l2', '0.3', 'Bobot tunggakan PPTS pada indeks berantai', 'risiko', 'bobot'],
   ['bobot_transaksi_l1', '0.2', 'Bobot penurunan transaksi PUD', 'risiko', 'bobot'],
   ['bobot_tekanan_sektor', '0.1', 'Bobot tekanan sektor', 'risiko', 'bobot'],
   ['pelaku_didaftarkan_principal', String(1 + 20 + Math.round(nPts * 1.25) + Math.round(nTani * 1.3)),
@@ -256,4 +256,4 @@ for (const p of PENGATURAN) baris.push(
   `INSERT OR IGNORE INTO pengaturan (kunci,nilai,label,kelompok,satuan) VALUES (${p.map(v).join(',')});`);
 
 writeFileSync(join(AKAR, 'seed.sql'), baris.join('\n') + '\n', 'utf8');
-console.log(`seed.sql dibuat: ${baris.length} pernyataan · 1 anchor · ${PUD.length} PUD · ${nPts} PTS · ${nTani} kelompok tani · ${nr} riwayat rujukan · ${nv} validasi`);
+console.log(`seed.sql dibuat: ${baris.length} pernyataan · 1 anchor · ${PUD.length} PUD · ${nPts} PPTS · ${nTani} kelompok tani · ${nr} riwayat rujukan · ${nv} validasi`);
