@@ -393,7 +393,16 @@ export function buatApi(q) {
     if (tingkat === 'penuh') {
       await catatJejak(u, 'B · Prioritas Kunjungan', rows.map(p => p.id_pelaku));
       hasil.prospek = rows.map(ringkasPelaku);
-      hasil.teratas = rows.filter(p => !p.sudah_dikunjungi).slice(0, 10).map(ringkasPelaku);
+      const belumRows = rows.filter(p => !p.sudah_dikunjungi);
+      hasil.teratas = belumRows.slice(0, 10).map(ringkasPelaku);
+      /* Skor dinormalkan per lapisan, jadi satu PUD tidak boleh diadu dengan satu kelompok tani
+         dalam satu daftar. Tanpa penyaring lapisan, daftar teratas dipecah per lapisan:
+         RO menggarap PUD, kantor cabang menggarap PTS, unit menggarap jaringan hilir. */
+      hasil.teratasPerLapisan = saring.lapisan ? null
+        : LAPISAN.filter(l => l !== 'L0').map(l => ({
+            lapisan: l, ...INFO_LAPISAN[l],
+            daftar: belumRows.filter(p => p.lapisan === l).slice(0, 5).map(ringkasPelaku),
+          })).filter(x => x.daftar.length);
     }
     return hasil;
   };

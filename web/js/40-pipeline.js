@@ -75,9 +75,14 @@ async function layar_pipeline() {
         </div>
       </div>
 
-      <h3>Sepuluh teratas yang belum dikunjungi <span class="sisa">didatangi lebih dulu</span></h3>
-      ${d.teratas.length ? d.teratas.map((p, i) => barisProspek(p, i + 1)).join('')
-        : '<div class="info ok">Semua prospek dalam saringan ini sudah dikunjungi.</div>'}
+      ${d.teratasPerLapisan ? d.teratasPerLapisan.map(l => `
+        <h3>Didatangi lebih dulu · ${E(l.kode)} <span class="sisa">digarap ${E(l.kantor)}</span></h3>
+        ${l.daftar.map((p, i) => barisProspek(p, i + 1)).join('')}`).join('')
+      : `<h3>Didatangi lebih dulu <span class="sisa">${d.teratas.length} teratas yang belum dikunjungi</span></h3>
+         ${d.teratas.length ? d.teratas.map((p, i) => barisProspek(p, i + 1)).join('')
+           : '<div class="info ok">Semua prospek dalam saringan ini sudah dikunjungi.</div>'}`}
+      <p class="sumber">Daftar dipisah per lapisan karena skor dinormalkan di dalam lapisannya sendiri —
+        satu PUD tidak diadu dengan satu kios. Pilih lapisan di atas untuk melihat satu daftar panjang.</p>
     `}
 
     <h3>Pembagian ke kantor <span class="sisa">dikelola RO, dibagikan ke cabang dan unit</span></h3>

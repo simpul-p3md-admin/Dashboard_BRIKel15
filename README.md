@@ -1,7 +1,10 @@
 # Dashboard Pengawalan Pipeline
 
-Prototipe dashboard yang menjalankan **Brief Teknis Dashboard v1** (ALP Kelompok 15 · P3MD Batch-1 · SBM ITB ×
-PT BRI): mengawal perjalanan calon nasabah dari principal sampai kantor unit, lewat rantai L0 → L1 → L2 → L3.
+Prototipe dashboard ALP Kelompok 15 (P3MD Batch-1 · SBM ITB × PT BRI): memetakan jaringan distribusi anchor,
+memeringkat calon nasabah yang paling layak didatangi, dan membagikannya ke kantor BRI yang berwenang.
+
+Rantai mengikuti keterangan RO Jakarta (12 November 2026):
+**Pupuk Kujang (anchor) → PUD (Pelaku Usaha Distribusi) → PTS (Penerima Pupuk pada Titik Serah) → petani**.
 
 Tidak ada integrasi ke sistem bank mana pun dan tidak ada data nasabah. **Seluruh isi basis data adalah data
 contoh (seed).** Tampilannya mengikuti gaya Simpul P3MD: navy–emas, menu kiri di laptop, navigasi bawah di HP.
@@ -96,8 +99,8 @@ Kontrak API: `POST /api` dengan `{ "fn": "...", "args": [...], "token": "..." }`
 |---|---|---|
 | 0 · Ringkasan | rantai L0–L3, rujukan aktif, lampu lima modul, indikator publik | contoh |
 | A · Peta Ekosistem | sebaran titik, pohon rantai, cakupan pemetaan, kartu pelaku | contoh |
-| B · Pipeline | tugas hari ini, funnel, histogram umur tunggu, rujukan mangkrak, rekap wilayah | contoh |
-| C · Validasi | donat hasil pencocokan, antrean peninjauan + tombol putusan | contoh |
+| B · Prioritas Kunjungan | peringkat prospek dari lama usaha, frekuensi, dan volume pembelian; penyaring volume; pembagian ke kantor cabang/unit | contoh |
+| C · Validasi | donat hasil pencocokan, antrean peninjauan, putusan cocok/tidak cocok + alasan, status sudah/belum dikunjungi | contoh |
 | D · Kebocoran | tangga alat transaksi; seluruh angkanya **menunggu akses data** | menunggu |
 | E · Risiko | sinyal per lapisan, tekanan dari luar, indeks berantai | campuran |
 
