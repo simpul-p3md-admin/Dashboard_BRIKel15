@@ -178,9 +178,11 @@ export function buatApi(q) {
   };
   fn.masuk.tanpaToken = true;
 
+  /* Daftar PIN sengaja ditampilkan di halaman masuk (keputusan Rafi, 16 Nov 2026): purwarupa ini
+     dibagikan untuk dicoba, seluruh isinya data contoh, dan tidak tersambung ke sistem mana pun.
+     Bila suatu saat dipakai dengan data sungguhan, kembalikan `fn.daftarPin.hanyaLokal = true`. */
   fn.daftarPin = async () => q.all('SELECT nama,jabatan,peran,pin FROM pengguna ORDER BY rowid');
   fn.daftarPin.tanpaToken = true;
-  fn.daftarPin.hanyaLokal = true;
 
   fn.keluar = async (u, token) => { await q.run('DELETE FROM sesi WHERE token = ?', token); return true; };
 

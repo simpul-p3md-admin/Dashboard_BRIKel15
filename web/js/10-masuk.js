@@ -45,14 +45,13 @@ async function layarMasuk() {
   };
   try {
     const daftar = await api('daftarPin');
-    $('#pinList').innerHTML = '<b>PIN contoh — klik untuk mengisi</b>' + daftar.map(p =>
+    $('#pinList').innerHTML = '<b>Pilih peran untuk mencoba — klik untuk langsung masuk</b>' + daftar.map(p =>
       `<button type="button" class="pr" data-pin="${E(p.pin)}"><code>${E(p.pin)}</code>
         <span style="color:#111827;font-weight:600;margin-left:0">${E(p.peran)}</span>
         <span>${E(p.nama)}</span></button>`).join('');
     for (const b of $('#pinList').querySelectorAll('[data-pin]'))
       b.onclick = () => { $('#pin').value = b.dataset.pin; $('#fLogin').requestSubmit(); };
   } catch {
-    // Di luar localhost daftar PIN memang tidak dikirim server.
     $('#pinList').innerHTML = '';
   }
 }
