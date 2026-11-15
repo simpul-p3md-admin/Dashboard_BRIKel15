@@ -42,8 +42,8 @@ for (const [peran, baris] of Object.entries(MATRIKS)) {
 console.log('\n2. Pemisahan wilayah bersifat keras');
 {
   const ro = (await panggil(token.RO, 'peta')).hasil;
-  const sah = ['Kota Jakarta Pusat', 'Kota Jakarta Utara', 'Kota Jakarta Barat', 'Kota Jakarta Selatan',
-    'Kota Jakarta Timur', 'Kota Depok', 'Kota Bekasi', 'Kota Tangerang'];
+  const sah = ['Kabupaten Karawang', 'Kabupaten Subang', 'Kabupaten Purwakarta',
+    'Kabupaten Indramayu', 'Kabupaten Bekasi'];
   cek('RO hanya melihat wilayahnya', ro.titik.every(t => sah.includes(t.wilayah)));
   const semua = (await panggil(token.RM_CB, 'peta')).hasil;
   cek('RO melihat lebih sedikit pelaku daripada RM_CB', ro.titik.length < semua.titik.length);

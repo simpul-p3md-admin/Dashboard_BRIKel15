@@ -21,25 +21,31 @@ const bulat = (a, b) => Math.floor(antara(a, b + 1));
 const hariLalu = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
 const hariIni = new Date().toISOString().slice(0, 10);
 
-/* kode BPS, kabupaten/kota, BRI Unit, lat, lng, kantor cabang */
+/* Koridor jaringan Pupuk Kujang di Jawa Barat (keputusan Rafi, 16 Nov 2026).
+   Bukan Jabodetabek: anchor berkantor di Cikampek, Karawang, dan alokasi pupuk
+   bersubsidi terbit per kabupaten sehingga sebaran kios bisa ditelusuri.
+   kode BPS, kabupaten, BRI Unit, lat, lng, kantor cabang */
 const WILAYAH = [
-  ['3171', 'Kota Jakarta Pusat', 'Unit Cempaka Putih', -6.182, 106.843, 'KC Jakarta Cempaka Putih'],
-  ['3172', 'Kota Jakarta Utara', 'Unit Koja', -6.121, 106.900, 'KC Jakarta Tanjung Priok'],
-  ['3173', 'Kota Jakarta Barat', 'Unit Kalideres', -6.155, 106.713, 'KC Jakarta Daan Mogot'],
-  ['3174', 'Kota Jakarta Selatan', 'Unit Pasar Minggu', -6.284, 106.844, 'KC Jakarta Pasar Minggu'],
-  ['3175', 'Kota Jakarta Timur', 'Unit Cakung', -6.226, 106.927, 'KC Jakarta Cakung'],
-  ['3276', 'Kota Depok', 'Unit Sawangan', -6.400, 106.818, 'KC Depok'],
-  ['3275', 'Kota Bekasi', 'Unit Pondok Gede', -6.283, 106.952, 'KC Bekasi'],
-  ['3671', 'Kota Tangerang', 'Unit Ciledug', -6.202, 106.631, 'KC Tangerang'],
-  ['3201', 'Kabupaten Bogor', 'Unit Cibinong', -6.482, 106.854, 'KC Cibinong'],
+  ['3215', 'Kabupaten Karawang', 'Unit Cilamaya', -6.258, 107.496, 'KC Karawang'],
+  ['3215', 'Kabupaten Karawang', 'Unit Tempuran', -6.265, 107.432, 'KC Karawang'],
+  ['3215', 'Kabupaten Karawang', 'Unit Jatisari', -6.364, 107.455, 'KC Karawang'],
+  ['3215', 'Kabupaten Karawang', 'Unit Rawamerta', -6.277, 107.368, 'KC Karawang'],
+  ['3213', 'Kabupaten Subang', 'Unit Pagaden', -6.459, 107.709, 'KC Subang'],
+  ['3213', 'Kabupaten Subang', 'Unit Ciasem', -6.330, 107.692, 'KC Subang'],
+  ['3213', 'Kabupaten Subang', 'Unit Pamanukan', -6.282, 107.812, 'KC Subang'],
+  ['3214', 'Kabupaten Purwakarta', 'Unit Plered', -6.608, 107.432, 'KC Purwakarta'],
+  ['3214', 'Kabupaten Purwakarta', 'Unit Campaka', -6.509, 107.449, 'KC Purwakarta'],
+  ['3212', 'Kabupaten Indramayu', 'Unit Jatibarang', -6.474, 108.300, 'KC Indramayu'],
+  ['3212', 'Kabupaten Indramayu', 'Unit Haurgeulis', -6.465, 107.939, 'KC Indramayu'],
   ['3216', 'Kabupaten Bekasi', 'Unit Cikarang', -6.305, 107.172, 'KC Cikarang'],
-  ['3203', 'Kabupaten Cianjur', 'Unit Cianjur Kota', -6.820, 107.142, 'KC Cianjur'],
-  ['3214', 'Kabupaten Purwakarta', 'Unit Purwakarta', -6.556, 107.443, 'KC Purwakarta'],
-  ['3215', 'Kabupaten Karawang', 'Unit Karawang', -6.306, 107.304, 'KC Karawang'],
-  ['3213', 'Kabupaten Subang', 'Unit Subang', -6.571, 107.760, 'KC Subang'],
+  ['3209', 'Kabupaten Cirebon', 'Unit Palimanan', -6.705, 108.431, 'KC Cirebon'],
+  ['3211', 'Kabupaten Sumedang', 'Unit Tanjungsari', -6.903, 107.800, 'KC Sumedang'],
 ];
 
-const MANTRI = ['Dedi Haryanto', 'Siti Maesaroh', 'Bagus Wicaksono', 'Rina Oktaviani', 'Yusuf Maulana', 'Tri Lestari'];
+/* Petugas lapangan pada data contoh. Nama dibuat fiktif; salah satunya dipakai
+   sebagai pengguna peran MANTRI supaya lingkupnya terisi. */
+const MANTRI = ['Pengguna Mantri (contoh)', 'Petugas Lapangan 2 (contoh)', 'Petugas Lapangan 3 (contoh)',
+  'Petugas Lapangan 4 (contoh)', 'Petugas Lapangan 5 (contoh)'];
 const HARGA_PER_TON = 2250000;   // harga acuan contoh, dipakai menghitung nilai pembelian
 
 const KOLOM_PELAKU = ['id_pelaku', 'lapisan', 'nama_badan_usaha', 'nib_atau_npwp', 'alamat', 'lat', 'lng',
@@ -73,6 +79,7 @@ baruPelaku({
   umurData: 3, dasar: 'kontrak_kerja_sama', tahun: 1975, frekuensi: null, volume: null,
   kantor: 'Corporate Banking', dikunjungi: true,
 });
+const KANTOR_RO = 'RO pilot · Komersial';
 
 /* ---------- L1 · PUD (Pelaku Usaha Distribusi) — ±20 menurut keterangan RO ---------- */
 const NAMA_PUD = ['Tani Makmur Sejahtera', 'Sarana Agro Perkasa', 'Mitra Subur Abadi', 'Nusa Tani Lestari',
@@ -88,7 +95,7 @@ NAMA_PUD.forEach((n, i) => {
     id, lapisan: 'L1', nama: `PT ${n}`, w, induk: 'A0',
     status: r() < .7 ? 'simpanan' : 'belum', umurData: bulat(3, 70), dasar: 'kontrak_kerja_sama',
     tahun: bulat(1994, 2019), frekuensi: antara(4, 26), volume: antara(180, 2400),
-    kantor: 'RO Jakarta · Komersial', dikunjungi: r() < .45,
+    kantor: KANTOR_RO, dikunjungi: r() < .45,
   });
   PUD.push({ id, w, nama: `PT ${n}` });
 });
@@ -99,7 +106,7 @@ const NAMA_PTS = ['Kios Tani', 'UD Sumber Tani', 'Toko Subur Jaya', 'Kios Harapa
   'UD Tani Sejahtera', 'Kios Sumber Rejeki'];
 const PPTS = []; let nPts = 0;
 for (const p of PUD) {
-  const jml = bulat(2, 6);
+  const jml = bulat(4, 11);   /* total ±142 PPTS, disamakan dengan angka di deck */
   for (let i = 0; i < jml; i++) {
     const w = r() < .72 ? p.w : W[bulat(0, W.length - 1)];
     const id = `PPTS-${String(++nPts).padStart(3, '0')}`;
@@ -120,7 +127,7 @@ const NAMA_TANI = ['Kelompok Tani Sri Rejeki', 'Poktan Sumber Makmur', 'Kelompok
   'Poktan Harapan Mulya'];
 const TANI = []; let nTani = 0;
 for (const p of PPTS) {
-  const jml = bulat(0, 3);
+  const jml = bulat(0, 2);
   for (let i = 0; i < jml; i++) {
     const id = `TANI-${String(++nTani).padStart(3, '0')}`;
     baruPelaku({
@@ -210,14 +217,15 @@ ins('indikator_publik', KOLOM_IND, ['nilai_tukar_petani', 'Nilai Tukar Petani', 
 
 /* ---------- pengguna contoh ---------- */
 const KOLOM_USER = ['id_pengguna', 'nama', 'jabatan', 'peran', 'pin', 'lingkup_wilayah', 'lingkup_unit', 'lingkup_principal'];
-const wilayahRo = W.slice(0, 8).map(w => w[1]).join('|');
-ins('pengguna', KOLOM_USER, ['u-principal', 'Hendra Kusuma', 'Perwakilan anchor', 'PRINCIPAL', '417203', null, null, 'A0']);
-ins('pengguna', KOLOM_USER, ['u-rmcb', 'Riza Pahlevi', 'RM Corporate Banking', 'RM_CB', '528614', null, null, null]);
-ins('pengguna', KOLOM_USER, ['u-ro', 'Dio Prakoso', 'RO Jakarta', 'RO', '630925', wilayahRo, null, null]);
-ins('pengguna', KOLOM_USER, ['u-kaunit', 'Ratna Dewi', 'Kepala Unit Cempaka Putih', 'KEPALA_UNIT', '741836', null, 'Unit Cempaka Putih', null]);
-ins('pengguna', KOLOM_USER, ['u-mantri', 'Dedi Haryanto', 'Mantri', 'MANTRI', '852947', null, 'Unit Cempaka Putih', null]);
-ins('pengguna', KOLOM_USER, ['u-risk', 'Lukman Hakim', 'Pengelola risiko', 'RISK', '963158', null, null, null]);
-ins('pengguna', KOLOM_USER, ['u-admin', 'Admin Dashboard', 'Pengelola dashboard', 'ADMIN', '174269', null, null, null]);
+/* Nama pengguna sengaja dibuat jelas-jelas fiktif supaya tidak tertukar dengan orang sungguhan. */
+const wilayahRo = [...new Set(W.map(w => w[1]))].slice(0, 5).join('|');
+ins('pengguna', KOLOM_USER, ['u-principal', 'Pengguna Anchor (contoh)', 'Perwakilan anchor', 'PRINCIPAL', '417203', null, null, 'A0']);
+ins('pengguna', KOLOM_USER, ['u-rmcb', 'Pengguna RM CB (contoh)', 'RM Corporate Banking', 'RM_CB', '528614', null, null, null]);
+ins('pengguna', KOLOM_USER, ['u-ro', 'Pengguna RO (contoh)', 'RO pilot', 'RO', '630925', wilayahRo, null, null]);
+ins('pengguna', KOLOM_USER, ['u-kaunit', 'Pengguna Kepala Unit (contoh)', 'Kepala Unit Cilamaya', 'KEPALA_UNIT', '741836', null, 'Unit Cilamaya', null]);
+ins('pengguna', KOLOM_USER, ['u-mantri', 'Pengguna Mantri (contoh)', 'Mantri Unit Cilamaya', 'MANTRI', '852947', null, 'Unit Cilamaya', null]);
+ins('pengguna', KOLOM_USER, ['u-risk', 'Pengguna Risk (contoh)', 'Pengelola risiko', 'RISK', '963158', null, null, null]);
+ins('pengguna', KOLOM_USER, ['u-admin', 'Admin Dashboard (contoh)', 'Pengelola dashboard', 'ADMIN', '174269', null, null, null]);
 
 /* ---------- ambang & bobot: USULAN TIM, BELUM DIKALIBRASI ---------- */
 const KOLOM_ATUR = ['kunci', 'nilai', 'label', 'kelompok', 'satuan'];
