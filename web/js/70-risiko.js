@@ -9,7 +9,7 @@ async function layar_risiko() {
       <span class="k">${E(k.nama)} <span class="bdg n">bobot ${k.bobot}</span></span>
       <span class="v">${k.nilai === null
         ? `<span style="color:#9ca3af">menunggu akses data · ${E(k.sumber)}</span>`
-        : `<b>${angka(k.nilai, 1)}</b> <span class="bdg s">[contoh]</span> · ${E(k.sumber)}`}</span></div>`).join('')}
+        : `<b>${angka(k.nilai, 1)}</b> ${BADGE_CONTOH} · ${E(k.sumber)}`}</span></div>`).join('')}
   </div>`;
 
   const sinyalLapisan = `<div class="tbl"><table>

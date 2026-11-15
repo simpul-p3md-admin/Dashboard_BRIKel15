@@ -58,5 +58,6 @@ async function layar_ringkasan() {
     ${blokIndikator(d.indikator)}
     <p class="sumber">Setiap angka di layar ini punya baris di tabel <code>indikator_publik</code> atau dihitung dari basis data;
       tidak ada angka yang ditulis langsung di kode tampilan.</p>
+    ${LEGENDA_LABEL}
   </section>`;
 }

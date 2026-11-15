@@ -104,9 +104,18 @@ NAMA_PUD.forEach((n, i) => {
 const NAMA_PTS = ['Kios Tani', 'UD Sumber Tani', 'Toko Subur Jaya', 'Kios Harapan Tani', 'UD Pupuk Berkah',
   'Kios Mitra Tani', 'Toko Sinar Tani', 'UD Agro Lestari', 'Kios Rejeki Tani', 'Toko Panen Raya',
   'UD Tani Sejahtera', 'Kios Sumber Rejeki'];
+/* Jumlah PPTS dipatok tepat 142 supaya sama dengan angka di deck dan laporan. */
+const TARGET_PPTS = 142;
+const jatah = PUD.map(() => bulat(4, 11));
+let selisihPts = TARGET_PPTS - jatah.reduce((a, b) => a + b, 0);
+for (let i = 0; selisihPts !== 0; i = (i + 1) % jatah.length) {
+  const arah = selisihPts > 0 ? 1 : -1;
+  if (jatah[i] + arah >= 2) { jatah[i] += arah; selisihPts -= arah; }
+}
+
 const PPTS = []; let nPts = 0;
-for (const p of PUD) {
-  const jml = bulat(4, 11);   /* total ±142 PPTS, disamakan dengan angka di deck */
+for (const [iPud, p] of PUD.entries()) {
+  const jml = jatah[iPud];
   for (let i = 0; i < jml; i++) {
     const w = r() < .72 ? p.w : W[bulat(0, W.length - 1)];
     const id = `PPTS-${String(++nPts).padStart(3, '0')}`;

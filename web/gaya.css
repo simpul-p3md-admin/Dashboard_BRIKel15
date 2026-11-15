@@ -169,8 +169,10 @@ label.lb{display:block;font-size:12px;font-weight:500;color:var(--ink);margin:10
 .pita .bl span.tunggu{background:repeating-linear-gradient(135deg,#fff,#fff 4px,#f3f3f6 4px,#f3f3f6 8px)}
 
 /* ---------- tiga keadaan tampilan ---------- */
-.tcontoh{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.03em;color:var(--emas);background:var(--emas-bg);
+.tcontoh{display:inline-block;font-size:9.5px;font-weight:600;letter-spacing:.04em;color:var(--emas);background:var(--emas-bg);
   border-radius:3px;padding:1px 5px;vertical-align:1px;margin-left:6px}
+.tcontoh.pub{color:var(--ok);background:var(--okbg)}
+.tcontoh.prx{color:var(--aksen);background:var(--aksen-lembut)}
 .blok-tunggu{border:1px dashed #dcdce2;border-radius:8px;padding:20px 16px;text-align:center;color:var(--samar);font-size:12px;margin:8px 0 2px;
   background:repeating-linear-gradient(135deg,#fcfcfd,#fcfcfd 6px,#f4f4f7 6px,#f4f4f7 12px)}
 .blok-tunggu svg.i{width:20px;height:20px;color:#b9b9c2;margin-bottom:4px}

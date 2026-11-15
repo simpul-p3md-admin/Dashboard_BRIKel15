@@ -30,8 +30,19 @@ function toast(pesan, salah) {
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = ''), 2800);
 }
 
-/* ---------- komponen bersama ---------- */
-const BADGE_CONTOH = '<span class="tcontoh">[contoh]</span>';
+/* ---------- komponen bersama ----------
+   Label data memakai istilah yang sama dengan deck dan laporan (slide 13):
+     PUBLIK   angka dari sumber terbuka bertanggal
+     PROKSI   turunan data publik dengan asumsi tertulis
+     SIMULASI angka contoh, menjadi spesifikasi kebutuhan data saat pilot
+   Blok berarsir "menunggu akses data" tetap dipakai untuk field yang sama sekali
+   belum punya sumber, karena di situ kami memilih tidak menampilkan angka apa pun. */
+const BADGE_CONTOH = '<span class="tcontoh">SIMULASI</span>';
+const BADGE_PUBLIK = '<span class="tcontoh pub">PUBLIK</span>';
+const BADGE_PROKSI = '<span class="tcontoh prx">PROKSI</span>';
+const LEGENDA_LABEL = '<p class="sumber">PUBLIK = sumber terbuka bertanggal · PROKSI = turunan data publik dengan asumsi tertulis · '
+  + 'SIMULASI = angka contoh yang sekaligus menjadi daftar kebutuhan data saat pilot. '
+  + 'Blok berarsir berarti belum ada sumbernya sama sekali, jadi tidak kami isi angka.</p>';
 
 /* Pita status data — tiap layar wajib punya (brief bagian 6). */
 function pita(p) {
@@ -67,7 +78,7 @@ function kartuMetrik(m, keadaan = 'contoh') {
 }
 /* Satu penanda [contoh] untuk satu kelompok angka, bukan satu per kartu. */
 const gridMetrik = (daftar, keadaan = 'contoh') => `<div class="mtk">${daftar.map(m => kartuMetrik(m, keadaan)).join('')}
-  ${keadaan === 'contoh' ? '<div class="tanda"><span class="tcontoh">contoh</span></div>' : ''}</div>`;
+  ${keadaan === 'contoh' ? '<div class="tanda">' + BADGE_CONTOH + '</div>' : ''}</div>`;
 
 const CATATAN_AMBANG = '<p class="sumber">Ambang warna di layar ini adalah <b>usulan tim, belum dikalibrasi dan belum disahkan</b>. Admin dapat mengubahnya di Pengaturan.</p>';
 
