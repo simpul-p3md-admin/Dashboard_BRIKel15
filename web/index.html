@@ -25,31 +25,32 @@
 <div id="login" class="hidden">
   <div class="lgn">
     <section class="lgn-kiri">
-      <div class="lgn-brand">
-        <svg class="lg"><use href="#lgRantai"/></svg>
-        <div><b>Pengawalan Pipeline</b><span>CORPORATE BANKING → BRI UNIT</span></div>
+      <div class="lgn-foto">
+        <svg id="petaMasuk" viewBox="0 0 520 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+        <div class="lgn-tirai"></div>
+        <div class="lgn-kepala">
+          <span class="lgn-brand">
+            <span class="mk"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v6M7 20l5-10M17 20l-5-10"/></svg></span>
+            Pengawalan Pipeline
+          </span>
+          <span class="lgn-tanda">Prototipe ALP</span>
+        </div>
+        <div class="lgn-bawah">
+          <h1>Dari anchor sampai petani,<br>dalam satu jaringan.</h1>
+        </div>
       </div>
-      <h1 class="lgn-judul">Rantai yang <em>terlihat</em>, pipeline yang terkawal.</h1>
-      <p class="lgn-sub">Dari principal sampai kios, satu layar untuk melihat siapa ada di mana dan sudah sampai tahap apa.</p>
-      <ul class="lgn-fitur">
-        <li><svg class="i" viewBox="0 0 24 24"><path d="M9 20l-5.4 2.3A1 1 0 0 1 2 21.4V6.6a1 1 0 0 1 .6-.9L9 3m0 17 6 2m-6-2V3m6 19 5.4-2.3a1 1 0 0 0 .6-.9V4a1 1 0 0 0-1.4-.9L15 5m0 17V5m0 0L9 3"/></svg><span>Peta ekosistem L0–L3</span></li>
-        <li><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></svg><span>Pipeline per pelaku</span></li>
-        <li><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11 2 2 4-4"/></svg><span>Hak akses per peran</span></li>
-      </ul>
     </section>
     <section class="lgn-kanan">
-      <div class="lgn-form">
-        <h2>Masuk</h2>
-        <p class="lgn-ket">Prototipe. Seluruh isinya data contoh, bukan data nasabah.</p>
-        <form id="fLogin" autocomplete="off" novalidate>
-          <label class="lgn-lb" for="pin">PIN</label>
-          <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Masukkan PIN">
-          <button type="submit" class="lgn-masuk" id="btnMasuk">Masuk
-            <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        </form>
-        <div class="pinlist" id="pinList"></div>
-      </div>
-      <div class="lgn-kaki">ALP Kelompok 15 · P3MD Batch-1 · SBM ITB<br>Prototipe, bukan sistem produksi</div>
+      <h2>Masuk</h2>
+      <p class="lgn-ket">Gunakan PIN yang diberikan Tim Kelompok 15.</p>
+      <form id="fLogin" autocomplete="off" novalidate>
+        <label class="lgn-lb" for="pin">PIN</label>
+        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="Masukkan PIN">
+        <button type="submit" class="lgn-masuk" id="btnMasuk">Masuk</button>
+      </form>
+      <div class="lgn-bantu">Belum punya PIN? Hubungi Tim Kelompok 15.</div>
+      <div class="pinlist" id="pinList"></div>
+      <div class="lgn-kaki">Prototipe ALP Kelompok 15 · P3MD Batch-1 · SBM ITB × PT BRI<br>Seluruh isinya data contoh, bukan data nasabah.</div>
     </section>
   </div>
 </div>

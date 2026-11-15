@@ -61,12 +61,13 @@ function tunggu(judul, alasan, daftar) {
 function kartuMetrik(m, keadaan = 'contoh') {
   const kosong = m.nilai === null || m.nilai === undefined;
   return `<div class="${E(m.lampu || '')}">
-    ${keadaan === 'contoh' && !kosong ? BADGE_CONTOH : ''}
     <div class="lbl"><span class="lampu ${E(m.lampu || 'netral')}"></span>${E(m.nama)}</div>
     <div class="val${kosong ? ' kosong' : ''}">${kosong ? 'menunggu data' : angka(m.nilai, Number.isInteger(m.nilai) ? 0 : 1) + (m.satuan ? `<small>${E(m.satuan)}</small>` : '')}</div>
     ${m.catatan ? `<div class="cat">${E(m.catatan)}</div>` : ''}</div>`;
 }
-const gridMetrik = (daftar, keadaan) => `<div class="mtk">${daftar.map(m => kartuMetrik(m, keadaan)).join('')}</div>`;
+/* Satu penanda [contoh] untuk satu kelompok angka, bukan satu per kartu. */
+const gridMetrik = (daftar, keadaan = 'contoh') => `<div class="mtk">${daftar.map(m => kartuMetrik(m, keadaan)).join('')}
+  ${keadaan === 'contoh' ? '<div class="tanda"><span class="tcontoh">contoh</span></div>' : ''}</div>`;
 
 const CATATAN_AMBANG = '<p class="sumber">Ambang warna di layar ini adalah <b>usulan tim, belum dikalibrasi dan belum disahkan</b>. Admin dapat mengubahnya di Pengaturan.</p>';
 

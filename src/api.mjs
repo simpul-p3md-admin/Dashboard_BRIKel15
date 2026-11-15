@@ -24,7 +24,7 @@ export const INFO_LAPISAN = {
   L0: { kode: 'Anchor', nama: 'Anchor · PT Pupuk Kujang', ket: 'nasabah Corporate Banking',
         segmen: 'Corporate', kantor: 'Corporate Banking' },
   L1: { kode: 'PUD', nama: 'PUD · Pelaku Usaha Distribusi', ket: 'distributor resmi anchor',
-        segmen: 'Komersial / menengah', kantor: 'RO Jakarta · Komersial' },
+        segmen: 'Komersial / menengah', kantor: 'RO pilot · Komersial' },
   L2: { kode: 'PPTS', nama: 'PPTS · Penerima Pupuk pada Titik Serah', ket: 'menyalurkan ke petani',
         segmen: 'Kecil', kantor: 'Kantor cabang' },
   L3: { kode: 'Tani', nama: 'Petani dan kelompok tani', ket: 'jaringan hilir, potensi mikro dan BRILink',
