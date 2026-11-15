@@ -166,8 +166,8 @@ const bolehLayar = (l) => l.peran ? l.peran.includes(S.saya.peran) : (!l.modul |
 
 function gambarMenu() {
   const boleh = LAYAR.filter(bolehLayar);
-  $('#menuSide').innerHTML = boleh.map(l => `<button class="nav${l.id === S.layar ? ' on' : ''}" data-l="${l.id}">
-    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg><span>${E(l.nama)}</span><span class="kode">${E(l.kode)}</span></button>`).join('');
+  $('#menuSide').innerHTML = boleh.map(l => `<button class="nav${l.id === S.layar ? ' on' : ''}" data-l="${l.id}" title="${E(l.nama)}">
+    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg><span>${E(l.nama)}</span></button>`).join('');
   const utama = boleh.length > 5 ? boleh.slice(0, 4) : boleh;
   const sisa = boleh.slice(utama.length);
   $('#menuBawah').innerHTML = utama.map(l => `<button class="${l.id === S.layar ? 'on' : ''}" data-l="${l.id}">
@@ -207,6 +207,12 @@ function pasangApp() {
   $('#app').classList.remove('hidden');
   $('#btnSegar').onclick = () => buka(S.layar);
   $('#btnProfil').onclick = profilSheet;
+  if (localStorage.getItem('dpp_ciut') === '1') $('#app').classList.add('ciut');
+  $('#btnCiut').onclick = () => {
+    const ciut = $('#app').classList.toggle('ciut');
+    localStorage.setItem('dpp_ciut', ciut ? '1' : '0');
+    $('#btnCiut').title = ciut ? 'Lebarkan menu' : 'Perkecil menu';
+  };
   buka(bolehLayar(LAYAR[0]) ? 'ringkasan' : LAYAR.find(bolehLayar).id);
 }
 

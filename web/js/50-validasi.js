@@ -13,7 +13,7 @@ async function layar_validasi() {
   const k = d.kunjungan;
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal"><span class="kd">C ·</span> Validasi</h1>
+    <h1 class="hal">Validasi</h1>
     <p class="ket">Dua hal di satu layar: memastikan pelaku benar bagian jaringan anchor, dan menandai
       siapa yang <b>sudah atau belum dikunjungi</b> unit kerja.
       ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>.' : ''}</p>

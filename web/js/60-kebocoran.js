@@ -15,7 +15,7 @@ async function layar_kebocoran() {
     <div class="legenda">Jumlah di kanan adalah pelaku terpetakan dalam lingkup Anda <b style="color:#8a6a10">[contoh]</b>. Alat transaksi adalah rancangan kanal, bukan pemakaian terukur.</div></div>`;
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal"><span class="kd">D ·</span> Kebocoran</h1>
+    <h1 class="hal">Kebocoran</h1>
     <p class="ket">Berapa bagian transaksi rantai yang benar-benar lewat kanal BRI di tiap lapisan.
       Modul ini <b>paling banyak arsirnya</b>, dan itu memang temuannya: angkanya belum bisa dihitung oleh siapa pun.</p>
     ${pita(d.pita)}

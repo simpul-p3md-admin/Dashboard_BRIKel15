@@ -52,7 +52,7 @@ async function layar_pipeline() {
       <td class="r">${l.belum_dikunjungi}</td></tr>`).join('')}</tbody></table></div>`;
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal"><span class="kd">B ·</span> Prioritas Kunjungan</h1>
+    <h1 class="hal">Prioritas Kunjungan</h1>
     <p class="ket">Dari seluruh jaringan yang terpetakan, siapa yang paling layak didatangi lebih dulu.
       Urutan dihitung dari <b>lama usaha, frekuensi pembelian, dan volume pembelian</b>.
       ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>: tanpa identitas pelaku.' : ''}</p>

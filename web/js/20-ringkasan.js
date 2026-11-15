@@ -34,7 +34,7 @@ async function layar_ringkasan() {
   </div>`).join('');
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal"><span class="kd">0 ·</span> Ringkasan</h1>
+    <h1 class="hal">Ringkasan</h1>
     <p class="ket">Posisi jaringan Pupuk Kujang dan prospeknya dalam lingkup peran Anda: <b>${E(S.saya.lingkup)}</b>.</p>
     ${pita(d.pita)}
 

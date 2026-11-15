@@ -50,7 +50,7 @@ async function layar_peta() {
   const d = await api('peta');
   const agregat = d.tingkat !== 'penuh';
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal"><span class="kd">A ·</span> Peta Ekosistem</h1>
+    <h1 class="hal">Peta Ekosistem</h1>
     <p class="ket">Siapa ada di lapisan mana, di bawah siapa, dan ditangani kantor BRI yang mana.
       ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>: tanpa identitas pelaku.' : ''}</p>
     ${pita(d.pita)}

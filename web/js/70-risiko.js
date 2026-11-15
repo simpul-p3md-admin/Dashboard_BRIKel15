@@ -33,7 +33,7 @@ async function layar_risiko() {
     : '<div class="info ok">Tidak ada pelaku bersinyal dalam lingkup Anda.</div>') : '';
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal"><span class="kd">E ·</span> Risiko</h1>
+    <h1 class="hal">Risiko</h1>
     <p class="ket">Sinyal dini per lapisan dan risiko yang menular antar lapisan.
       ${d.tingkat === 'agregat' ? 'Peran Anda melihat angka agregat' + (d.daftarPantau ? ' ditambah daftar pelaku bersinyal di unit Anda.' : '.') : ''}</p>
     ${pita(d.pita)}
