@@ -97,7 +97,10 @@ main>section.tab{background:#fff;border:1px solid var(--line);border-radius:14px
 .iconbtn.ciut{display:none}
 @media (min-width:900px){
   #app:not(.hidden){display:grid;grid-template-columns:252px 1fr;min-height:100vh}
-  .iconbtn.ciut{display:flex;margin-right:2px}
+  /* tombol ciut menempel ke menu navy, bukan mengambang di tengah bilah */
+  header.top{padding-left:8px}
+  .iconbtn.ciut{display:flex;margin-right:6px;border-color:transparent;background:transparent;color:var(--mute)}
+  .iconbtn.ciut:hover{background:var(--hover);border-color:var(--line)}
   /* menu kiri bisa dipersempit jadi deretan ikon */
   #app.ciut:not(.hidden){grid-template-columns:72px 1fr}
   #app.ciut .side{padding:18px 10px;overflow-x:hidden}
