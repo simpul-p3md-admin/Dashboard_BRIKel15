@@ -29,7 +29,7 @@ function gPeta(titik, bisaKlik) {
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Sebaran usaha">
       <rect x="${tepi}" y="${tepi}" width="${w - tepi * 2}" height="${h - tepi * 2}" fill="#fafbfd" stroke="#e5e7eb" rx="8"/>
       ${jaring}${titikSvg}
-      <text x="${tepi + 6}" y="${h - tepi - 8}" font-size="10" fill="#9ca3af">koordinat relatif — bukan peta berskala</text>
+      <text x="${tepi + 6}" y="${h - tepi - 8}" font-size="10" fill="#9ca3af">letak perkiraan, bukan peta berskala</text>
     </svg><div class="legenda">${legenda}</div></div>`;
 }
 
@@ -45,7 +45,7 @@ function gPohon(pohon) {
     return kepala + `<div class="ank">${ank.map(x => simpul(x, dalam + 1)).join('')}</div>`;
   };
   const akar = pohon.filter(p => !p.induk || !pohon.some(x => x.id === p.induk));
-  return `<div class="gfk pohon">${BADGE_CONTOH}<div class="jd">Struktur rantai — klik ${E(kodeLapisan('L1'))} untuk membuka jaringannya</div>${akar.map(p => simpul(p, 0)).join('')}</div>`;
+  return `<div class="gfk pohon">${BADGE_CONTOH}<div class="jd">Susunan jaringan. Klik ${E(kodeLapisan('L1'))} untuk membuka jaringannya</div>${akar.map(p => simpul(p, 0)).join('')}</div>`;
 }
 
 async function layar_peta() {
@@ -54,7 +54,7 @@ async function layar_peta() {
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Peta ${E(d.rantai.nama)}</h1>
     ${caraBaca('peta', [
-      'Setiap titik adalah satu usaha di jaringan ' + d.rantai.nama + '. Warnanya menunjukkan lapisannya: distributor, pengecer, atau usaha paling bawah.',
+      'Setiap titik adalah satu usaha di jaringan ' + d.rantai.nama + '. Warnanya menunjukkan jenisnya: distributor, pengecer, atau usaha paling bawah.',
       'Wilayah yang lebih gelap berisi lebih banyak calon nasabah. Perbesar peta untuk turun ke kabupaten, lalu kecamatan dan desa di Pulau Jawa.',
       'Klik wilayah untuk melihat siapa saja di dalamnya, klik titik untuk membuka kartunya.',
     ])}
@@ -63,11 +63,11 @@ async function layar_peta() {
 
     <div id="petaRantai"><div class="empty">Memuat peta…</div></div>
 
-    <details class="lk-rinci"><summary>Sebaran per kabupaten (${d.perWilayah.length})</summary>
+    <details class="lk-rinci"><summary>Jumlah per kabupaten (${d.perWilayah.length})</summary>
       <div class="tbl"><table><thead><tr><th>Kabupaten / kota</th><th class="r">Calon nasabah</th></tr></thead>
         <tbody>${d.perWilayah.map(w => `<tr><td>${E(w.wilayah)}</td><td class="r">${angka(w.jumlah)}</td></tr>`).join('')}</tbody></table></div>
     </details>
-    ${d.pohon ? `<details class="lk-rinci"><summary>Struktur jaringan dalam bentuk daftar</summary>${gPohon(d.pohon)}</details>` : ''}
+    ${d.pohon ? `<details class="lk-rinci"><summary>Daftar lengkap jaringannya</summary>${gPohon(d.pohon)}</details>` : ''}
   </section>`;
 
   for (const el of document.querySelectorAll('[data-p]')) el.onclick = (ev) => { ev.stopPropagation(); kartuPelaku(el.dataset.p); };
@@ -117,25 +117,25 @@ async function kartuPelaku(id) {
         <span>${E(p.info.kode)} · ${E(rantaiNama)} · ${E(p.kabupaten_kota)}</span>
       </div>
       ${anchor ? '' : bolehIsi ? '<div id="kpHasil"></div>' : `<div class="kv"><span class="k">Kunjungan</span><span class="v">${p.sudah_dikunjungi ? '<span class="bdg g">sudah didatangi</span>' : '<span class="bdg n">belum didatangi</span>'}</span></div>`}
-      ${anchor ? '' : `<div class="lk-kenapa"><b>Kenapa didahulukan</b>
+      ${anchor || p.lapisan === 'L0' ? '' : `<div class="lk-kenapa"><b>Kenapa didahulukan</b>
         <span>Nilai prioritas ${p.skor ?? '—'} dari 100, ${layak}. Usaha ${p.lama_usaha ?? '—'} tahun, belanja ${angka(p.frekuensi_pembelian, 0)} kali sebulan.</span></div>`}
       ${p.lat && bolehIsi ? tombolArah(p.lat, p.lng) : ''}
 
       <details class="lk-rinci" open><summary>Rincian usaha</summary>
-        <div class="kv"><span class="k">Belanja per bulan</span><span class="v">${angka(p.volume_pembelian_ton, 1)} ${E(satuanVol())} · ${rp(p.nilai_pembelian_rp)}</span></div>
-        <div class="kv"><span class="k">Membeli dari</span><span class="v">${d.induk ? E(d.induk.nama_badan_usaha) : '— (puncak rantai)'}</span></div>
+        ${p.lapisan === 'L0' ? '' : `<div class="kv"><span class="k">Belanja per bulan</span><span class="v">${angka(p.volume_pembelian_ton, 1)} ${E(satuanVol())} · ${rp(p.nilai_pembelian_rp)}</span></div>
+        <div class="kv"><span class="k">Membeli dari</span><span class="v">${d.induk ? E(d.induk.nama_badan_usaha) : '—'}</span></div>`}
         <div class="kv"><span class="k">Menjual ke</span><span class="v"><b>${d.multiplier.seluruh}</b> usaha di bawahnya</span></div>
-        ${anchor ? '' : `<div class="kv"><span class="k">Digarap oleh</span><span class="v">${E(p.kantor_penanganan || '—')}</span></div>`}
+        ${anchor ? '' : `<div class="kv"><span class="k">Ditangani oleh</span><span class="v">${E(p.kantor_penanganan || '—')}</span></div>`}
         <div class="kv"><span class="k">Alamat</span><span class="v">${E(p.alamat)}</span></div>
         <div class="kv"><span class="k">Data diperbarui</span><span class="v">${E(tanggalID(p.tanggal_pembaruan_data))}</span></div>
       </details>
 
       ${d.anak.length ? `<h3>Menjual ke <span class="sisa">${d.anak.length} usaha langsung</span></h3>
-        <div class="tbl"><table><thead><tr><th>Usaha</th><th class="r">Volume/bln</th><th class="r">Kali/bln</th></tr></thead>
+        <div class="tbl"><table><thead><tr><th>Usaha</th><th class="r">Belanja/bulan</th><th class="r">Kali/bulan</th></tr></thead>
         <tbody>${d.anak.slice(0, 20).map(x => `<tr class="klik" data-anak="${E(x.id_pelaku)}"><td>${E(x.nama_badan_usaha)}</td>
           <td class="r">${angka(x.volume_pembelian_ton, 1)}</td><td class="r">${angka(x.frekuensi_pembelian, 1)}</td></tr>`).join('')}</tbody></table></div>` : ''}
 
-      ${r ? `<details class="lk-rinci"><summary>Riwayat pengawalan</summary><div class="card">${BADGE_CONTOH}
+      ${r ? `<details class="lk-rinci"><summary>Riwayat kunjungan</summary><div class="card">${BADGE_CONTOH}
         <div class="kv"><span class="k">Tahap terakhir</span><span class="v"><b>${E(r.label_tahap)}</b></span></div>
         <div class="kv"><span class="k">Masuk daftar</span><span class="v">${E(tanggalID(r.tanggal_dirujuk))} · ${r.hari_sejak_rujukan} hari lalu</span></div>
         <div class="kv"><span class="k">Petugas</span><span class="v">${E(r.nama_mantri_penanggung_jawab || '—')}</span></div>
@@ -146,7 +146,7 @@ async function kartuPelaku(id) {
         ${d.sinyal.map(s => `${E(s.keterangan || s.jenis.replace(/_/g, ' '))} (sejak ${E(tanggalID(s.aktif_sejak))})`).join('; ')}</div>` : ''}
 
       ${d.validasi ? `<details class="lk-rinci"><summary>Pencocokan dengan daftar anchor</summary>
-        <div class="kv"><span class="k">Klaim usaha ini</span><span class="v">${E(d.validasi.klaim_pelaku)}</span></div>
+        <div class="kv"><span class="k">Pengakuan usaha ini</span><span class="v">${E(d.validasi.klaim_pelaku)}</span></div>
         <div class="kv"><span class="k">Kemiripan nama</span><span class="v">${d.validasi.skor_kemiripan_nama} dari 100</span></div>
         ${d.validasi.alasan_tidak_cocok ? `<div class="kv"><span class="k">Alasan tidak cocok</span><span class="v">${E(d.validasi.alasan_tidak_cocok)}</span></div>` : ''}</details>` : ''}
 

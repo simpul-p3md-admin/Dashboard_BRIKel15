@@ -18,14 +18,14 @@ async function layar_validasi() {
     <h1 class="hal">Pencocokan ${E(d.rantai.nama)}</h1>
     ${caraBaca('validasi', [
       'Ada usaha yang mengaku bagian jaringan ' + d.rantai.nama + ' padahal namanya tidak persis sama dengan daftar resmi anchor. Mereka masuk antrean ini.',
-      'Periksa klaimnya, lalu putuskan: cocok, atau tidak cocok dengan alasannya. Petugas di lapangan juga bisa mengisinya langsung saat berkunjung.',
+      'Periksa pengakuannya, lalu putuskan: cocok, atau tidak cocok dengan alasannya. Petugas di lapangan juga bisa mengisinya langsung saat berkunjung.',
       'Kemiripan nama dihitung otomatis: ' + d.ambang.cocok + ' ke atas dianggap cocok, di bawah ' + d.ambang.tinjau + ' tidak cocok, di antaranya perlu diputuskan orang.',
     ])}
     ${kepala(d)}
     ${agregat ? '<p class="ket">Peran Anda melihat jumlah saja, tanpa nama usaha.</p>' : ''}
 
     ${agregat ? '' : `
-      <h3>Menunggu diputuskan <span class="sisa">${d.antrean.length} klaim</span></h3>
+      <h3>Menunggu diputuskan <span class="sisa">${d.antrean.length} usaha</span></h3>
       ${d.antrean.length ? `<div class="tbl"><table class="tabel-antrean">
         <thead><tr><th>Usaha</th><th>Mengaku</th><th class="r">Kemiripan</th><th>Bukti</th><th></th></tr></thead>
         <tbody>${antrean.map(v => `<tr>
@@ -35,7 +35,7 @@ async function layar_validasi() {
           <td class="r">${v.skor}</td>
           <td>${v.bukti ? E(v.bukti) : '<span class="sub">belum ada</span>'}</td>
           <td class="aksi">${d.bolehPutus ? `<button class="btn ok sm" data-v="${E(v.id_validasi)}" data-putus="cocok">Cocok</button>
-            <button class="btn bad sm" data-tolak="${E(v.id_validasi)}" data-nama="${E(v.nama)}">Tidak cocok</button>` : '<span class="sub">diputus unit / RM</span>'}</td>
+            <button class="btn bad sm" data-tolak="${E(v.id_validasi)}" data-nama="${E(v.nama)}">Tidak cocok</button>` : '<span class="sub">diputuskan unit atau RM</span>'}</td>
         </tr>`).join('')}</tbody></table></div>
         ${d.antrean.length > 10 ? `<button class="btn sec" id="vSemua" style="margin-top:8px">
           ${semuaAntrean ? 'Tampilkan 10 saja' : `Tampilkan semua (${d.antrean.length})`}</button>` : ''}`

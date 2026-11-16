@@ -60,7 +60,7 @@ function grafikRantai(perRantai) {
       <span class="dx-rt"><span class="dx-rtt" style="width:${lebarTotal}%">
         <i class="sd" style="width:${porsiSudah}%;background:${warnaRantai(r.id)}"></i></span></span>
       <span class="dx-rv">${ada
-        ? `<b>${angka(Math.round(r.didatangi / r.terpetakan * 100))}%</b> sudah didatangi${r.lewat ? ` · <em>${angka(r.lewat)} lewat tenggat</em>` : ''}`
+        ? `<b>${angka(Math.round(r.didatangi / r.terpetakan * 100))}%</b> sudah didatangi${r.lewat ? ` · <em>${angka(r.lewat)} terlambat dikunjungi</em>` : ''}`
         : 'tidak ada di wilayah Anda'}</span>
     </button>`;
   }).join('')}</div>
@@ -112,7 +112,7 @@ async function layar_direksi() {
       </div>
     </div>
 
-    <p class="sumber">Tenggat kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
+    <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
   </section>`;
 
   for (const b of document.querySelectorAll('[data-rantai]')) b.onclick = async () => {

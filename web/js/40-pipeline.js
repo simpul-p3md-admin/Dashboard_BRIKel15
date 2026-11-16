@@ -54,7 +54,7 @@ async function layar_pipeline() {
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Prioritas kunjungan</h1>
     ${caraBaca('prioritas', [
-      'Satu baris per kantor BRI: berapa calon nasabah ' + d.rantai.nama + ' yang ia garap, berapa yang belum didatangi, dan berapa yang sudah lewat tenggat.',
+      'Satu baris per kantor BRI: berapa calon nasabah ' + d.rantai.nama + ' yang ditanganinya, berapa yang belum didatangi, dan berapa yang sudah terlambat dikunjungi.',
       '"Layak didahulukan" adalah calon nasabah yang belanjanya besar, rutin, dan usahanya sudah lama dibanding usaha sejenis.',
       'Klik satu kantor untuk melihat siapa saja yang perlu didatangi lebih dulu.',
     ])}
@@ -62,20 +62,20 @@ async function layar_pipeline() {
     ${agregat ? '<p class="ket">Peran Anda melihat jumlah saja, tanpa nama usaha.</p>' : ''}
 
     <div class="tbl"><table class="tabel-kantor">
-      <thead><tr><th>Kantor penggarap</th><th class="r">Calon nasabah</th><th class="r">Belum didatangi</th>
-        <th class="r">Lewat tenggat</th><th class="r">Layak didahulukan</th></tr></thead>
+      <thead><tr><th>Kantor BRI</th><th class="r">Calon nasabah</th><th class="r">Belum didatangi</th>
+        <th class="r">Terlambat dikunjungi</th><th class="r">Layak didahulukan</th></tr></thead>
       <tbody>${barisKantor}</tbody></table></div>
 
     ${agregat ? '' : `<details class="lk-rinci"${disaring ? ' open' : ''}><summary>Saring dan lihat semua calon nasabah (${d.prospek.length})</summary>
-      <div class="saring-baris"><span>Lapisan</span>${chip('lapisan', '', 'Semua')}${d.pilihan.lapisan.map(l => chip('lapisan', l.kode, l.kode)).join('')}</div>
+      <div class="saring-baris"><span>Jenis usaha</span>${chip('lapisan', '', 'Semua')}${d.pilihan.lapisan.map(l => chip('lapisan', l.kode, l.kode)).join('')}</div>
       <div class="saring-baris"><span>Status</span><button class="chip${s.belumDikunjungi ? ' on' : ''}" id="fBelum">Hanya yang belum didatangi</button>
         ${disaring ? '<button class="btn sec sm" id="fHapus">Hapus saringan</button>' : ''}</div>
       <div class="kj-daftar">${d.prospek.slice(0, 40).map(barisNama).join('')}</div>
       ${d.prospek.length > 40 ? `<p class="sumber">Menampilkan 40 teratas dari ${d.prospek.length}.</p>` : ''}
     </details>`}
 
-    <p class="sumber">Bobot nilai prioritas (lama usaha ${d.bobot.lama_usaha}, kerapnya belanja ${d.bobot.frekuensi}, besarnya belanja ${d.bobot.volume})
-      dan tenggat kunjungan adalah usulan tim, belum dikalibrasi.</p>
+    <p class="sumber">Bobot nilai prioritas (lama usaha ${angka(d.bobot.lama_usaha, 1)}, kerapnya belanja ${angka(d.bobot.frekuensi, 1)}, besarnya belanja ${angka(d.bobot.volume, 1)})
+      dan batas waktu kunjungan masih usulan tim, belum diuji di lapangan.</p>
   </section>`;
 
   for (const tr of document.querySelectorAll('tr[data-kantor].klik')) tr.onclick = () => {

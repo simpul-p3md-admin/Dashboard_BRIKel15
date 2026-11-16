@@ -50,7 +50,7 @@ console.log('\n2. Pemisahan wilayah bersifat keras');
   cek('RO melihat lebih sedikit pelaku daripada RM_CB', ro.titik.length < semua.titik.length);
   const luar = semua.titik.find(t => !sah.includes(t.wilayah));
   const coba = await panggil(token.RO, 'pelaku', luar.id);
-  cek('RO ditolak saat memanggil id pelaku luar wilayah langsung', !coba.ok && /lingkup/i.test(coba.error));
+  cek('RO ditolak saat memanggil id pelaku luar wilayah langsung', !coba.ok && /bisa Anda lihat/i.test(coba.error));
 }
 
 console.log('\n3. Tingkat agregat tidak memuat identitas');
@@ -176,7 +176,7 @@ console.log('\n11. Banyak rantai: pemisahan, sebutan lapisan, dan lingkup peran'
   const dp = (await panggil(token.PRINCIPAL, 'daftarRantai')).hasil;
   cek('PRINCIPAL hanya melihat satu rantai', dp.kartu.length === 1 && dp.kartu[0].id === 'R-PUPUK');
   const tolak = await panggil(token.PRINCIPAL, 'pilihRantai', 'R-SEMEN');
-  cek('PRINCIPAL ditolak saat memilih rantai lain', !tolak.ok && /lingkup/i.test(tolak.error));
+  cek('PRINCIPAL ditolak saat memilih rantai lain', !tolak.ok && /bisa Anda lihat/i.test(tolak.error));
 
   /* Berpindah rantai harus mengganti isi seluruh layar, bukan hanya judulnya. */
   const pupuk = (await panggil(token.RM_CB, 'ringkasan')).hasil;
@@ -196,7 +196,7 @@ console.log('\n11. Banyak rantai: pemisahan, sebutan lapisan, dan lingkup peran'
   /* Memanggil id pelaku rantai lain secara langsung harus ditolak. */
   const idPupuk = pupuk.perLapisan[1].jumlah ? 'R-PUPUK-L1-01' : null;
   const curi = await panggil(token.RM_CB, 'pelaku', idPupuk);
-  cek('id pelaku rantai lain ditolak saat rantai lain sedang dibuka', !curi.ok && /lingkup/i.test(curi.error));
+  cek('id pelaku rantai lain ditolak saat rantai lain sedang dibuka', !curi.ok && /bisa Anda lihat/i.test(curi.error));
 
   await panggil(token.RM_CB, 'pilihRantai', 'R-PUPUK');
   const balik = (await panggil(token.RM_CB, 'ringkasan')).hasil;

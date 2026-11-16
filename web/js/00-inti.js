@@ -77,12 +77,12 @@ function caraBaca(id, kalimat) {
 const ISTILAH = [
   ['Anchor', 'Perusahaan besar di puncak rantai, misalnya Pupuk Kujang atau Wings. Di purwarupa ini nama anchor hanya ilustrasi, bukan pernyataan bahwa perusahaan itu nasabah BRI.'],
   ['Rantai', 'Satu anchor beserta seluruh jaringan penjualnya sampai ke usaha kecil paling bawah.'],
-  ['Distributor, kios, warung, apotek', 'Lapisan di dalam rantai. Sebutannya ikut sektornya: pupuk punya kios, semen punya toko bangunan, farmasi punya apotek.'],
+  ['Distributor, kios, warung, apotek', 'Tingkatan di dalam rantai. Sebutannya ikut sektornya: pupuk punya kios, semen punya toko bangunan, farmasi punya apotek.'],
   ['Calon nasabah', 'Usaha di dalam rantai yang belum tentu sudah menjadi nasabah BRI. Merekalah yang didatangi.'],
   ['Layak didahulukan', 'Calon nasabah yang belanjanya besar, rutin, dan usahanya sudah lama, dibandingkan usaha sejenis.'],
-  ['Lewat tenggat', 'Sudah diterima kantor penggarap tetapi belum didatangi lebih dari batas hari kunjungan (sekarang 10 hari, usulan tim).'],
+  ['Terlambat dikunjungi', 'Sudah diterima kantor yang menangani tetapi belum didatangi lebih dari batas hari kunjungan (sekarang 10 hari, usulan tim).'],
   ['Cocok / tidak cocok', 'Hasil pengecekan di lapangan: apakah usaha itu benar bagian jaringan resmi anchor yang disebutkan.'],
-  ['Angka contoh', 'Angka karangan untuk menunjukkan cara kerja aplikasi. Angka aslinya baru ada bila aplikasi dipakai sungguhan.'],
+  ['Angka contoh', 'Angka buatan untuk memperlihatkan cara kerja aplikasi. Angka aslinya baru ada bila aplikasi dipakai sungguhan.'],
   ['Sumber umum', 'Angka dari lembaga resmi yang terbuka untuk umum, misalnya Bank Indonesia dan BPS, lengkap dengan tanggalnya.'],
 ];
 function istilahSheet() {
@@ -356,8 +356,8 @@ function tulisKepalaRantai() {
 async function pilihRantaiSheet() {
   const { isi } = sheet('Pilih rantai distribusi', '<div class="empty">Memuat…</div>');
   const d = await api('daftarRantai');
-  isi.innerHTML = `<p class="sumber" style="margin-top:0">Satu rantai adalah satu nasabah korporasi beserta jaringan
-    distribusinya. Pola pengawalannya sama; yang berbeda hanya sebutan tiap lapisan dan ketersediaan daftarnya.</p>
+  isi.innerHTML = `<p class="sumber" style="margin-top:0">Satu rantai berarti satu perusahaan induk (anchor) beserta
+    jaringan penjualnya. Pilih satu; semua layar ikut berganti ke rantai itu.</p>
     <div class="grid-rantai" style="grid-template-columns:1fr">${d.kartu.map(kartuRantai).join('')}</div>`;
   for (const b of isi.querySelectorAll('[data-r]')) b.onclick = async () => {
     await api('pilihRantai', b.dataset.r);
@@ -390,7 +390,7 @@ function pasangApp() {
 
 function profilSheet() {
   const s = S.saya;
-  const NAMA_MODUL = { A: 'Peta', B: 'Prioritas dan kunjungan', C: 'Pencocokan (cocok / tidak cocok)', D: 'Kebocoran', E: 'Risiko' };
+  const NAMA_MODUL = { A: 'Peta', B: 'Prioritas dan kunjungan', C: 'Pencocokan (cocok / tidak cocok)', D: 'Transaksi ke bank lain', E: 'Risiko' };
   const ARTI = { penuh: 'lihat dan isi', agregat: 'hanya jumlah, tanpa nama', tidak: 'tidak boleh' };
   const baris = Object.entries(s.akses).map(([m, t]) => {
     const w = t === 'penuh' ? 'g' : t === 'agregat' ? 'w' : 'n';
@@ -403,7 +403,7 @@ function profilSheet() {
       <div class="kv"><span class="k">Wilayah</span><span class="v">${E(s.lingkupRinci || s.lingkup)}</span></div>
       <div class="kv"><span class="k">Rantai yang boleh dilihat</span><span class="v">${angka(s.jumlahRantai)} rantai</span></div></div>
     <h3>Yang boleh dilakukan</h3><div class="card">${baris}</div>
-    <p class="sumber">Hak akses ini usulan tim dan belum ditinjau unit kepatuhan maupun hukum. Batas wilayah dipasang di server, bukan hanya disembunyikan di tampilan.</p>
+    <p class="sumber">Hak akses ini masih usulan tim, belum ditinjau bagian kepatuhan dan hukum. Data di luar wilayah Anda memang tidak dikirim ke perangkat Anda.</p>
     <button class="btn sec" id="btnKeluar" style="width:100%">Keluar</button>`);
   isi.querySelector('#btnKeluar').onclick = async () => {
     try { await api('keluar'); } catch {}

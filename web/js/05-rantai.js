@@ -12,10 +12,10 @@ function kartuRantai(k) {
     <span class="an">${E(k.anchor)} · ${E(k.sektor)}</span>
     <span class="lp">${lapisan}</span>
     <span class="ag">${k.terpetakan
-      ? `<b>${angka(k.terpetakan)}</b> calon nasabah terpetakan`
+      ? `<b>${angka(k.terpetakan)}</b> calon nasabah terdata`
         + (k.cakupan === null ? '' : ` · ${angka(k.cakupan, 1)}% dari daftar anchor`)
         + ` · ${angka(k.didatangi)} sudah didatangi`
-      : 'belum dipetakan — baru anchornya yang ada'}</span>
+      : 'belum terdata, baru perusahaan induknya'}</span>
     <span class="ct">${E(k.catatan || '')}</span>
     <span class="sm">Sumber daftar: ${E(k.sumber)}</span>
   </button>`;
@@ -27,9 +27,9 @@ async function layar_rantai() {
   const porsi = (k) => k.didatangi / k.terpetakan;
   const terdiam = terisi.slice().sort((x, y) => porsi(x) - porsi(y))[0];
   const menunggu = d.kartu.filter(k => k.status_data !== 'terbuka').length;
-  /* Kalimat lama ("sisanya kerangkanya siap, daftar pelakunya belum ada") tidak benar lagi
+  /* Kalimat lama ("sisanya kerangkanya siap, daftar usahanya belum ada") tidak benar lagi
      sejak kelima rantai diisi angka contoh (16 Nov 2026). */
-  const kalimat = !terisi.length ? 'Belum ada rantai yang dipetakan.'
+  const kalimat = !terisi.length ? 'Belum ada rantai yang terdata.'
     : `${terdiam.nama} paling sedikit didatangi. Pilih satu rantai untuk membukanya.`;
   void menunggu;
 
@@ -44,10 +44,9 @@ async function layar_rantai() {
 
     <div class="grid-rantai">${d.kartu.map(kartuRantai).join('')}</div>
 
-    <p class="sumber">Lapisan tiap rantai berbeda sebutannya karena memang bukan hal yang sama:
-      kios pupuk, toko bangunan, grosir, pengepul, dan apotek. Yang sama adalah polanya, yaitu
-      daftar pelaku turun dari Corporate Banking ke kantor wilayah, cabang, dan unit, lalu status
-      garapannya naik kembali.</p>
+    <p class="sumber">Sebutan tiap tingkat berbeda karena usahanya memang berbeda: kios pupuk, toko bangunan,
+      grosir, pengepul, dan apotek. Cara kerjanya sama: daftar usaha dibagi dari Corporate Banking ke kantor
+      wilayah, cabang, dan unit, lalu hasil kunjungannya kembali terlihat di sini.</p>
     ${LEGENDA_LABEL}
   </section>`;
 

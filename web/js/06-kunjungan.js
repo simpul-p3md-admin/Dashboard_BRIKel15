@@ -20,7 +20,7 @@ const chipHasil = (x) => x.hasil === 'cocok' ? '<span class="bdg g">cocok</span>
   : x.hasil === 'tidak_cocok' ? '<span class="bdg b">tidak cocok</span>'
   : x.hasil === 'perlu_ditinjau' ? '<span class="bdg w">perlu ditinjau</span>'
   : x.sudah ? '<span class="bdg g">sudah didatangi</span>'
-  : x.lewat ? '<span class="bdg b">lewat tenggat</span>' : '<span class="bdg n">belum</span>';
+  : x.lewat ? '<span class="bdg b">terlambat dikunjungi</span>' : '<span class="bdg n">belum</span>';
 
 /* Blok isi hasil kunjungan. Dipakai di lembar kunjungan (Mantri) dan di kartu calon nasabah.
    bolehHasil: peran boleh mencatat cocok / tidak cocok (hak akses Validasi penuh). */
@@ -69,7 +69,7 @@ function barisKunjungan(x, i) {
     <span class="kj-isi">
       <b>${E(x.nama)}</b>
       <span class="kj-sub">${E(x.jenis)} · <em style="color:${warnaRantai(x.rantai)}">●</em> ${E(x.rantaiNama)} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span>
-      <span class="kj-alasan">${E(x.alasan)}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · ditugaskan ke ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${S.saya.peran === 'KEPALA_UNIT' && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}</span>
+      <span class="kj-alasan">${E(x.alasan)}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${S.saya.peran === 'KEPALA_UNIT' && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}</span>
     </span>
     <span class="kj-st">${chipHasil(x)}</span>
   </button>`;
@@ -84,7 +84,7 @@ function lembarKunjungan(x, setelah) {
     <div id="lkHasil"></div>
     ${x.lat ? tombolArah(x.lat, x.lng) : ''}
     ${kaunitBoleh ? '<div id="lkTugas"></div>' : ''}
-    <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}${x.lewat ? ' · sudah lewat tenggat kunjungan' : ''}</span></div>
+    <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}${x.lewat ? ' · sudah terlambat dikunjungi' : ''}</span></div>
     ${x.waspada ? '<div class="info warn" style="margin-top:8px">Ada catatan lapangan untuk usaha ini: perlu hati-hati.</div>' : ''}
     <details class="lk-rinci"><summary>Rincian usaha</summary>
       <div class="kv"><span class="k">Lama usaha</span><span class="v">${x.lamaUsaha ?? '—'} tahun</span></div>
@@ -141,13 +141,13 @@ async function layar_kunjungan() {
     <h1 class="hal">${kaunit ? 'Kunjungan unit' : 'Kunjungan saya'}</h1>
     ${caraBaca('kunjungan', [
       'Ini daftar calon nasabah di wilayah unit Anda, dari semua perusahaan induk: kios pupuk, toko, warung, apotek.',
-      'Yang paling atas paling perlu didatangi lebih dulu. Yang sudah lewat tenggat selalu di atas.',
+      'Yang paling atas paling perlu didatangi lebih dulu. Yang sudah terlambat dikunjungi selalu di atas.',
       'Ketuk satu nama untuk mencatat: sudah didatangi atau belum, lalu benar bagian jaringan perusahaan induknya atau tidak.',
     ])}
     ${kepala(d)}
 
     <div class="seg-tab">
-      ${[['belum', 'Belum didatangi'], ['lewat', 'Lewat tenggat'], ['sudah', 'Sudah']].map(([k, l]) =>
+      ${[['belum', 'Belum didatangi'], ['lewat', 'Terlambat dikunjungi'], ['sudah', 'Sudah']].map(([k, l]) =>
         `<button data-sk="${k}" class="${saringKunjungan === k ? 'on' : ''}">${l} <b>${kelompok[k].length}</b></button>`).join('')}
     </div>
 
@@ -171,7 +171,7 @@ async function layar_rekap() {
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Rekap unit</h1>
     ${caraBaca('rekap', [
-      'Satu baris per petugas: berapa tugas kunjungan yang ia pegang, berapa yang sudah didatangi, berapa yang lewat tenggat.',
+      'Satu baris per petugas: berapa tugas kunjungan yang ia pegang, berapa yang sudah didatangi, berapa yang terlambat dikunjungi.',
       'Baris paling atas paling perlu dibantu.',
       'Calon nasabah yang belum ditugaskan belum masuk daftar Mantri mana pun. Bagikan dari layar Kunjungan: ketuk namanya, pilih petugas, lalu Tugaskan.',
     ])}
@@ -184,7 +184,7 @@ async function layar_rekap() {
         <td class="r">${b.lewat ? `<b style="color:var(--bad)">${angka(b.lewat)}</b>` : '0'}</td></tr>`).join('')}
         ${d.belumDitugaskan ? `<tr class="redup"><td>Belum ditugaskan</td><td class="r">${angka(d.belumDitugaskan)}</td><td></td><td></td></tr>` : ''}
       </tbody></table></div>
-    <p class="sumber">Tenggat kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
+    <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
   </section>`;
 }
 

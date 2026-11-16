@@ -209,8 +209,8 @@ const PetaIndonesia = (() => {
         });
         m.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
-          const isi = `<b>${E(t.nama || 'Usaha (nama tidak ditampilkan untuk peran Anda)')}</b><br><span class="pi-k">${E(t.keterangan || '')}${E(t.wilayah || '')}</span>
-            <br>${t.lapisan === 'L0' ? 'Perusahaan induk' : !adaStatus ? '' : t.sudah ? 'Sudah didatangi' : 'Belum didatangi'}${t.lewat ? ' · <b style="color:#c2521f">lewat tenggat</b>' : ''}
+          const isi = `<b>${E(t.nama || 'Nama usaha tidak ditampilkan untuk peran Anda')}</b><br><span class="pi-k">${E(t.keterangan || '')}${E(t.wilayah || '')}</span>
+            <br>${t.lapisan === 'L0' ? 'Perusahaan induk' : !adaStatus ? '' : t.sudah ? 'Sudah didatangi' : 'Belum didatangi'}${t.lewat ? ' · <b style="color:#c2521f">terlambat dikunjungi</b>' : ''}
             ${t.id && opsi.bukaPelaku ? `<br><a href="#" data-buka="${E(t.id)}" data-r="${E(t.rantai || '')}">${opsi.sederhana ? 'Catat hasil kunjungan →' : 'Buka kartu →'}</a>` : ''}`;
           L.popup({ className: 'pi-pop', maxWidth: 260 }).setLatLng(e.latlng).setContent(isi).openOn(peta);
         });

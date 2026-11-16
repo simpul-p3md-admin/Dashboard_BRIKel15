@@ -14,7 +14,7 @@ async function layar_risiko() {
   </div>`;
 
   const sinyalLapisan = `<div class="tbl"><table>
-    <thead><tr><th>Lapisan</th><th class="r">Usaha</th><th class="r">Punya catatan</th><th class="r">Porsi</th><th>Status</th></tr></thead>
+    <thead><tr><th>Tingkat</th><th class="r">Usaha</th><th class="r">Punya catatan</th><th class="r">Porsi</th><th>Status</th></tr></thead>
     <tbody>${d.perLapisan.map(l => `<tr><td><b>${E(l.kode)}</b></td><td class="r">${l.total}</td><td class="r">${l.bersinyal}</td>
       <td class="r">${l.persen === null ? '—' : angka(l.persen, 1) + '%'}</td>
       <td><span class="lampu ${E(l.lampu)}"></span> ${l.lampu === 'tunggu' ? '—' : E(l.lampu)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -29,7 +29,7 @@ async function layar_risiko() {
 
   const tampilPantau = d.daftarPantau ? (pantauSemua ? d.daftarPantau : d.daftarPantau.slice(0, 10)) : [];
   const pantau = d.daftarPantau ? (d.daftarPantau.length ? `<div class="tbl"><table>
-      <thead><tr><th>Usaha</th><th>Catatan</th><th>Digarap</th><th>Sejak</th></tr></thead>
+      <thead><tr><th>Usaha</th><th>Catatan</th><th>Ditangani</th><th>Sejak</th></tr></thead>
       <tbody>${tampilPantau.map(s => `<tr class="klik" data-p="${E(s.id_pelaku)}"><td><b>${E(s.nama)}</b><span class="sub">${E(s.kode_lapisan || s.lapisan)}</span></td>
         <td>${E(s.keterangan || s.jenis.replace(/_/g, ' '))}</td><td>${E(s.kantor || '—')}</td>
         <td>${E(tanggalID(s.sejak))}</td></tr>`).join('')}</tbody></table></div>
@@ -59,7 +59,7 @@ async function layar_risiko() {
 
     <h3>Menunggu data bank</h3>
     <div class="belum-bisa">
-      <div><b>Risiko yang menular antarlapisan</b><span>Tiga dari empat bahannya — tunggakan kredit di dua lapisan dan penurunan transaksi distributor — ada di sistem bank. Menghitungnya sebagian akan menyesatkan.</span></div>
+      <div><b>Risiko yang merembet ke usaha lain di jaringannya</b><span>Tiga dari empat bahannya ada di sistem bank: tunggakan pengecer, tunggakan usaha paling bawah, dan turunnya transaksi distributor. Kalau dihitung sebagian, hasilnya menyesatkan.</span></div>
       ${bocor ? `<div><b>Transaksi yang lari ke bank lain</b><span>${E(bocor.insight)}</span></div>` : ''}
       <div><b>Ketergantungan pada satu distributor</b><span>Butuh data pinjaman per distributor dari sistem bank.</span></div>
     </div>
@@ -67,7 +67,7 @@ async function layar_risiko() {
     <details class="lk-rinci"><summary>Rincian untuk pengelola risiko</summary>
       <h3>Bahan penilaian risiko <span class="sisa">bobot usulan tim</span></h3>
       ${komponen}
-      <h3>Catatan lapangan per lapisan</h3>
+      <h3>Catatan lapangan per tingkat jaringan</h3>
       ${sinyalLapisan}
     </details>
   </section>`;

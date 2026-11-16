@@ -53,7 +53,7 @@ async function layarMasuk() {
     /* Admin bisa mematikan daftar ini sebelum uji ke pengguna sungguhan (audit putaran 2). */
     if (!daftar.length) { $('#pinList').innerHTML = ''; return; }
     daftar.sort((a, b) => URUT.indexOf(a.peran) - URUT.indexOf(b.peran));
-    $('#pinList').innerHTML = '<b>Pilih peran untuk mencoba — klik untuk langsung masuk</b>' + daftar.map(p =>
+    $('#pinList').innerHTML = '<b>Coba sebagai salah satu peran. Klik untuk langsung masuk.</b>' + daftar.map(p =>
       `<button type="button" class="pr" data-pin="${E(p.pin)}"><code>${E(p.pin)}</code>
         <span style="color:#111827;font-weight:600;margin-left:0">${E(p.namaPeran || p.peran)}</span>
         <span>${E(KET[p.peran] || '')}</span></button>`).join('');

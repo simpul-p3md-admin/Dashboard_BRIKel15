@@ -6,9 +6,9 @@
    usaha, dan status kunjungan. Karena itu nama anchor ditulis "(ilustrasi)", dan tidak satu pun
    dinyatakan sebagai nasabah BRI.
 
-   status_data menjelaskan DARI MANA daftar pelaku yang sungguhan akan diambil, bukan apakah
+   status_data menjelaskan DARI MANA daftar usaha yang sungguhan akan diambil, bukan apakah
    datanya ada di purwarupa (di purwarupa, kelima rantai terisi angka contoh):
-     terbuka   daftar pelakunya terbuka untuk umum            -> Pupuk Kujang
+     terbuka   daftar usahanya terbuka untuk umum            -> Pupuk Kujang
      sebagian  sebagian dari sumber umum, sisanya dari anchor -> Bio Farma (apotek wajib berizin)
      menunggu  seluruh daftarnya harus diminta ke anchor       -> Semen Gresik, Wings, Astra Agro */
 import { writeFileSync, readFileSync } from 'node:fs';
@@ -124,7 +124,7 @@ const wilayahDi = (provinsi) => W.filter(w => provinsi.includes(w[6]));
 const MANTRI_UTAMA = 'Pengguna Mantri (contoh)';
 const PETUGAS_LAIN = ['Petugas Lapangan 2 (contoh)', 'Petugas Lapangan 3 (contoh)',
   'Petugas Lapangan 4 (contoh)', 'Petugas Lapangan 5 (contoh)'];
-const KANTOR_RO = 'RO pilot · Komersial';
+const KANTOR_RO = 'Kantor Wilayah';
 
 const KOLOM_PELAKU = ['id_pelaku', 'id_rantai', 'lapisan', 'nama_badan_usaha', 'nib_atau_npwp', 'alamat', 'lat', 'lng',
   'kode_wilayah', 'kabupaten_kota', 'provinsi', 'induk_pelaku', 'unit_bri_terdekat', 'status_nasabah_bri',
@@ -212,13 +212,14 @@ const RANTAI = [
     lokasiAnchor: ['3215', 'Kabupaten Karawang', 'Unit Cikampek', -6.418, 107.458, 'KC Karawang', 'Jawa Barat'],
     /* Wilayah tanggung jawab penyaluran pupuk bersubsidi Pupuk Kujang: Jawa Barat dan Banten. */
     bobot: { 'Jawa Barat': 85, 'Banten': 15 }, minimal: 0,
-    l1: ['Distributor', 'Pelaku Usaha Distribusi (PUD)', KANTOR_RO],
-    l2: ['Kios', 'Penerima Pupuk pada Titik Serah (PPTS)', 'Kantor cabang'],
+    /* Istilah resmi Kementan (PUD, PPTS) diganti sebutan sehari-hari (masukan Rafi 16 Nov). */
+    l1: ['Distributor', 'Distributor resmi pupuk', KANTOR_RO],
+    l2: ['Kios', 'Kios pupuk resmi', 'Kantor cabang'],
     l3: ['Petani', 'Petani dan kelompok tani', 'BRI Unit'],
     status: 'terbuka',
     sumber: 'Pupuk Indonesia, Kementan (e-Alokasi, e-RDKK), SK Alokasi per kabupaten',
     catatan: 'Dikerjakan lebih dulu karena daftar distributor dan kiosnya terbuka untuk umum, '
-      + 'jadi bisa dipetakan tanpa data internal bank.',
+      + 'jadi bisa didata tanpa data internal bank.',
     tahunAnchor: 1975, harga: 2250000, satuan: 'ton', awalanL1: 'PT ',
     jumlahL1: 20, targetL2: 142, rentangL3: [0, 2],
     namaL1: ['Tani Makmur Sejahtera', 'Sarana Agro Perkasa', 'Mitra Subur Abadi', 'Nusa Tani Lestari',
@@ -270,7 +271,7 @@ const RANTAI = [
     l2: ['Grosir', 'Grosir dan agen', 'Kantor cabang'],
     l3: ['Warung', 'Warung dan toko kelontong', 'BRI Unit'],
     status: 'menunggu',
-    sumber: 'Daftar distributor dari anchor; lapisan warung hanya sebagian terdata lewat Agen BRILink',
+    sumber: 'Daftar distributor dari anchor; warung hanya sebagian terdata lewat Agen BRILink',
     catatan: 'Rantai yang paling dekat dengan nasabah mikro: ujungnya warung, yang banyak di antaranya '
       + 'sudah menjadi Agen BRILink. Jangkauannya paling luas, di hampir seluruh provinsi.',
     tahunAnchor: 1948, harga: 9500000, satuan: 'ton', awalanL1: 'PT ',
@@ -484,7 +485,7 @@ for (const p of kandidat) {
   if (!dikunjungi && maju < .12) keluar = r() < .5 ? 'menolak' : 'tidak_layak';
   ins('rujukan', KOLOM_RUJUKAN, [id, p.id, p.w[2], mantri, tgl, diterima, dikunjungi, rekening, debitur, plafon, keluar]);
 
-  ins('riwayat_tahap', KOLOM_TAHAP, [id, null, 'dirujuk', tgl + 'T08:00:00', 'seed', 'masuk dari daftar jaringan anchor']);
+  ins('riwayat_tahap', KOLOM_TAHAP, [id, null, 'dirujuk', tgl + 'T08:00:00', 'daftar anchor', 'masuk dari daftar jaringan anchor']);
   if (diterima) ins('riwayat_tahap', KOLOM_TAHAP, [id, 'dirujuk', 'diterima_unit', diterima + 'T09:00:00', p.w[2], null]);
   if (dikunjungi) {
     ins('riwayat_tahap', KOLOM_TAHAP, [id, 'diterima_unit', 'dikunjungi', dikunjungi + 'T13:00:00', mantri, null]);
@@ -509,7 +510,7 @@ for (const p of semuaPelaku) {
   if (r() > (p.k ? .95 : .55)) continue;
   const skor = p.k ? (r() < .78 ? bulat(90, 99) : bulat(55, 89)) : bulat(45, 99);
   const h = skor >= 90 ? 'cocok' : skor >= 70 ? 'perlu_ditinjau' : 'tidak_cocok';
-  const diputus = h === 'perlu_ditinjau' && r() < .5 ? null : 'sistem (seed)';
+  const diputus = h === 'perlu_ditinjau' && r() < .5 ? null : 'Cek nama otomatis';
   const sebutan = p.lapisan === 'L1' ? `${p.cfg.l1[0]} resmi`
     : p.lapisan === 'L2' ? `${p.cfg.l2[0]} resmi di bawah ${p.cfg.l1[0]}`
     : `pelanggan tetap ${p.cfg.l2[0].toLowerCase()} dalam`;
@@ -557,7 +558,7 @@ const KOLOM_USER = ['id_pengguna', 'nama', 'jabatan', 'peran', 'pin', 'lingkup_w
 const wilayahRo = [...new Set(W.map(w => w[1]))].slice(0, 5).join('|');
 ins('pengguna', KOLOM_USER, ['u-principal', 'Pengguna Anchor (contoh)', 'Perwakilan anchor', 'PRINCIPAL', '417203', null, null, 'R-PUPUK-A0', 'R-PUPUK']);
 ins('pengguna', KOLOM_USER, ['u-rmcb', 'Pengguna RM CB (contoh)', 'RM Corporate Banking', 'RM_CB', '528614', null, null, null, null]);
-ins('pengguna', KOLOM_USER, ['u-ro', 'Pengguna RO (contoh)', 'RO pilot', 'RO', '630925', wilayahRo, null, null, null]);
+ins('pengguna', KOLOM_USER, ['u-ro', 'Pengguna RO (contoh)', 'Kantor Wilayah Jawa Barat', 'RO', '630925', wilayahRo, null, null, null]);
 ins('pengguna', KOLOM_USER, ['u-kaunit', 'Pengguna Kepala Unit (contoh)', 'Kepala Unit Cilamaya', 'KEPALA_UNIT', '741836', null, 'Unit Cilamaya', null, null]);
 ins('pengguna', KOLOM_USER, ['u-mantri', 'Pengguna Mantri (contoh)', 'Mantri Unit Cilamaya', 'MANTRI', '852947', null, 'Unit Cilamaya', null, null]);
 ins('pengguna', KOLOM_USER, ['u-risk', 'Pengguna Risk (contoh)', 'Pengelola risiko', 'RISK', '963158', null, null, null, null]);
@@ -568,30 +569,30 @@ const PENGATURAN = [
   ['bobot_lama_usaha', '0.2', 'Bobot lama usaha pada nilai prioritas', 'prioritas', 'bobot 0–1'],
   ['bobot_frekuensi', '0.3', 'Bobot kerapnya belanja pada nilai prioritas', 'prioritas', 'bobot 0–1'],
   ['bobot_volume', '0.5', 'Bobot besarnya belanja pada nilai prioritas', 'prioritas', 'bobot 0–1'],
-  ['acuan_lama_usaha', '15', 'Lama usaha yang dianggap nilai penuh', 'prioritas', 'tahun'],
-  ['prioritas_hijau', '70', 'Nilai prioritas yang disebut "layak didahulukan"', 'prioritas', 'nilai 0–100'],
-  ['prioritas_kuning', '40', 'Nilai prioritas yang masih layak ditinjau', 'prioritas', 'nilai 0–100'],
-  ['ambang_cocok', '90', 'Kemiripan nama minimal untuk "cocok"', 'validasi', 'nilai 0–100'],
-  ['ambang_tinjau', '70', 'Kemiripan nama minimal untuk "perlu ditinjau"', 'validasi', 'nilai 0–100'],
-  ['tenggat_kunjungan', '10', 'Tenggat kunjungan setelah calon nasabah diterima kantor', 'pipeline', 'hari'],
-  ['batas_mangkrak', '30', 'Umur calon nasabah yang disebut mangkrak', 'pipeline', 'hari'],
+  ['acuan_lama_usaha', '15', 'Lama usaha yang sudah dianggap mapan', 'prioritas', 'tahun'],
+  ['prioritas_hijau', '70', 'Batas nilai untuk "layak didahulukan"', 'prioritas', 'nilai 0–100'],
+  ['prioritas_kuning', '40', 'Batas nilai untuk "masih bisa dipertimbangkan"', 'prioritas', 'nilai 0–100'],
+  ['ambang_cocok', '90', 'Kemiripan nama yang langsung dianggap cocok', 'validasi', 'nilai 0–100'],
+  ['ambang_tinjau', '70', 'Kemiripan nama yang masih perlu dicek orang', 'validasi', 'nilai 0–100'],
+  ['tenggat_kunjungan', '10', 'Batas waktu kunjungan sejak calon nasabah diterima kantor', 'pipeline', 'hari'],
+  ['batas_mangkrak', '30', 'Lama tanpa kemajuan sebelum disebut macet', 'pipeline', 'hari'],
   ['tampilkan_pin_masuk', '1', 'Tampilkan daftar PIN contoh di halaman masuk (1 = ya, 0 = tidak)', 'masuk', '1 atau 0'],
-  ['cakupan_hijau', '80', 'Cakupan pemetaan hijau', 'peta', '%'],
-  ['cakupan_kuning', '50', 'Cakupan pemetaan kuning', 'peta', '%'],
-  ['kesegaran_hijau', '30', 'Kesegaran data hijau', 'peta', 'hari'],
-  ['kesegaran_kuning', '90', 'Kesegaran data kuning', 'peta', 'hari'],
-  ['porsi_bri_hijau', '70', 'Porsi kanal BRI hijau', 'kebocoran', '%'],
-  ['porsi_bri_kuning', '40', 'Porsi kanal BRI kuning', 'kebocoran', '%'],
-  ['sinyal_hijau', '5', 'Sinyal per lapisan hijau di bawah', 'risiko', '%'],
-  ['sinyal_kuning', '15', 'Sinyal per lapisan kuning di bawah', 'risiko', '%'],
-  ['konsentrasi_hijau', '25', 'Konsentrasi eksposur distributor hijau di bawah', 'risiko', '%'],
-  ['konsentrasi_kuning', '40', 'Konsentrasi eksposur distributor kuning di bawah', 'risiko', '%'],
-  ['berantai_hijau', '30', 'Indeks berantai hijau di bawah', 'risiko', '0–100'],
-  ['berantai_kuning', '60', 'Indeks berantai kuning di bawah', 'risiko', '0–100'],
-  ['bobot_tunggakan_l3', '0.4', 'Bobot tunggakan lapisan hilir pada indeks berantai', 'risiko', 'bobot'],
-  ['bobot_tunggakan_l2', '0.3', 'Bobot tunggakan lapisan tengah pada indeks berantai', 'risiko', 'bobot'],
-  ['bobot_transaksi_l1', '0.2', 'Bobot penurunan transaksi distributor', 'risiko', 'bobot'],
-  ['bobot_tekanan_sektor', '0.1', 'Bobot tekanan sektor', 'risiko', 'bobot'],
+  ['cakupan_hijau', '80', 'Data dianggap lengkap (hijau) mulai', 'peta', '%'],
+  ['cakupan_kuning', '50', 'Data dianggap cukup (kuning) mulai', 'peta', '%'],
+  ['kesegaran_hijau', '30', 'Data dianggap baru (hijau) bila diperbarui dalam', 'peta', 'hari'],
+  ['kesegaran_kuning', '90', 'Data dianggap mulai lama (kuning) bila diperbarui dalam', 'peta', 'hari'],
+  ['porsi_bri_hijau', '70', 'Transaksi lewat BRI dianggap baik (hijau) mulai', 'kebocoran', '%'],
+  ['porsi_bri_kuning', '40', 'Transaksi lewat BRI dianggap cukup (kuning) mulai', 'kebocoran', '%'],
+  ['sinyal_hijau', '5', 'Usaha bercatatan dianggap aman (hijau) bila di bawah', 'risiko', '%'],
+  ['sinyal_kuning', '15', 'Usaha bercatatan perlu diwaspadai (kuning) bila di bawah', 'risiko', '%'],
+  ['konsentrasi_hijau', '25', 'Pinjaman menumpuk di satu distributor: aman bila di bawah', 'risiko', '%'],
+  ['konsentrasi_kuning', '40', 'Pinjaman menumpuk di satu distributor: waspada bila di bawah', 'risiko', '%'],
+  ['berantai_hijau', '30', 'Nilai risiko jaringan: aman bila di bawah', 'risiko', '0–100'],
+  ['berantai_kuning', '60', 'Nilai risiko jaringan: waspada bila di bawah', 'risiko', '0–100'],
+  ['bobot_tunggakan_l3', '0.4', 'Bobot tunggakan usaha paling bawah (petani, warung)', 'risiko', 'bobot'],
+  ['bobot_tunggakan_l2', '0.3', 'Bobot tunggakan pengecer (kios, toko, grosir)', 'risiko', 'bobot'],
+  ['bobot_transaksi_l1', '0.2', 'Bobot turunnya transaksi distributor', 'risiko', 'bobot'],
+  ['bobot_tekanan_sektor', '0.1', 'Bobot kondisi ekonomi sektornya', 'risiko', 'bobot'],
 ];
 for (const p of PENGATURAN) baris.push(
   `INSERT OR IGNORE INTO pengaturan (kunci,nilai,label,kelompok,satuan) VALUES (${p.map(v).join(',')});`);

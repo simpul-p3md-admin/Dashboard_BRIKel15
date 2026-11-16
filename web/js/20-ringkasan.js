@@ -7,7 +7,7 @@ function blokRantai(perLapisan) {
   return `<div class="rantai">${perLapisan.map(l => `
     <div class="lap ${l.lapisan}">
       <span class="kd">${E(l.kode)}</span>
-      <span class="nm"><b>${E(l.nama)}</b><small>digarap ${E(l.kantor)}</small></span>
+      <span class="nm"><b>${E(l.nama)}</b><small>ditangani ${E(l.kantor)}</small></span>
       <span class="btg"><i style="width:${Math.round(l.jumlah / maks * 100)}%"></i></span>
       <span class="jml">${angka(l.jumlah)}</span>
     </div>`).join('')}</div>`;
