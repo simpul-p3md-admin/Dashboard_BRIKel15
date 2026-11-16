@@ -133,12 +133,16 @@ const CATATAN_AMBANG = '<p class="sumber">Ambang warna di layar ini adalah <b>us
    Kalimatnya dihitung di server, bukan ditulis di sini, supaya ikut berubah bila datanya berubah. */
 function kepala(d, maks = 3) {
   if (!d || !d.insight) return '';
-  const angkaHtml = (d.angka || []).slice(0, maks).map(a => `<div>
+  /* Kartu angka (masukan Rafi 16 Nov): label di atas, angka besar, keterangan kecil.
+     nada 'perhatian' / 'bahaya' memberi warna pada angka yang perlu ditindaklanjuti.
+     Angka yang bernilai 0 tidak diberi warna peringatan. */
+  const angkaHtml = (d.angka || []).slice(0, maks).map(a => `<div class="kpi${a.nada && a.nilai ? ' ' + a.nada : ''}">
+    <span>${E(a.nama)}</span>
     <b>${angka(a.nilai, Number.isInteger(a.nilai) ? 0 : 1)}</b>
-    <span>${E(a.nama)}</span>${a.satuan ? `<small>${E(a.satuan)}</small>` : ''}</div>`).join('');
+    ${a.satuan ? `<small>${E(a.satuan)}</small>` : ''}</div>`).join('');
   return `<div class="kepala">
     <p class="ins">${E(d.insight)}</p>
-    ${angkaHtml ? `<div class="angka3">${angkaHtml}<div class="tanda">${BADGE_CONTOH}</div></div>` : ''}
+    ${angkaHtml ? `<div class="angka3">${angkaHtml}</div>` : ''}
   </div>`;
 }
 

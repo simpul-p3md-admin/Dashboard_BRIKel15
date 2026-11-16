@@ -54,10 +54,10 @@ async function layar_risiko() {
 
     ${d.daftarPantau ? `<h3>Perlu diwaspadai <span class="sisa">${d.daftarPantau.length} usaha</span></h3>${pantau}` : ''}
 
-    <h3>Tekanan dari luar <span class="sisa">sumber umum</span></h3>
+    <h3>Kondisi ekonomi <span class="sisa">sumber umum</span></h3>
     <div class="grid-indikator">${luar}</div>
 
-    <h3>Yang belum bisa dihitung</h3>
+    <h3>Menunggu data bank</h3>
     <div class="belum-bisa">
       <div><b>Risiko yang menular antarlapisan</b><span>Tiga dari empat bahannya — tunggakan kredit di dua lapisan dan penurunan transaksi distributor — ada di sistem bank. Menghitungnya sebagian akan menyesatkan.</span></div>
       ${bocor ? `<div><b>Transaksi yang lari ke bank lain</b><span>${E(bocor.insight)}</span></div>` : ''}
@@ -65,7 +65,7 @@ async function layar_risiko() {
     </div>
 
     <details class="lk-rinci"><summary>Rincian untuk pengelola risiko</summary>
-      <h3>Bahan indeks risiko berantai <span class="sisa">bobot usulan tim</span></h3>
+      <h3>Bahan penilaian risiko <span class="sisa">bobot usulan tim</span></h3>
       ${komponen}
       <h3>Catatan lapangan per lapisan</h3>
       ${sinyalLapisan}

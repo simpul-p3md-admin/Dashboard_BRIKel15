@@ -43,7 +43,7 @@ async function layar_ringkasan() {
     ])}
     ${kepala(d)}
 
-    <h3>Bentuk rantainya${d.didaftarkan ? ` <span class="sisa">${angka(d.didaftarkan)} usaha menurut anchor</span>` : ''}</h3>
+    <h3>Susunan jaringan${d.didaftarkan ? ` <span class="sisa">${angka(d.didaftarkan)} usaha menurut anchor</span>` : ''}</h3>
     ${blokRantai(d.perLapisan)}
     <p class="sumber">${E(r.label_status)}. Daftar aslinya dari: ${E(r.sumber)}.</p>
   </section>`;

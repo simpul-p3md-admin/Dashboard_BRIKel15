@@ -30,9 +30,8 @@ async function layar_rantai() {
   /* Kalimat lama ("sisanya kerangkanya siap, daftar pelakunya belum ada") tidak benar lagi
      sejak kelima rantai diisi angka contoh (16 Nov 2026). */
   const kalimat = !terisi.length ? 'Belum ada rantai yang dipetakan.'
-    : `${terisi.length} rantai terpetakan. Paling sedikit didatangi: ${terdiam.nama} `
-      + `(${angka(terdiam.didatangi)} dari ${angka(terdiam.terpetakan)}).`
-      + (menunggu ? ` ${menunggu} rantai masih perlu meminta daftar aslinya ke anchor.` : '');
+    : `${terdiam.nama} paling sedikit didatangi. Pilih satu rantai untuk membukanya.`;
+  void menunggu;
 
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Pilih rantai</h1>

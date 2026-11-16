@@ -42,10 +42,10 @@ function grafikCorong(corong) {
       <span class="dx-cl">${E(c.tahap)}</span>
       <span class="dx-cb"><i style="width:${lebar}%"></i></span>
       <span class="dx-cv">${tunggu ? '<em>data bank</em>'
-        : `<b>${angka(c.nilai)}</b>${porsi !== null ? `<small>${porsi}% dari atasnya</small>` : ''}`}</span>
+        : `<b>${angka(c.nilai)}</b>${porsi !== null ? `<small>${porsi}% lanjut</small>` : ''}`}</span>
     </div>`;
   }).join('')}</div>
-  <p class="sumber" style="margin-top:6px">Dua tahap terakhir sengaja kosong: datanya ada di sistem bank dan belum ada izin aksesnya.</p>`;
+  <p class="sumber" style="margin-top:6px">Buka rekening dan jadi debitur masih kosong karena datanya ada di sistem bank.</p>`;
 }
 
 function grafikRantai(perRantai) {
@@ -60,11 +60,11 @@ function grafikRantai(perRantai) {
       <span class="dx-rt"><span class="dx-rtt" style="width:${lebarTotal}%">
         <i class="sd" style="width:${porsiSudah}%;background:${warnaRantai(r.id)}"></i></span></span>
       <span class="dx-rv">${ada
-        ? `<b>${angka(r.belum)}</b> dari ${angka(r.terpetakan)} belum${r.lewat ? ` · <em>${angka(r.lewat)} lewat tenggat</em>` : ''}`
+        ? `<b>${angka(Math.round(r.didatangi / r.terpetakan * 100))}%</b> sudah didatangi${r.lewat ? ` · <em>${angka(r.lewat)} lewat tenggat</em>` : ''}`
         : 'tidak ada di wilayah Anda'}</span>
     </button>`;
   }).join('')}</div>
-  <p class="sumber" style="margin-top:6px">Panjang batang = jumlah calon nasabah; bagian berwarna = sudah didatangi.</p>`;
+  <p class="sumber" style="margin-top:6px">Panjang batang menunjukkan jumlah calon nasabah; bagian berwarna yang sudah didatangi.</p>`;
 }
 
 function grafikDaerah(perDaerah, jumlah) {
@@ -75,8 +75,7 @@ function grafikDaerah(perDaerah, jumlah) {
       <span class="dx-dt"><i style="width:${d.porsi_belum}%"></i></span>
       <span class="dx-dv"><b>${angka(d.porsi_belum, 0)}%</b><small>${angka(d.belum)} dari ${angka(d.terpetakan)}</small></span>
     </button>`).join('')}</div>
-  <p class="sumber" style="margin-top:6px">Diurut dari porsi belum didatangi, bukan jumlahnya, supaya daerah kecil tidak tenggelam.
-    Daerah dengan kurang dari 8 calon nasabah tidak diperingkat. ${jumlah} daerah dinilai.</p>`;
+  <p class="sumber" style="margin-top:6px">Persen calon nasabah yang belum didatangi. Daerah dengan kurang dari 8 calon nasabah tidak diurutkan.</p>`;
 }
 
 async function layar_direksi() {
@@ -86,29 +85,29 @@ async function layar_direksi() {
   $('#isi').innerHTML = `<section class="tab direksi">
     <h1 class="hal">${E(S.saya.peran === 'RO' ? 'Semua rantai di wilayah Anda' : 'Halaman direksi')}</h1>
     ${caraBaca('direksi', [
-      'Kalimat paling atas adalah kesimpulan seluruh halaman. Empat angka di bawahnya ukuran pekerjaannya.',
+      'Kalimat paling atas adalah kesimpulannya. Empat kotak di bawahnya angka utamanya; kotak berwarna perlu ditindaklanjuti.',
       'Peta menunjukkan di mana calon nasabah berada. Pilih satu rantai di atas peta untuk melihat sebarannya saja, lalu perbesar sampai desa.',
-      'Di bawah peta: berapa yang sudah jadi nasabah, rantai mana yang diam, dan daerah mana yang paling tertinggal. Semuanya bisa diklik.',
+      'Di bawah peta: tahapan sampai jadi nasabah, kemajuan kunjungan tiap rantai, dan daerah yang paling tertinggal. Semuanya bisa diklik.',
     ])}
 
     ${kepala(d, 4)}
 
     <div class="dx-kartu dx-peta">
-      <div class="dx-jd">Di mana calon nasabahnya <span>perbesar sampai desa (Pulau Jawa)</span></div>
+      <div class="dx-jd">Sebaran calon nasabah <span>bisa diperbesar sampai desa (Pulau Jawa)</span></div>
       <div id="petaDireksi"><div class="empty">Memuat peta…</div></div>
     </div>
 
     <div class="dx-grid3">
       <div class="dx-kartu">
-        <div class="dx-jd">Dari dipetakan sampai jadi nasabah</div>
+        <div class="dx-jd">Tahapan sampai jadi nasabah</div>
         ${grafikCorong(d.corong)}
       </div>
       <div class="dx-kartu">
-        <div class="dx-jd">Rantai mana yang diam <span>klik untuk membuka</span></div>
+        <div class="dx-jd">Kemajuan kunjungan per rantai <span>klik untuk membuka</span></div>
         ${grafikRantai(d.perRantai)}
       </div>
       <div class="dx-kartu">
-        <div class="dx-jd">Daerah paling tertinggal <span>klik untuk melihat di peta</span></div>
+        <div class="dx-jd">Daerah yang paling tertinggal <span>klik untuk melihat di peta</span></div>
         ${grafikDaerah(d.perDaerah, d.jumlahDaerah)}
       </div>
     </div>

@@ -213,21 +213,26 @@ label.lb{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:10
    Arahan coach 16 Nov 2026: yang ditampilkan sedikit, tetapi memberi gambaran.
    Kalimatnya yang paling besar, bukan angkanya, karena kalimat itu yang dibaca
    pimpinan lebih dulu. */
-.kepala{margin:16px 0 4px}
-.kepala .ins{font-size:19px;line-height:1.45;font-weight:500;color:var(--ink);letter-spacing:-.015em;margin:0}
-.angka3{display:flex;flex-wrap:wrap;gap:34px;margin-top:16px;align-items:flex-start}
-.angka3>div{position:relative}
-.angka3 b{display:block;font-size:30px;font-weight:600;color:var(--ink);line-height:1.1;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
-.angka3 span{display:block;font-size:13px;color:var(--redup);margin-top:3px}
-.angka3 small{display:block;font-size:12px;color:var(--samar);margin-top:1px}
-.angka3 .tanda{margin-left:auto;align-self:flex-start}
-.angka3 .tanda .tcontoh{margin-left:0}
+.kepala{margin:16px 0 22px}
+.kepala .ins{font-size:19px;line-height:1.45;font-weight:500;color:var(--ink);letter-spacing:-.015em;margin:0;max-width:72ch}
+/* Kartu angka (masukan Rafi 16 Nov): dulu angka melayang tanpa bingkai sehingga tidak menonjol. */
+.angka3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.kpi{position:relative;background:#fff;border:1px solid var(--garis);border-radius:10px;padding:14px 16px 13px 18px;overflow:hidden}
+.kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--aksen)}
+.kpi span{display:block;font-size:13px;font-weight:500;color:var(--teks)}
+.kpi b{display:block;font-size:30px;font-weight:650;color:var(--ink);line-height:1.15;letter-spacing:-.025em;font-variant-numeric:tabular-nums;margin-top:4px}
+.kpi small{display:block;font-size:12.5px;color:var(--redup);margin-top:2px}
+.kpi.perhatian::before{background:#e08a1e}
+.kpi.perhatian{background:#fffaf2}
+.kpi.bahaya::before{background:var(--bad)}
+.kpi.bahaya{background:#fff6f5}
+.kpi.bahaya b{color:var(--bad)}
+.kpi.baik::before{background:var(--ok)}
 @media (max-width:899px){
   .kepala .ins{font-size:18px}
-  .angka3{gap:12px 26px}
-  .angka3>div{flex:1 1 42%;min-width:0}
-  /* Di layar sempit penanda ikut mengalir bersama angka, bukan terlempar ke baris sendiri. */
-  .angka3 .tanda{margin-left:0;flex:0 0 auto;align-self:center}
+  .angka3{grid-template-columns:1fr 1fr;gap:10px}
+  .kpi{padding:12px 12px 11px 15px}
+  .kpi b{font-size:26px}
 }
 
 /* ---------- pemindah rantai di kepala halaman ---------- */

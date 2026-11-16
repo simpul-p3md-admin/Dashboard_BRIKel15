@@ -379,14 +379,12 @@ export function buatApi(q) {
     return {
       baris,
       insight: tertinggal
-        ? `${dipetakan.length} dari ${baris.length} rantai sudah dipetakan. `
-          + `Yang paling tertinggal: ${tertinggal.nama}, ${tertinggal.belum_didatangi} dari `
-          + `${tertinggal.terpetakan} calon nasabah belum pernah didatangi.`
+        ? `${tertinggal.nama} paling tertinggal: ${Math.round(pst(tertinggal.belum_didatangi, tertinggal.terpetakan))}% calon nasabahnya belum didatangi.`
         : 'Belum ada rantai yang dipetakan.',
       angka: [
-        { nama: 'Rantai dipetakan', nilai: dipetakan.length, satuan: `dari ${baris.length}` },
-        { nama: 'Calon nasabah', nilai: baris.reduce((s, b) => s + b.terpetakan, 0), satuan: 'calon nasabah' },
-        { nama: 'Belum didatangi', nilai: baris.reduce((s, b) => s + b.belum_didatangi, 0), satuan: 'calon nasabah' },
+        { nama: 'Rantai terpetakan', nilai: dipetakan.length, satuan: `dari ${baris.length} rantai` },
+        { nama: 'Calon nasabah', nilai: baris.reduce((s, b) => s + b.terpetakan, 0), satuan: 'semua rantai' },
+        { nama: 'Belum didatangi', nilai: baris.reduce((s, b) => s + b.belum_didatangi, 0), satuan: 'calon nasabah', nada: 'perhatian' },
       ],
     };
   };
@@ -467,13 +465,12 @@ export function buatApi(q) {
       petugasUnit: u.peran === 'KEPALA_UNIT' ? await petugasUnit(u.lingkup_unit) : null,
       perRantai: semua.map(c => ({ id: c.id_rantai, nama: c.nama, n: item.filter(x => x.rantai === c.id_rantai).length })).filter(x => x.n),
       insight: item.length === 0 ? 'Belum ada calon nasabah di wilayah unit Anda.'
-        : `${belum.length} calon nasabah di wilayah unit Anda belum didatangi`
-          + (lw.length ? `, ${lw.length} di antaranya sudah lewat tenggat ${a.tenggat_kunjungan} hari.` : '.')
+        : (lw.length ? `${lw.length} calon nasabah sudah lewat tenggat.` : `${belum.length} calon nasabah belum didatangi.`)
           + ' Mulai dari yang paling atas.',
       angka: [
-        { nama: 'Belum didatangi', nilai: belum.length, satuan: `dari ${item.length} calon nasabah` },
-        { nama: 'Lewat tenggat', nilai: lw.length, satuan: `lebih dari ${a.tenggat_kunjungan} hari` },
-        { nama: 'Sudah didatangi', nilai: sudah.length, satuan: `${sudah.filter(x => x.hasil === 'cocok').length} cocok` },
+        { nama: 'Belum didatangi', nilai: belum.length, satuan: `dari ${item.length} calon nasabah`, nada: 'perhatian' },
+        { nama: 'Lewat tenggat', nilai: lw.length, satuan: `lebih dari ${a.tenggat_kunjungan} hari`, nada: 'bahaya' },
+        { nama: 'Sudah didatangi', nilai: sudah.length, satuan: `${sudah.filter(x => x.hasil === 'cocok').length} terbukti jaringan anchor`, nada: 'baik' },
       ],
     };
   };
@@ -538,13 +535,12 @@ export function buatApi(q) {
     return {
       baris, belumDitugaskan: tanpa ? tanpa.ditugaskan : 0, tenggat,
       insight: !baris.length ? 'Belum ada calon nasabah yang ditugaskan di unit ini.'
-        : `${baris.length} petugas, ${baris.reduce((s, b) => s + b.sudah, 0)} dari ${baris.reduce((s, b) => s + b.ditugaskan, 0)} tugas sudah didatangi.`
-          + (terberat && terberat.lewat ? ` Paling banyak tertinggal: ${terberat.petugas} (${terberat.lewat} lewat tenggat).` : '')
-          + (tanpa && tanpa.ditugaskan ? ` ${tanpa.ditugaskan} calon nasabah belum ditugaskan ke siapa pun.` : ''),
+        : (terberat && terberat.lewat ? `${terberat.petugas.replace(' (contoh)', '')} paling perlu dibantu.` : 'Semua petugas sesuai tenggat.')
+          + (tanpa && tanpa.ditugaskan ? ` ${tanpa.ditugaskan} calon nasabah belum punya petugas.` : ''),
       angka: [
-        { nama: 'Tugas sudah didatangi', nilai: baris.reduce((s, b) => s + b.sudah, 0), satuan: `dari ${baris.reduce((s, b) => s + b.ditugaskan, 0)}` },
-        { nama: 'Lewat tenggat', nilai: baris.reduce((s, b) => s + b.lewat, 0), satuan: `lebih dari ${tenggat} hari` },
-        { nama: 'Belum ditugaskan', nilai: tanpa ? tanpa.ditugaskan : 0, satuan: 'calon nasabah' },
+        { nama: 'Tugas sudah didatangi', nilai: baris.reduce((s, b) => s + b.sudah, 0), satuan: `dari ${baris.reduce((s, b) => s + b.ditugaskan, 0)} tugas` },
+        { nama: 'Lewat tenggat', nilai: baris.reduce((s, b) => s + b.lewat, 0), satuan: `lebih dari ${tenggat} hari`, nada: 'bahaya' },
+        { nama: 'Belum punya petugas', nilai: tanpa ? tanpa.ditugaskan : 0, satuan: 'calon nasabah', nada: 'perhatian' },
       ],
     };
   };
@@ -656,22 +652,22 @@ export function buatApi(q) {
 
     return {
       tingkat,
+      /* Dua kalimat pendek (masukan Rafi 16 Nov): angka rinciannya sudah ada di kotak di bawahnya,
+         jadi kalimat ini cukup menyebut porsi yang belum dan siapa yang paling tertinggal. */
       insight: rows.length === 0 ? 'Belum ada calon nasabah dalam lingkup peran Anda.'
-        : `${rows.length} calon nasabah terpetakan di ${perRantai.filter(r => r.terpetakan).length} rantai dan `
-          + `${jumlahProvinsi} provinsi; ${rows.length - sudah.length} belum pernah didatangi`
-          + (lewat.size ? `, ${lewat.size} di antaranya sudah lewat tenggat. ` : '. ')
-          + (terburukR ? `Paling tertinggal: ${terburukR.nama} (${angkaID(terburukR.porsi_belum)}% belum)` : '')
-          + (terburukD ? ` dan ${terburukD.kabupaten.replace(/^Kabupaten /, 'Kab. ')}.` : '.'),
+        : `${Math.round(pst(rows.length - sudah.length, rows.length))}% calon nasabah belum pernah didatangi.`
+          + (terburukR ? ` Paling tertinggal: ${terburukR.nama}` : '')
+          + (terburukR && terburukD ? ` dan ${terburukD.kabupaten.replace(/^Kabupaten /, 'Kab. ')}.` : terburukR ? '.' : ''),
       angka: [
-        { nama: 'Calon nasabah terpetakan', nilai: rows.length, satuan: `${jumlahProvinsi} provinsi` },
-        { nama: 'Belum pernah didatangi', nilai: rows.length - sudah.length, satuan: `${angkaID(pst(rows.length - sudah.length, rows.length))}% dari seluruhnya` },
-        { nama: 'Layak didahulukan', nilai: utama.length, satuan: 'belanja besar, rutin, usaha lama' },
-        { nama: 'Lewat tenggat', nilai: lewat.size, satuan: `lebih dari ${a.tenggat_kunjungan} hari` },
+        { nama: 'Calon nasabah', nilai: rows.length, satuan: `di ${perRantai.filter(r => r.terpetakan).length} rantai, ${jumlahProvinsi} provinsi` },
+        { nama: 'Belum didatangi', nilai: rows.length - sudah.length, satuan: `${angkaID(pst(rows.length - sudah.length, rows.length))}% dari seluruhnya`, nada: 'perhatian' },
+        { nama: 'Layak didahulukan', nilai: utama.length, satuan: 'belanja besar dan rutin' },
+        { nama: 'Lewat tenggat', nilai: lewat.size, satuan: `belum didatangi > ${a.tenggat_kunjungan} hari`, nada: 'bahaya' },
       ],
       corong: [
-        { tahap: 'Terpetakan', nilai: rows.length, keadaan: 'contoh' },
-        { tahap: 'Didatangi', nilai: sudah.length, keadaan: 'contoh' },
-        { tahap: 'Cocok dengan daftar anchor', nilai: sudah.filter(p => cocok.has(p.id_pelaku)).length, keadaan: 'contoh' },
+        { tahap: 'Dipetakan', nilai: rows.length, keadaan: 'contoh' },
+        { tahap: 'Sudah didatangi', nilai: sudah.length, keadaan: 'contoh' },
+        { tahap: 'Terbukti jaringan anchor', nilai: sudah.filter(p => cocok.has(p.id_pelaku)).length, keadaan: 'contoh' },
         { tahap: 'Buka rekening', nilai: null, keadaan: 'tunggu', alasan: 'status rekening ada di sistem bank' },
         { tahap: 'Jadi debitur', nilai: null, keadaan: 'tunggu', alasan: 'status kredit ada di sistem bank' },
       ],
@@ -742,12 +738,12 @@ export function buatApi(q) {
                 sumber: rantai.sumber_data, catatan: rantai.catatan },
       insight: calon === 0
         ? `Rantai ${rantai.nama} baru berisi anchornya. ${LABEL_STATUS_DATA[rantai.status_data]}: ${rantai.sumber_data}.`
-        : `${belumCalon} dari ${calon} calon nasabah belum pernah didatangi`
-          + (tertinggal ? `; ${tertinggal.w.replace('Kabupaten ', '')} paling tertinggal (${angkaID(tertinggal.porsi)}% belum).` : '.'),
+        : `${Math.round(pst(belumCalon, calon))}% calon nasabah belum didatangi.`
+          + (tertinggal ? ` Paling tertinggal: ${tertinggal.w.replace('Kabupaten ', 'Kab. ')}.` : ''),
       angka: [
-        { nama: 'Sudah dipetakan', nilai: calon, satuan: cakupan === null ? 'calon nasabah' : `dari ${rantai.pelaku_didaftarkan} menurut anchor` },
-        { nama: 'Layak didatangi lebih dulu', nilai: utama, satuan: 'calon nasabah' },
-        { nama: 'Belum pernah didatangi', nilai: belumCalon, satuan: 'calon nasabah' },
+        { nama: 'Calon nasabah', nilai: calon, satuan: cakupan === null ? 'terpetakan' : `dari ${rantai.pelaku_didaftarkan} menurut anchor` },
+        { nama: 'Layak didahulukan', nilai: utama, satuan: 'belanja besar dan rutin' },
+        { nama: 'Belum didatangi', nilai: belumCalon, satuan: 'calon nasabah', nada: 'perhatian' },
       ],
       perLapisan, kedalaman: perLapisan.filter(x => x.jumlah > 0).length,
       totalPelaku: total, belumDikunjungi, prospekUtama: utama,
@@ -799,9 +795,7 @@ export function buatApi(q) {
         ? `Rantai ${rantai.nama} baru berisi anchornya. ${LABEL_STATUS_DATA[rantai.status_data]}: ${rantai.sumber_data}.`
         /* Dihitung tanpa anchor secara langsung, bukan "dikurangi satu": anchor sering ada di
            luar lingkup peran (Mantri, Kepala Unit, kantor wilayah), sehingga pengurangan itu salah. */
-        : `${rows.filter(p => p.lapisan !== 'L0').length} calon nasabah terpetakan di `
-          + `${perLapisan.filter(x => x.lapisan !== 'L0' && x.jumlah > 0).length} lapisan, tersebar di ${perWilayah.length} kabupaten `
-          + `dan ${new Set(rows.map(p => p.provinsi)).size} provinsi. `
+        : `${rows.filter(p => p.lapisan !== 'L0').length} calon nasabah di ${perWilayah.length} kabupaten. `
           /* Lingkup unit kerja sering tidak memuat distributor sama sekali (distributor digarap
              kantor wilayah), jadi rasio per distributor hanya ditulis bila ada distributornya. */
           + (l1 > 0 && l2 + l3 > 0
@@ -944,19 +938,17 @@ export function buatApi(q) {
       insight: rows.length === 0
         ? `Belum ada calon nasabah pada rantai ${rantai.nama} dengan saringan ini.`
         : pelaksana
-          ? `${belum.length} dari ${rows.length} calon nasabah di wilayah Anda belum pernah didatangi. `
-            + `Mulai dari ${Math.min(belum.length, 5)} nama teratas di bawah.`
-          : `${utama.length} dari ${rows.length} calon nasabah layak didatangi lebih dulu`
-            + (kantorTerbanyakBelum && kantorTerbanyakBelum.belum_dikunjungi
-                ? `; beban terbesar di ${kantorTerbanyakBelum.kantor} (${kantorTerbanyakBelum.belum_dikunjungi} belum didatangi).`
-                : '.'),
+          ? `${belum.length} calon nasabah belum didatangi. Mulai dari nama teratas.`
+          : (kantorTerbanyakBelum && kantorTerbanyakBelum.belum_dikunjungi
+              ? `${kantorTerbanyakBelum.kantor} paling banyak tertinggal. Klik kantornya untuk melihat siapa yang perlu didatangi.`
+              : `${utama.length} calon nasabah layak didahulukan.`),
       angka: pelaksana ? [
-        { nama: 'Belum pernah didatangi', nilai: belum.length, satuan: `dari ${rows.length} calon nasabah` },
-        { nama: 'Layak didahulukan', nilai: utama.length, satuan: 'calon nasabah' },
+        { nama: 'Belum didatangi', nilai: belum.length, satuan: `dari ${rows.length} calon nasabah`, nada: 'perhatian' },
+        { nama: 'Layak didahulukan', nilai: utama.length, satuan: 'belanja besar dan rutin' },
       ] : [
-        { nama: 'Layak didatangi lebih dulu', nilai: utama.length, satuan: `dari ${rows.length} calon nasabah` },
-        { nama: 'Belum pernah didatangi', nilai: belum.length, satuan: 'calon nasabah' },
-        { nama: 'Kantor yang kebagian', nilai: perKantor.length, satuan: 'kantor' },
+        { nama: 'Layak didahulukan', nilai: utama.length, satuan: `dari ${rows.length} calon nasabah` },
+        { nama: 'Belum didatangi', nilai: belum.length, satuan: 'calon nasabah', nada: 'perhatian' },
+        { nama: 'Kantor penggarap', nilai: perKantor.length, satuan: 'kantor BRI' },
       ],
       pilihan: { wilayah: semuaWilayah, kantor: semuaKantor, lapisan: LAPISAN.filter(l => l !== 'L0').map(l => ({ kode: l, ...IL[l] })) },
       saring,
@@ -1012,12 +1004,11 @@ export function buatApi(q) {
       rantai: { id: rantai.id_rantai, nama: rantai.nama },
       insight: dengan.length === 0
         ? `Belum ada klaim yang perlu dicocokkan pada rantai ${rantai.nama}.`
-        : `${(kunjungan?.n ?? 0) - (kunjungan?.k ?? 0)} calon nasabah belum didatangi`
-          + (perluTinjau ? `, dan ${perluTinjau} klaim menunggu diputuskan.` : '; tidak ada klaim yang menggantung.'),
+        : perluTinjau ? `${perluTinjau} klaim menunggu diputuskan.` : 'Semua klaim sudah diputuskan.',
       angka: [
         { nama: 'Sudah didatangi', nilai: kunjungan?.k ?? 0, satuan: `dari ${kunjungan?.n ?? 0} calon nasabah` },
-        { nama: 'Menunggu diputuskan', nilai: perluTinjau, satuan: 'klaim' },
-        { nama: 'Klaim tidak cocok', nilai: dengan.filter(v => v.hasil === 'tidak_cocok').length, satuan: 'calon nasabah' },
+        { nama: 'Menunggu diputuskan', nilai: perluTinjau, satuan: 'klaim', nada: 'perhatian' },
+        { nama: 'Tidak cocok', nilai: dengan.filter(v => v.hasil === 'tidak_cocok').length, satuan: 'bukan jaringan anchor' },
       ],
       hitung: ['cocok', 'perlu_ditinjau', 'tidak_cocok'].map(h => ({ hasil: h, jumlah: dengan.filter(v => v.hasil === h).length })),
       ambang: { cocok: a.ambang_cocok, tinjau: a.ambang_tinjau },
@@ -1089,8 +1080,7 @@ export function buatApi(q) {
       tingkat, tangga, adaData: (ada?.n ?? 0) > 0,
       rantai: { id: rantai.id_rantai, nama: rantai.nama },
       /* Arahan coach 16 Nov: satu kalimat jujur lebih kuat daripada kotak-kotak kosong. */
-      insight: 'Belum bisa dihitung. Butuh dua data yang keduanya ada di luar jangkauan kelompok: '
-        + 'nilai transaksi yang lewat BRI, dan nilai penjualan seluruh rantai menurut anchor.',
+      insight: 'Belum bisa dihitung: datanya ada di sistem bank dan di anchor.',
       porsiPerLapisan: LAPISAN.map(l => ({ lapisan: l, ...IL[l], porsi: null, keadaan: 'tunggu' })),
       tren: { periode: [], nilai: [], keadaan: 'tunggu' },
       danaMurah: { saldo_mengendap: null, keadaan: 'tunggu' },
@@ -1134,8 +1124,7 @@ export function buatApi(q) {
     const hasil = {
       tingkat, perLapisan, komponen,
       rantai: { id: rantai.id_rantai, nama: rantai.nama },
-      insight: `${bersinyal} usaha di rantai ${rantai.nama} punya catatan dari lapangan, misalnya penjualan turun `
-        + `atau stok lambat berputar. Risiko yang menular antarlapisan belum bisa dihitung karena datanya ada di sistem bank.`,
+      insight: bersinyal ? `${bersinyal} usaha perlu diwaspadai, menurut catatan lapangan.` : 'Tidak ada usaha dengan catatan lapangan.',
       indeks: { nilai: null, keadaan: 'tunggu', lampu: 'tunggu', ambang: { hijau: a.berantai_hijau, kuning: a.berantai_kuning } },
       tekananLuar: await indikator(),
       konsentrasi: { nilai: null, keadaan: 'tunggu', alasan: 'butuh data pinjaman per distributor dari sistem bank' },
