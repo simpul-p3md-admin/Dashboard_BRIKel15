@@ -4,6 +4,7 @@
 -- Aman dijalankan: seluruh isi basis data ini adalah data contoh.
 -- Urutannya dari tabel anak ke tabel induk supaya foreign key tidak menghalangi.
 DROP TABLE IF EXISTS jejak_akses;
+DROP TABLE IF EXISTS percobaan_masuk;
 DROP TABLE IF EXISTS sesi;
 DROP TABLE IF EXISTS riwayat_tahap;
 DROP TABLE IF EXISTS kunjungan;

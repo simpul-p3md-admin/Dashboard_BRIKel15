@@ -18,7 +18,8 @@ export default {
 
       const lokal = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
       const app = buatApi(dbD1(env.DB));
-      const { kode, jawab } = await tanganiPermintaan(app, badan, lokal);
+      const ip = request.headers.get('CF-Connecting-IP') || 'tanpa-alamat';
+      const { kode, jawab } = await tanganiPermintaan(app, badan, lokal, ip);
       return new Response(JSON.stringify(jawab), { status: kode, headers: JSON_HEAD });
     }
 

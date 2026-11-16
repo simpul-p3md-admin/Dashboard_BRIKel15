@@ -32,7 +32,7 @@ async function tanganiApi(req, res) {
   let badan;
   try { badan = JSON.parse(mentah || '{}'); } catch { return kirim(res, 400, { ok: false, error: 'Badan permintaan bukan JSON' }); }
   const lokal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
-  const { kode, jawab } = await tanganiPermintaan(app, badan, lokal);
+  const { kode, jawab } = await tanganiPermintaan(app, badan, lokal, req.socket.remoteAddress || 'lokal');
   kirim(res, kode, jawab);
 }
 

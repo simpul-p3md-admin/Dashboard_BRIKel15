@@ -7,7 +7,7 @@ function blokRantai(perLapisan) {
   return `<div class="rantai">${perLapisan.map(l => `
     <div class="lap ${l.lapisan}">
       <span class="kd">${E(l.kode)}</span>
-      <span class="nm"><b>${E(l.nama)}</b><small>${E(l.ket)} · ditangani ${E(l.kantor)}</small></span>
+      <span class="nm"><b>${E(l.nama)}</b><small>digarap ${E(l.kantor)}</small></span>
       <span class="btg"><i style="width:${Math.round(l.jumlah / maks * 100)}%"></i></span>
       <span class="jml">${angka(l.jumlah)}</span>
     </div>`).join('')}</div>`;
@@ -31,21 +31,20 @@ async function layar_ringkasan() {
   /* Lampu lima modul dihapus dari layar ini (arahan coach 16 Nov 2026): isinya
      mengulang menu kiri dan membuat pembaca harus membaca keterangan dulu sebelum
      sampai ke intinya. Kesiapan tiap modul tetap terlihat saat layarnya dibuka. */
+  /* Indikator ekonomi dipindah ke layar Risiko (audit 16 Nov 2026): di sini ia membuat
+     layar perlu digulir dan tidak mengubah keputusan siapa yang didatangi. */
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">${E(r.nama)}</h1>
-    <p class="ket">${E(r.anchor)} · wilayah yang Anda pegang: <b>${E(S.saya.lingkup)}</b></p>
-
+    <p class="ket">${E(r.anchor)} · wilayah Anda: <b>${E(S.saya.lingkup)}</b></p>
+    ${caraBaca('ringkasan', [
+      'Kalimat paling atas adalah kesimpulan untuk rantai ' + r.nama + ' di wilayah Anda.',
+      'Di bawahnya bentuk rantainya: perusahaan induk di puncak, lalu distributor, pengecer, dan usaha paling bawah. Angka di kanan adalah jumlah usahanya.',
+      'Pindah rantai lewat tombol nama rantai di kepala halaman.',
+    ])}
     ${kepala(d)}
 
-    <h3>Rantai distribusi${d.didaftarkan ? ` <span class="sisa">dari ${angka(d.didaftarkan)} pelaku menurut anchor</span>` : ''}</h3>
+    <h3>Bentuk rantainya${d.didaftarkan ? ` <span class="sisa">${angka(d.didaftarkan)} usaha menurut anchor</span>` : ''}</h3>
     ${blokRantai(d.perLapisan)}
-    <p class="sumber">${E(r.label_status)}. Sumber daftar: ${E(r.sumber)}.
-      Jumlah pelaku di layar ini adalah <b>angka contoh</b>.</p>
-
-    <h3>Tekanan dari luar <span class="sisa">indikator publik</span></h3>
-    ${blokIndikator(d.indikator)}
-    <p class="sumber">Setiap angka di layar ini punya baris di tabel <code>indikator_publik</code> atau dihitung dari basis data;
-      tidak ada angka yang ditulis langsung di kode tampilan.</p>
-    ${LEGENDA_LABEL}
+    <p class="sumber">${E(r.label_status)}. Daftar aslinya dari: ${E(r.sumber)}.</p>
   </section>`;
 }

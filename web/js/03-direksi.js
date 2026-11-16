@@ -41,12 +41,11 @@ function grafikCorong(corong) {
     return `<div class="dx-cr${tunggu ? ' tunggu' : ''}">
       <span class="dx-cl">${E(c.tahap)}</span>
       <span class="dx-cb"><i style="width:${lebar}%"></i></span>
-      <span class="dx-cv">${tunggu ? '<em>menunggu data bank</em>'
-        : `<b>${angka(c.nilai)}</b>${porsi !== null ? `<small>${porsi}% dari tahap sebelumnya</small>` : ''}`}</span>
+      <span class="dx-cv">${tunggu ? '<em>data bank</em>'
+        : `<b>${angka(c.nilai)}</b>${porsi !== null ? `<small>${porsi}% dari atasnya</small>` : ''}`}</span>
     </div>`;
   }).join('')}</div>
-  <p class="sumber" style="margin-top:6px">Dua tahap terakhir ada di sistem bank dan belum ada izin aksesnya,
-    jadi sengaja tidak diisi angka. Tiga tahap pertama adalah angka contoh.</p>`;
+  <p class="sumber" style="margin-top:6px">Dua tahap terakhir sengaja kosong: datanya ada di sistem bank dan belum ada izin aksesnya.</p>`;
 }
 
 function grafikRantai(perRantai) {
@@ -85,16 +84,21 @@ async function layar_direksi() {
   S.data.direksi = d;
 
   $('#isi').innerHTML = `<section class="tab direksi">
-    <h1 class="hal">Halaman direksi</h1>
-    <p class="ket">Seluruh rantai dalam satu halaman. Klik peta, batang rantai, atau nama daerah untuk turun ke rinciannya.</p>
+    <h1 class="hal">${E(S.saya.peran === 'RO' ? 'Semua rantai di wilayah Anda' : 'Halaman direksi')}</h1>
+    ${caraBaca('direksi', [
+      'Kalimat paling atas adalah kesimpulan seluruh halaman. Empat angka di bawahnya ukuran pekerjaannya.',
+      'Peta menunjukkan di mana calon nasabah berada. Pilih satu rantai di atas peta untuk melihat sebarannya saja, lalu perbesar sampai desa.',
+      'Di bawah peta: berapa yang sudah jadi nasabah, rantai mana yang diam, dan daerah mana yang paling tertinggal. Semuanya bisa diklik.',
+    ])}
 
     ${kepala(d, 4)}
 
-    <div class="dx-grid">
-      <div class="dx-kartu dx-peta">
-        <div class="dx-jd">Di mana saja <span>perbesar sampai desa (Pulau Jawa)</span></div>
-        <div id="petaDireksi"><div class="empty">Memuat peta…</div></div>
-      </div>
+    <div class="dx-kartu dx-peta">
+      <div class="dx-jd">Di mana calon nasabahnya <span>perbesar sampai desa (Pulau Jawa)</span></div>
+      <div id="petaDireksi"><div class="empty">Memuat peta…</div></div>
+    </div>
+
+    <div class="dx-grid3">
       <div class="dx-kartu">
         <div class="dx-jd">Dari dipetakan sampai jadi nasabah</div>
         ${grafikCorong(d.corong)}
@@ -109,10 +113,7 @@ async function layar_direksi() {
       </div>
     </div>
 
-    <p class="sumber">Tenggat kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.
-      Nama anchor adalah perusahaan sungguhan yang dipakai sebagai ilustrasi; seluruh jaringan di bawahnya
-      angka contoh, dan tidak satu pun dinyatakan sebagai nasabah BRI.</p>
-    ${LEGENDA_LABEL}
+    <p class="sumber">Tenggat kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
   </section>`;
 
   for (const b of document.querySelectorAll('[data-rantai]')) b.onclick = async () => {
@@ -125,7 +126,9 @@ async function layar_direksi() {
   try {
     peta = await PetaIndonesia.buat($('#petaDireksi'), {
       titik: d.titik.map(t => ({ ...t, keterangan: (namaRantai[t.rantai] || '') + ' · ' })),
-      tinggi: 430,
+      /* Di HP peta dipendekkan supaya corong dan daftar rantai tidak terdorong jauh ke bawah. */
+      tinggi: window.innerWidth < 640 ? 360 : Math.max(460, Math.min(620, window.innerHeight - 200)),
+      saring: d.perRantai.filter(r => r.terpetakan).map(r => ({ id: r.id, label: r.nama, warna: warnaRantai(r.id) })),
       warnaTitik: (t) => warnaRantai(t.rantai),
       legendaTitik: d.perRantai.filter(r => r.terpetakan).map(r => ({ warna: warnaRantai(r.id), label: r.nama })),
       ringkasTitik: (isi) => {

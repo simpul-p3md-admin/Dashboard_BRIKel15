@@ -20,9 +20,9 @@ const DAFTAR = [
   { berkas: 'app8_lintas', layar: 'lintas', peran: 'RM_CB' },
   { berkas: 'app0_ringkasan', layar: 'ringkasan', peran: 'RM_CB' },
   { berkas: 'app1_peta', layar: 'peta', peran: 'RM_CB', penuh: true, tunggu: 6000 },
-  { berkas: 'app2_pipeline', layar: 'pipeline', peran: 'KEPALA_UNIT', penuh: true },
   { berkas: 'app3_validasi', layar: 'validasi', peran: 'RM_CB' },
-  { berkas: 'app4_kebocoran', layar: 'kebocoran', peran: 'RISK', penuh: true },
+  /* Sejak audit 16 Nov 2026 Prioritas adalah layar kantor wilayah; unit kerja memakai Kunjungan. */
+  { berkas: 'app2_pipeline', layar: 'pipeline', peran: 'RO', penuh: true },
   { berkas: 'app5_risiko', layar: 'risiko', peran: 'RISK', penuh: true },
   { berkas: 'app6_pengaturan', layar: 'pengaturan', peran: 'ADMIN' },
 ];
@@ -73,9 +73,17 @@ const hp = await peramban.newContext({
 });
 const pageHp = await hp.newPage();
 await masuk(pageHp, 'MANTRI');
-await bukaLayar(pageHp, 'pipeline');
-await pageHp.screenshot({ path: join(KELUAR, 'app2hp_pipeline_mantri.png') });
-console.log('  app2hp_pipeline_mantri.png  (MANTRI, tampilan HP)');
+await bukaLayar(pageHp, 'kunjungan');
+await pageHp.screenshot({ path: join(KELUAR, 'app10hp_kunjungan_mantri.png') });
+console.log('  app10hp_kunjungan_mantri.png  (MANTRI, tampilan HP)');
+await pageHp.evaluate(() => document.querySelector('.kj')?.click());
+await pageHp.waitForTimeout(1200);
+await pageHp.screenshot({ path: join(KELUAR, 'app11hp_hasil_kunjungan.png') });
+console.log('  app11hp_hasil_kunjungan.png  (MANTRI, lembar isi hasil)');
+await masuk(pageHp, 'KEPALA_UNIT');
+await bukaLayar(pageHp, 'rekap');
+await pageHp.screenshot({ path: join(KELUAR, 'app12hp_rekap_kaunit.png') });
+console.log('  app12hp_rekap_kaunit.png  (KEPALA_UNIT, tampilan HP)');
 
 await peramban.close();
 console.log(`\nTersimpan di ${KELUAR}`);

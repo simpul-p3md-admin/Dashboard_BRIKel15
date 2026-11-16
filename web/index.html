@@ -64,7 +64,7 @@
     </div>
     <div class="nlbl">Layar</div>
     <div id="menuSide"></div>
-    <div class="sidefoot">Angka bertanda <b style="color:#c9a227">ANGKA CONTOH</b> adalah karangan.<br>Blok berarsir belum punya sumber data.</div>
+    <div class="sidefoot">Purwarupa ALP Kelompok 15.<br>Tidak tersambung ke sistem BRI mana pun.</div>
   </aside>
 
   <div class="kolom">
@@ -79,13 +79,18 @@
         <svg class="i kcl" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <span class="sp"></span>
-      <button class="iconbtn" id="btnSegar" title="Muat ulang data">
-        <svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>
-      <button class="profil" id="btnProfil">
+      <button class="istilah-tombol" id="btnIstilah" title="Arti istilah di aplikasi ini">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>
+        <span>Istilah</span></button>
+      <button class="iconbtn" id="btnSegar" title="Muat ulang data" aria-label="Muat ulang data">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>
+      <button class="profil" id="btnProfil" aria-label="Profil dan keluar">
         <span class="avatar" id="avatar">?</span>
         <span class="ptxt"><b id="namaSaya">—</b><span id="peranSaya">—</span></span>
       </button>
     </header>
+    <div class="pita-contoh" id="pitaContoh">Purwarupa · seluruh nama dan angka adalah <b>angka contoh</b>,
+      kecuali indikator ekonomi bertanda SUMBER UMUM. Nama perusahaan induk dipakai sebagai ilustrasi.</div>
     <main id="isi"></main>
     <nav class="bnav" id="menuBawah"></nav>
   </div>
@@ -97,6 +102,7 @@
 <script src="/js/00-inti.js"></script>
 <script src="/js/03-direksi.js"></script>
 <script src="/js/05-rantai.js"></script>
+<script src="/js/06-kunjungan.js"></script>
 <script src="/js/07-peta-indonesia.js"></script>
 <script src="/js/10-masuk.js"></script>
 <script src="/js/20-ringkasan.js"></script>

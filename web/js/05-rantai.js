@@ -23,16 +23,24 @@ function kartuRantai(k) {
 
 async function layar_rantai() {
   const d = await api('daftarRantai');
-  const siap = d.kartu.filter(k => k.terpetakan > 0).length;
+  const terisi = d.kartu.filter(k => k.terpetakan > 0);
+  const porsi = (k) => k.didatangi / k.terpetakan;
+  const terdiam = terisi.slice().sort((x, y) => porsi(x) - porsi(y))[0];
+  const menunggu = d.kartu.filter(k => k.status_data !== 'terbuka').length;
+  /* Kalimat lama ("sisanya kerangkanya siap, daftar pelakunya belum ada") tidak benar lagi
+     sejak kelima rantai diisi angka contoh (16 Nov 2026). */
+  const kalimat = !terisi.length ? 'Belum ada rantai yang dipetakan.'
+    : `${terisi.length} rantai terpetakan. Paling sedikit didatangi: ${terdiam.nama} `
+      + `(${angka(terdiam.didatangi)} dari ${angka(terdiam.terpetakan)}).`
+      + (menunggu ? ` ${menunggu} rantai masih perlu meminta daftar aslinya ke anchor.` : '');
 
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Pilih rantai</h1>
-    <p class="ket">Satu rantai adalah satu nasabah korporasi beserta jaringan distribusinya.
+    <p class="ket">Satu rantai adalah satu perusahaan induk (anchor) beserta jaringan distribusinya.
       Pilih rantai yang mau dibuka; seluruh layar berikutnya mengikuti pilihan ini.</p>
 
     <div class="kepala">
-      <p class="ins">${siap} dari ${d.kartu.length} rantai sudah dipetakan.
-        Sisanya kerangkanya siap, daftar pelakunya yang belum ada.</p>
+      <p class="ins">${E(kalimat)}</p>
     </div>
 
     <div class="grid-rantai">${d.kartu.map(kartuRantai).join('')}</div>

@@ -45,10 +45,18 @@ async function layarMasuk() {
   };
   try {
     const daftar = await api('daftarPin');
+    /* Urut dari lapangan ke pimpinan, dengan nama peran yang bisa dibaca, bukan kode peran. */
+    const URUT = ['MANTRI', 'KEPALA_UNIT', 'RO', 'RM_CB', 'RISK', 'ADMIN', 'PRINCIPAL'];
+    const KET = { MANTRI: 'HP · daftar kunjungan', KEPALA_UNIT: 'HP · kunjungan dan rekap unit',
+      RO: 'laptop · semua rantai di wilayahnya', RM_CB: 'laptop · seluruh rantai', RISK: 'laptop · peta tanpa nama usaha',
+      ADMIN: 'laptop · semua, termasuk pengaturan', PRINCIPAL: 'laptop · jaringannya sendiri' };
+    /* Admin bisa mematikan daftar ini sebelum uji ke pengguna sungguhan (audit putaran 2). */
+    if (!daftar.length) { $('#pinList').innerHTML = ''; return; }
+    daftar.sort((a, b) => URUT.indexOf(a.peran) - URUT.indexOf(b.peran));
     $('#pinList').innerHTML = '<b>Pilih peran untuk mencoba — klik untuk langsung masuk</b>' + daftar.map(p =>
       `<button type="button" class="pr" data-pin="${E(p.pin)}"><code>${E(p.pin)}</code>
-        <span style="color:#111827;font-weight:600;margin-left:0">${E(p.peran)}</span>
-        <span>${E(p.nama)}</span></button>`).join('');
+        <span style="color:#111827;font-weight:600;margin-left:0">${E(p.namaPeran || p.peran)}</span>
+        <span>${E(KET[p.peran] || '')}</span></button>`).join('');
     for (const b of $('#pinList').querySelectorAll('[data-pin]'))
       b.onclick = () => { $('#pin').value = b.dataset.pin; $('#fLogin').requestSubmit(); };
   } catch {

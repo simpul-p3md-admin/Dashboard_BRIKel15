@@ -165,6 +165,12 @@ CREATE TABLE IF NOT EXISTS sesi (
   rantai_aktif TEXT REFERENCES rantai(id_rantai)
 );
 
+-- Tebakan PIN yang salah, per alamat, untuk membatasi percobaan (audit putaran 2).
+CREATE TABLE IF NOT EXISTS percobaan_masuk (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, waktu TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_percobaan_ip ON percobaan_masuk(ip, waktu);
+
 CREATE TABLE IF NOT EXISTS pengaturan (
   kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL, label TEXT NOT NULL,
   kelompok TEXT NOT NULL, satuan TEXT, catatan TEXT

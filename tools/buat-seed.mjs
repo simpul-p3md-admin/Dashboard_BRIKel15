@@ -11,7 +11,7 @@
      terbuka   daftar pelakunya terbuka untuk umum            -> Pupuk Kujang
      sebagian  sebagian dari sumber umum, sisanya dari anchor -> Bio Farma (apotek wajib berizin)
      menunggu  seluruh daftarnya harus diminta ke anchor       -> Semen Gresik, Wings, Astra Agro */
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -48,12 +48,15 @@ const WILAYAH = [
   ['3273', 'Kota Bandung', 'Unit Cicaheum', -6.903, 107.660, 'KC Bandung', 'Jawa Barat'],
   ['3601', 'Kabupaten Pandeglang', 'Unit Labuan', -6.378, 105.830, 'KC Pandeglang', 'Banten'],
   ['3603', 'Kabupaten Tangerang', 'Unit Balaraja', -6.213, 106.418, 'KC Tangerang', 'Banten'],
+  ['3604', 'Kabupaten Serang', 'Unit Ciruas', -6.130, 106.250, 'KC Serang', 'Banten'],
   ['3173', 'Kota Jakarta Pusat', 'Unit Senen', -6.176, 106.843, 'KC Jakarta Senen', 'DKI Jakarta'],
   ['3172', 'Kota Jakarta Timur', 'Unit Cakung', -6.192, 106.945, 'KC Jakarta Cakung', 'DKI Jakarta'],
   ['3324', 'Kabupaten Kendal', 'Unit Weleri', -6.955, 110.072, 'KC Kendal', 'Jawa Tengah'],
   ['3313', 'Kabupaten Karanganyar', 'Unit Karangpandan', -7.605, 111.050, 'KC Karanganyar', 'Jawa Tengah'],
   ['3327', 'Kabupaten Pemalang', 'Unit Comal', -6.891, 109.527, 'KC Pemalang', 'Jawa Tengah'],
   ['3374', 'Kota Semarang', 'Unit Pedurungan', -6.990, 110.460, 'KC Semarang', 'Jawa Tengah'],
+  ['3317', 'Kabupaten Rembang', 'Unit Lasem', -6.720, 111.420, 'KC Rembang', 'Jawa Tengah'],
+  ['3310', 'Kabupaten Klaten', 'Unit Delanggu', -7.620, 110.700, 'KC Klaten', 'Jawa Tengah'],
   ['3404', 'Kabupaten Sleman', 'Unit Godean', -7.765, 110.295, 'KC Sleman', 'DI Yogyakarta'],
   ['3525', 'Kabupaten Gresik', 'Unit Driyorejo', -7.357, 112.630, 'KC Gresik', 'Jawa Timur'],
   ['3523', 'Kabupaten Tuban', 'Unit Kerek', -6.930, 111.950, 'KC Tuban', 'Jawa Timur'],
@@ -61,9 +64,17 @@ const WILAYAH = [
   ['3522', 'Kabupaten Bojonegoro', 'Unit Kapas', -7.180, 111.900, 'KC Bojonegoro', 'Jawa Timur'],
   ['3509', 'Kabupaten Jember', 'Unit Tanggul', -8.166, 113.470, 'KC Jember', 'Jawa Timur'],
   ['3578', 'Kota Surabaya', 'Unit Rungkut', -7.325, 112.770, 'KC Surabaya', 'Jawa Timur'],
+  ['3524', 'Kabupaten Lamongan', 'Unit Babat', -7.120, 112.170, 'KC Lamongan', 'Jawa Timur'],
+  ['3507', 'Kabupaten Malang', 'Unit Kepanjen', -8.130, 112.570, 'KC Malang', 'Jawa Timur'],
+  ['3506', 'Kabupaten Kediri', 'Unit Pare', -7.760, 112.200, 'KC Kediri', 'Jawa Timur'],
+  ['3510', 'Kabupaten Banyuwangi', 'Unit Genteng', -8.370, 114.150, 'KC Banyuwangi', 'Jawa Timur'],
   ['5103', 'Kabupaten Badung', 'Unit Mengwi', -8.545, 115.176, 'KC Denpasar', 'Bali'],
+  ['5104', 'Kabupaten Gianyar', 'Unit Ubud', -8.510, 115.265, 'KC Gianyar', 'Bali'],
+  ['5171', 'Kota Denpasar', 'Unit Renon', -8.670, 115.230, 'KC Denpasar', 'Bali'],
   ['5271', 'Kota Mataram', 'Unit Cakranegara', -8.590, 116.130, 'KC Mataram', 'Nusa Tenggara Barat'],
+  ['5371', 'Kota Kupang', 'Unit Oebobo', -10.170, 123.610, 'KC Kupang', 'Nusa Tenggara Timur'],
   ['1171', 'Kota Banda Aceh', 'Unit Lambaro', 5.548, 95.330, 'KC Banda Aceh', 'Aceh'],
+  ['1115', 'Kabupaten Nagan Raya', 'Unit Jeuram', 4.130, 96.480, 'KC Meulaboh', 'Aceh'],
   ['1275', 'Kota Medan', 'Unit Medan Belawan', 3.590, 98.680, 'KC Medan', 'Sumatera Utara'],
   ['1210', 'Kabupaten Labuhanbatu', 'Unit Rantauprapat', 2.103, 99.829, 'KC Rantauprapat', 'Sumatera Utara'],
   ['1208', 'Kabupaten Asahan', 'Unit Kisaran', 2.983, 99.616, 'KC Kisaran', 'Sumatera Utara'],
@@ -75,7 +86,13 @@ const WILAYAH = [
   ['1671', 'Kota Palembang', 'Unit Plaju', -2.990, 104.760, 'KC Palembang', 'Sumatera Selatan'],
   ['1805', 'Kabupaten Lampung Tengah', 'Unit Gunung Sugih', -4.943, 105.223, 'KC Lampung Tengah', 'Lampung'],
   ['1871', 'Kota Bandar Lampung', 'Unit Teluk Betung', -5.428, 105.261, 'KC Bandar Lampung', 'Lampung'],
+  ['1571', 'Kota Jambi', 'Unit Jelutung', -1.610, 103.610, 'KC Jambi', 'Jambi'],
+  ['1771', 'Kota Bengkulu', 'Unit Panorama', -3.800, 102.280, 'KC Bengkulu', 'Bengkulu'],
+  ['1971', 'Kota Pangkalpinang', 'Unit Pangkalbalam', -2.130, 106.115, 'KC Pangkalpinang', 'Kepulauan Bangka Belitung'],
+  ['2171', 'Kota Batam', 'Unit Batam Center', 1.128, 104.053, 'KC Batam', 'Kepulauan Riau'],
   ['6106', 'Kabupaten Ketapang', 'Unit Ketapang', -1.853, 109.976, 'KC Ketapang', 'Kalimantan Barat'],
+  ['6110', 'Kabupaten Melawi', 'Unit Nanga Pinoh', -0.340, 111.740, 'KC Sintang', 'Kalimantan Barat'],
+  ['6201', 'Kabupaten Kotawaringin Barat', 'Unit Pangkalan Bun', -2.680, 111.630, 'KC Pangkalan Bun', 'Kalimantan Tengah'],
   ['6171', 'Kota Pontianak', 'Unit Sungai Raya', -0.040, 109.340, 'KC Pontianak', 'Kalimantan Barat'],
   ['6202', 'Kabupaten Kotawaringin Timur', 'Unit Sampit', -2.533, 112.950, 'KC Sampit', 'Kalimantan Tengah'],
   ['6207', 'Kabupaten Seruyan', 'Unit Kuala Pembuang', -3.390, 112.560, 'KC Seruyan', 'Kalimantan Tengah'],
@@ -83,12 +100,20 @@ const WILAYAH = [
   ['6371', 'Kota Banjarmasin', 'Unit Banjarmasin Timur', -3.320, 114.600, 'KC Banjarmasin', 'Kalimantan Selatan'],
   ['6403', 'Kabupaten Kutai Kartanegara', 'Unit Tenggarong', -0.420, 116.990, 'KC Tenggarong', 'Kalimantan Timur'],
   ['6472', 'Kota Samarinda', 'Unit Samarinda Seberang', -0.502, 117.153, 'KC Samarinda', 'Kalimantan Timur'],
-  ['7203', 'Kabupaten Morowali', 'Unit Bungku', -2.530, 121.970, 'KC Morowali', 'Sulawesi Tengah'],
+  ['6571', 'Kota Tarakan', 'Unit Tarakan', 3.300, 117.630, 'KC Tarakan', 'Kalimantan Utara'],
+  ['7203', 'Kabupaten Morowali', 'Unit Bungku', -2.480, 121.880, 'KC Morowali', 'Sulawesi Tengah'],
+  ['7205', 'Kabupaten Donggala', 'Unit Banawa', -0.680, 119.740, 'KC Palu', 'Sulawesi Tengah'],
+  ['7605', 'Kabupaten Pasangkayu', 'Unit Pasangkayu', -1.170, 119.380, 'KC Mamuju', 'Sulawesi Barat'],
+  ['7604', 'Kabupaten Mamuju', 'Unit Mamuju', -2.680, 118.890, 'KC Mamuju', 'Sulawesi Barat'],
+  ['7471', 'Kota Kendari', 'Unit Mandonga', -3.990, 122.510, 'KC Kendari', 'Sulawesi Tenggara'],
+  ['7571', 'Kota Gorontalo', 'Unit Kota Selatan', 0.540, 123.060, 'KC Gorontalo', 'Gorontalo'],
   ['7308', 'Kabupaten Bone', 'Unit Watampone', -4.538, 120.330, 'KC Bone', 'Sulawesi Selatan'],
   ['7317', 'Kabupaten Luwu', 'Unit Belopa', -3.380, 120.350, 'KC Luwu', 'Sulawesi Selatan'],
   ['7371', 'Kota Makassar', 'Unit Panakkukang', -5.150, 119.440, 'KC Makassar', 'Sulawesi Selatan'],
   ['7171', 'Kota Manado', 'Unit Tuminting', 1.480, 124.850, 'KC Manado', 'Sulawesi Utara'],
   ['8171', 'Kota Ambon', 'Unit Ambon', -3.695, 128.190, 'KC Ambon', 'Maluku'],
+  ['8271', 'Kota Ternate', 'Unit Ternate', 0.790, 127.380, 'KC Ternate', 'Maluku Utara'],
+  ['9171', 'Kota Sorong', 'Unit Sorong', -0.900, 131.300, 'KC Sorong', 'Papua Barat'],
   ['9471', 'Kota Jayapura', 'Unit Abepura', -2.600, 140.680, 'KC Jayapura', 'Papua'],
 ];
 const W = WILAYAH;
@@ -106,14 +131,43 @@ const KOLOM_PELAKU = ['id_pelaku', 'id_rantai', 'lapisan', 'nama_badan_usaha', '
   'dasar_pemrosesan', 'tanggal_pembaruan_data', 'tahun_berdiri', 'frekuensi_pembelian',
   'volume_pembelian_ton', 'nilai_pembelian_rp', 'kantor_penanganan', 'sudah_dikunjungi'];
 
+/* Sebaran titik di dalam batas kabupatennya (audit 16 Nov 2026). Dulu titik hanya digeser ±4 km
+   dari satu koordinat, sehingga di peta tampak menggumpal di satu tempat per kabupaten. Sekarang
+   titik diacak di dalam poligon kabupaten yang sama dengan yang dipakai peta, dengan kepadatan
+   yang menurun dari pusat kota kecamatan. Memakai pengacak tersendiri supaya angka contoh
+   lainnya tidak ikut berubah. */
+function urai(e) { const c = []; let x = 0, y = 0; for (let i = 0; i < e.length; i += 2) { x += e[i]; y += e[i + 1]; c.push([x / 1e4, y / 1e4]); } return c; }
+const POLIGON_KAB = JSON.parse(readFileSync(join(AKAR, 'web', 'peta', 'kab.json'), 'utf8'))
+  .map(([, , g]) => g.map(urai).filter(c => c.length > 2));
+function didalam(x, y, cincin) {
+  let isi = false;
+  for (const c of cincin) for (let i = 0, j = c.length - 1; i < c.length; j = i++) {
+    const [xi, yi] = c[i], [xj, yj] = c[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) isi = !isi;
+  }
+  return isi;
+}
+const cachePoligon = {};
+const rk = acak(1709);
+function sebar(w) {
+  const g = cachePoligon[w[0]] ??= POLIGON_KAB.find(c => didalam(w[4], w[3], c)) || null;
+  const jari = w[1].startsWith('Kota') ? .045 : .2;
+  for (let i = 0; i < 80; i++) {
+    const x = w[4] + (rk() + rk() - 1) * jari, y = w[3] + (rk() + rk() - 1) * jari;
+    if (!g || didalam(x, y, g)) return [y, x];
+  }
+  return [w[3], w[4]];
+}
+
 function baruPelaku(o) {
   const volume = o.volume === null ? null : Math.round(o.volume * 10) / 10;
-  const geser = o.lapisan === 'L0' ? 0 : .07;   // anchor diletakkan persis, sisanya disebar ±4 km
+  r(); r();   // dua angka acak yang dulu dipakai menggeser titik; tetap diambil supaya data lain tidak berubah
+  const [lat, lng] = o.lapisan === 'L0' ? [o.w[3], o.w[4]] : sebar(o.w);
   ins('pelaku', KOLOM_PELAKU, [
     o.id, o.rantai, o.lapisan, o.nama,
     o.lapisan === 'L3' ? null : `NIB ${8100000000 + bulat(0, 8999999)}`,
     `Jl. ${pilih(['Raya Industri', 'Pahlawan', 'Melati', 'Kenanga', 'Raya Bakti', 'Pasar Baru', 'Merdeka', 'Sudirman'])} No. ${bulat(1, 90)}, ${o.w[1]}`,
-    +(o.w[3] + (r() - .5) * geser).toFixed(5), +(o.w[4] + (r() - .5) * geser).toFixed(5),
+    +lat.toFixed(5), +lng.toFixed(5),
     o.w[0], o.w[1], o.w[6], o.induk, o.w[2], o.status, o.dasar, hariLalu(o.umurData),
     o.tahun, o.frekuensi === null ? null : Math.round(o.frekuensi * 10) / 10,
     volume, volume === null || o.harga === null ? null : Math.round(volume * o.harga),
@@ -121,8 +175,33 @@ function baruPelaku(o) {
   ]);
 }
 
-const JAWA = ['Jawa Barat', 'Banten', 'DKI Jakarta', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur'];
-const SEMUA_PROVINSI = [...new Set(W.map(w => w[6]))];
+/* Bobot sebaran nasional, kira-kira mengikuti jumlah penduduk per provinsi. Dipakai rantai yang
+   pasarnya seluruh Indonesia (barang konsumsi, farmasi): makin padat penduduknya, makin banyak
+   pengecernya, tetapi tidak ada provinsi yang kosong. */
+const NASIONAL = {
+  'Jawa Barat': 17, 'Jawa Timur': 15, 'Jawa Tengah': 13, 'Sumatera Utara': 5.3, 'Banten': 4.5,
+  'DKI Jakarta': 4, 'Sulawesi Selatan': 3.3, 'Lampung': 3.2, 'Sumatera Selatan': 3.1, 'Riau': 2.4,
+  'Nusa Tenggara Timur': 2, 'Sumatera Barat': 2, 'Kalimantan Barat': 2, 'Nusa Tenggara Barat': 2,
+  'Aceh': 2, 'Bali': 1.6, 'Papua': 1.6, 'Kalimantan Selatan': 1.5, 'Kalimantan Timur': 1.4,
+  'DI Yogyakarta': 1.4, 'Jambi': 1.3, 'Sulawesi Tengah': 1.1, 'Kalimantan Tengah': 1, 'Sulawesi Tenggara': 1,
+  'Sulawesi Utara': 1, 'Kepulauan Riau': .8, 'Bengkulu': .8, 'Maluku': .7, 'Kepulauan Bangka Belitung': .6,
+  'Sulawesi Barat': .6, 'Gorontalo': .5, 'Maluku Utara': .5, 'Papua Barat': .5, 'Kalimantan Utara': .3,
+};
+
+/* Membagi n ke beberapa kelompok menurut bobot (sisa terbesar), dengan jatah minimal per kelompok. */
+function bagi(n, bobot, minimal = 0) {
+  const kunci = Object.keys(bobot);
+  const hasil = Object.fromEntries(kunci.map(k => [k, minimal]));
+  let sisa = n - minimal * kunci.length;
+  if (sisa < 0) throw new Error('jatah minimal melebihi jumlah');
+  const total = kunci.reduce((s, k) => s + bobot[k], 0);
+  const mentah = kunci.map(k => ({ k, v: (bobot[k] / total) * sisa }));
+  for (const m of mentah) { const f = Math.floor(m.v); hasil[m.k] += f; sisa -= f; }
+  mentah.sort((a, b) => (b.v % 1) - (a.v % 1));
+  for (let i = 0; sisa > 0; i = (i + 1) % mentah.length) { hasil[mentah[i].k]++; sisa--; }
+  return hasil;
+}
+const jarak2 = (a, b) => (a[3] - b[3]) ** 2 + (a[4] - b[4]) ** 2;
 
 /* ================= lima rantai =================
    Sebutan pendek lapisan memakai bahasa sehari-hari (arahan coach 16 Nov 2026);
@@ -131,7 +210,8 @@ const RANTAI = [
   {
     id: 'R-PUPUK', nama: 'Pupuk Kujang', anchor: 'PT Pupuk Kujang (ilustrasi)', sektor: 'Pupuk bersubsidi',
     lokasiAnchor: ['3215', 'Kabupaten Karawang', 'Unit Cikampek', -6.418, 107.458, 'KC Karawang', 'Jawa Barat'],
-    provinsi: ['Jawa Barat', 'Banten'],
+    /* Wilayah tanggung jawab penyaluran pupuk bersubsidi Pupuk Kujang: Jawa Barat dan Banten. */
+    bobot: { 'Jawa Barat': 85, 'Banten': 15 }, minimal: 0,
     l1: ['Distributor', 'Pelaku Usaha Distribusi (PUD)', KANTOR_RO],
     l2: ['Kios', 'Penerima Pupuk pada Titik Serah (PPTS)', 'Kantor cabang'],
     l3: ['Petani', 'Petani dan kelompok tani', 'BRI Unit'],
@@ -158,8 +238,9 @@ const RANTAI = [
   {
     id: 'R-SEMEN', nama: 'Semen Gresik', anchor: 'PT Semen Gresik (ilustrasi)', sektor: 'Bahan bangunan',
     lokasiAnchor: ['3525', 'Kabupaten Gresik', 'Unit Gresik Kota', -7.155, 112.652, 'KC Gresik', 'Jawa Timur'],
-    provinsi: ['Jawa Timur', 'Jawa Tengah', 'DI Yogyakarta', 'Bali', 'Nusa Tenggara Barat',
-      'Kalimantan Selatan', 'Sulawesi Selatan'],
+    /* Sekitar 45% diserap Jawa Timur, sisanya Jawa Tengah, Bali, dan sekitarnya (Bisnis.com,
+       23 Jan 2014); pabrik di Tuban dan Rembang. Paling jauh Bali dan Jawa Tengah. */
+    bobot: { 'Jawa Timur': 52, 'Jawa Tengah': 28, 'Bali': 13, 'DI Yogyakarta': 7 }, minimal: 0,
     l1: ['Distributor', 'Distributor resmi semen', KANTOR_RO],
     l2: ['Toko', 'Toko bangunan', 'Kantor cabang'],
     l3: ['Pemborong', 'Pemborong dan tukang', 'BRI Unit'],
@@ -168,10 +249,11 @@ const RANTAI = [
     catatan: 'Ujung rantainya toko bangunan dan pemborong, yang banyak di antaranya usaha mikro. '
       + 'Berbeda dengan kios pupuk, daftarnya harus diminta ke anchor.',
     tahunAnchor: 1957, harga: 1150000, satuan: 'ton', awalanL1: 'PT ',
-    jumlahL1: 12, targetL2: 150, rentangL3: [0, 1],
+    jumlahL1: 14, targetL2: 160, rentangL3: [0, 1],
     namaL1: ['Graha Semen Perkasa', 'Mitra Bangun Nusantara', 'Karya Beton Sejahtera', 'Sentosa Bangun Jaya',
       'Adi Semen Mandiri', 'Bumi Konstruksi Utama', 'Tirta Bangun Lestari', 'Pilar Nusa Perkasa',
-      'Cipta Beton Abadi', 'Wira Bangun Persada', 'Kokoh Sarana Niaga', 'Puncak Bangun Sentosa'],
+      'Cipta Beton Abadi', 'Wira Bangun Persada', 'Kokoh Sarana Niaga', 'Puncak Bangun Sentosa',
+      'Dewata Bangun Jaya', 'Mataram Semen Lestari'],
     namaL2: ['TB Sumber Bangunan', 'Toko Bangunan Jaya', 'TB Mitra Karya', 'TB Sinar Abadi',
       'Depo Bangunan Makmur', 'TB Kokoh Jaya', 'Toko Besi Sejahtera', 'TB Berkah Material'],
     namaL3: ['Pemborong Mandiri', 'Kelompok Tukang Bina Karya', 'CV Karya Bangun',
@@ -182,7 +264,8 @@ const RANTAI = [
   {
     id: 'R-KONSUMSI', nama: 'Wings', anchor: 'Wings Group (ilustrasi)', sektor: 'Barang konsumsi',
     lokasiAnchor: ['3578', 'Kota Surabaya', 'Unit Tandes', -7.255, 112.680, 'KC Surabaya', 'Jawa Timur'],
-    provinsi: SEMUA_PROVINSI,
+    /* Barang konsumsi: seluruh Indonesia mengikuti penduduk, terpadat di Jawa. */
+    bobot: NASIONAL, minimal: 1,
     l1: ['Distributor', 'Distributor wilayah', KANTOR_RO],
     l2: ['Grosir', 'Grosir dan agen', 'Kantor cabang'],
     l3: ['Warung', 'Warung dan toko kelontong', 'BRI Unit'],
@@ -191,10 +274,11 @@ const RANTAI = [
     catatan: 'Rantai yang paling dekat dengan nasabah mikro: ujungnya warung, yang banyak di antaranya '
       + 'sudah menjadi Agen BRILink. Jangkauannya paling luas, di hampir seluruh provinsi.',
     tahunAnchor: 1948, harga: 9500000, satuan: 'ton', awalanL1: 'PT ',
-    jumlahL1: 9, targetL2: 170, rentangL3: [0, 2],
+    jumlahL1: 12, targetL2: 200, rentangL3: [0, 2],
     namaL1: ['Niaga Sejahtera Utama', 'Prima Distribusi Nusantara', 'Sumber Niaga Lestari',
       'Anugerah Dagang Perkasa', 'Mitra Niaga Abadi', 'Cakra Distribusi Jaya', 'Tunas Niaga Mandiri',
-      'Sentral Niaga Indah', 'Pelita Distribusi Makmur'],
+      'Sentral Niaga Indah', 'Pelita Distribusi Makmur', 'Borneo Niaga Raya', 'Celebes Distribusi Utama',
+      'Andalas Niaga Sentosa'],
     namaL2: ['Grosir Berkah', 'Agen Sumber Rejeki', 'Grosir Mitra Usaha', 'Agen Jaya Makmur',
       'Grosir Harapan Baru', 'Agen Sinar Dagang', 'Toko Grosir Murah Jaya', 'Grosir Barokah'],
     namaL3: ['Warung Bu Siti', 'Toko Kelontong Rahmat', 'Warung Pak Dedi', 'Warung Berkah',
@@ -205,8 +289,9 @@ const RANTAI = [
   {
     id: 'R-SAWIT', nama: 'Astra Agro Lestari', anchor: 'PT Astra Agro Lestari Tbk (ilustrasi)', sektor: 'Perkebunan kelapa sawit',
     lokasiAnchor: ['3172', 'Kota Jakarta Timur', 'Unit Pulogadung', -6.190, 106.905, 'KC Jakarta Cakung', 'DKI Jakarta'],
-    provinsi: ['Sumatera Utara', 'Riau', 'Sumatera Selatan', 'Kalimantan Barat', 'Kalimantan Tengah',
-      'Kalimantan Selatan', 'Kalimantan Timur', 'Sulawesi Tengah', 'Sulawesi Selatan'],
+    /* Delapan provinsi kebun di Sumatera, Kalimantan, Sulawesi (Mongabay, 28 Jun 2024). */
+    bobot: { 'Kalimantan Tengah': 22, 'Riau': 15, 'Sulawesi Barat': 14, 'Kalimantan Timur': 12,
+      'Sulawesi Tengah': 12, 'Kalimantan Selatan': 10, 'Kalimantan Barat': 9, 'Aceh': 6 }, minimal: 0,
     l1: ['Koperasi', 'Koperasi dan agen pengumpul', KANTOR_RO],
     l2: ['Pengepul', 'Pengepul tandan buah segar (TBS)', 'Kantor cabang'],
     l3: ['Petani', 'Petani plasma dan swadaya', 'BRI Unit'],
@@ -215,9 +300,10 @@ const RANTAI = [
     catatan: 'Satu-satunya rantai yang seluruhnya di luar Jawa: Sumatera, Kalimantan, dan Sulawesi. '
       + 'Di peta, rantai ini berhenti di tingkat kabupaten.',
     tahunAnchor: 1988, harga: 2800000, satuan: 'ton TBS', awalanL1: '',
-    jumlahL1: 7, targetL2: 90, rentangL3: [1, 2],
+    jumlahL1: 9, targetL2: 100, rentangL3: [1, 2],
     namaL1: ['Koperasi Sawit Lestari', 'KUD Tunas Harapan', 'Koperasi Plasma Maju Bersama', 'KUD Sumber Sawit',
-      'Koperasi Tani Makmur Sejahtera', 'KUD Karya Mandiri', 'Koperasi Produsen Sawit Rakyat'],
+      'Koperasi Tani Makmur Sejahtera', 'KUD Karya Mandiri', 'Koperasi Produsen Sawit Rakyat',
+      'KUD Sawit Bersatu', 'Koperasi Plasma Sejahtera'],
     namaL2: ['Pengepul TBS Mandiri', 'Ramp TBS Sumber Jaya', 'Pengepul Buah Sawit Makmur',
       'Ramp Sawit Berkah', 'Pengepul Tandan Harapan'],
     namaL3: ['Petani Plasma Blok', 'Kelompok Tani Sawit Rakyat', 'Petani Swadaya Kebun', 'Kelompok Tani Tunas Sawit'],
@@ -227,9 +313,9 @@ const RANTAI = [
   {
     id: 'R-FARMASI', nama: 'Bio Farma', anchor: 'PT Bio Farma (ilustrasi)', sektor: 'Farmasi',
     lokasiAnchor: ['3273', 'Kota Bandung', 'Unit Pasteur', -6.897, 107.598, 'KC Bandung', 'Jawa Barat'],
-    provinsi: ['DKI Jakarta', 'Jawa Barat', 'Jawa Tengah', 'Jawa Timur', 'Sumatera Utara', 'Sumatera Selatan',
-      'Sumatera Barat', 'Aceh', 'Lampung', 'Bali', 'Nusa Tenggara Barat', 'Kalimantan Barat',
-      'Kalimantan Timur', 'Sulawesi Selatan', 'Sulawesi Utara', 'Maluku', 'Papua'],
+    /* Seluruh 34 provinsi: sistem distribusi Bio Farma menjangkau 34 provinsi dan 626 titik
+       kabupaten/kota (biofarma.co.id). Tiap provinsi paling sedikit dua apotek. */
+    bobot: NASIONAL, minimal: 2,
     l1: ['PBF', 'Pedagang Besar Farmasi', KANTOR_RO],
     l2: ['Apotek', 'Apotek dan toko obat berizin', 'Kantor cabang'],
     l3: ['Klinik', 'Klinik dan praktik mandiri', 'BRI Unit'],
@@ -238,9 +324,11 @@ const RANTAI = [
     catatan: 'Daftar apoteknya sebagian terbuka karena apotek wajib berizin. Yang tidak terbuka adalah '
       + 'apotek mana yang membeli dari distributor mana.',
     tahunAnchor: 1890, harga: 1850000, satuan: 'koli', awalanL1: 'PT ',
-    jumlahL1: 6, targetL2: 100, rentangL3: [0, 1],
+    jumlahL1: 14, targetL2: 190, rentangL3: [0, 1],
     namaL1: ['Sehat Nusantara', 'Medika Farma Utama', 'Sarana Husada Distribusi', 'Prima Medika Niaga',
-      'Karya Farma Abadi', 'Nusa Medika Distribusi'],
+      'Karya Farma Abadi', 'Nusa Medika Distribusi', 'Andalas Medika', 'Borneo Farma Niaga',
+      'Celebes Husada', 'Timur Medika Utama', 'Bali Nusra Farma', 'Pasundan Medika', 'Jatim Husada Niaga',
+      'Maluku Papua Medika'],
     namaL2: ['Apotek Mitra Sehat', 'Apotek Kimia Sehat', 'Apotek Sumber Waras', 'Apotek Keluarga',
       'Apotek Bunda', 'Apotek Sehat Sentosa', 'Toko Obat Sejahtera'],
     namaL3: ['Klinik Pratama Harapan', 'Praktik Dokter Bersama', 'Klinik Pratama Sehat Keluarga',
@@ -266,7 +354,10 @@ const barisRantai = [];
 const posisiRantai = baris.length;
 
 RANTAI.forEach((c, urut) => {
-  const daerah = wilayahDi(c.provinsi);
+  const daerah = wilayahDi(Object.keys(c.bobot));
+  for (const p of Object.keys(c.bobot))
+    if (!daerah.some(w => w[6] === p)) throw new Error(`Provinsi ${p} (${c.nama}) tidak punya wilayah di daftar`);
+  const wilayahProv = (p) => daerah.filter(w => w[6] === p);
   const L1 = [], L2 = [], L3 = [];
 
   /* L0 · anchor, di kantor pusatnya sendiri */
@@ -276,10 +367,18 @@ RANTAI.forEach((c, urut) => {
     frekuensi: null, volume: null, harga: c.harga, kantor: 'Corporate Banking', dikunjungi: true,
   });
 
-  /* L1 · disebar bergiliran ke seluruh wilayah edar anchor */
+  /* L1 · jumlah distributor per provinsi mengikuti bobot pasar anchor, lalu digilir di
+     kabupaten/kota provinsi itu. Provinsi kecil bisa tanpa distributor sendiri; pengecernya
+     dilayani distributor terdekat di provinsi tetangga. */
+  const jatahL1 = bagi(c.jumlahL1, c.bobot, 0);
+  const tempatL1 = [];
+  for (const [p, n] of Object.entries(jatahL1)) {
+    const ws = wilayahProv(p);
+    for (let i = 0; i < n; i++) tempatL1.push(ws[(i + urut) % ws.length]);
+  }
   for (let i = 0; i < c.jumlahL1; i++) {
     const id = `${c.id}-L1-${String(i + 1).padStart(2, '0')}`;
-    const w = daerah[(i * 7 + urut) % daerah.length];
+    const w = tempatL1[i];
     const nama = `${c.awalanL1}${c.namaL1[i % c.namaL1.length]}`;
     const k = r() < .45;
     baruPelaku({
@@ -291,17 +390,25 @@ RANTAI.forEach((c, urut) => {
     L1.push({ id, w, nama, k });
   }
 
-  /* L2 · sebagian besar di daerah induknya, sisanya di daerah edar lain */
-  const jatah = L1.map(() => bulat(4, 11));
-  let selisih = c.targetL2 - jatah.reduce((a, b) => a + b, 0);
-  for (let i = 0; selisih !== 0; i = (i + 1) % jatah.length) {
-    const arah = selisih > 0 ? 1 : -1;
-    if (jatah[i] + arah >= 2) { jatah[i] += arah; selisih -= arah; }
+  /* L2 · jumlah pengecer per provinsi juga mengikuti bobot (dengan jatah minimal untuk rantai
+     nasional), lalu tiap pengecer disambungkan ke distributor TERDEKAT. Bila ada beberapa
+     distributor di sekitar yang sama, dipilih acak di antaranya supaya tidak menumpuk ke satu. */
+  const jatahL2 = bagi(c.targetL2, c.bobot, c.minimal || 0);
+  const tempatL2 = [];
+  for (const [p, n] of Object.entries(jatahL2)) {
+    const ws = wilayahProv(p);
+    for (let i = 0; i < n; i++) tempatL2.push(pilih(ws));
   }
+  const indukTerdekat = (w) => {
+    const d = L1.map(p => jarak2(p.w, w));
+    const dekat = Math.min(...d);
+    const calon = L1.filter((_, i) => d[i] <= dekat + 0.15);
+    return pilih(calon);
+  };
   let n2 = 0;
-  for (const [iInduk, p] of L1.entries()) {
-    for (let i = 0; i < jatah[iInduk]; i++) {
-      const w = r() < .7 ? p.w : pilih(daerah);
+  {
+    for (const w of tempatL2) {
+      const p = indukTerdekat(w);
       const id = `${c.id}-L2-${String(++n2).padStart(3, '0')}`;
       const k = r() < .3;
       baruPelaku({
@@ -363,7 +470,10 @@ for (const p of kandidat) {
   if (r() < .55) continue;
   const id = `R-${String(++nr).padStart(4, '0')}`;
   const umur = bulat(1, 70);
-  const mantri = p.w[2] === 'Unit Cilamaya' ? MANTRI_UTAMA : pilih(PETUGAS_LAIN);
+  /* Di Unit Cilamaya ada tiga petugas, supaya rekap Kepala Unit berisi perbandingan. */
+  const mantri = p.w[2] === 'Unit Cilamaya'
+    ? pilih([MANTRI_UTAMA, MANTRI_UTAMA, PETUGAS_LAIN[0], PETUGAS_LAIN[1]])
+    : pilih(PETUGAS_LAIN);
   const tgl = hariLalu(umur);
   const maju = r();
   let diterima = null, dikunjungi = null, rekening = null, debitur = null, plafon = null, keluar = null;
@@ -455,16 +565,17 @@ ins('pengguna', KOLOM_USER, ['u-admin', 'Admin Dashboard (contoh)', 'Pengelola d
 
 /* ---------- ambang & bobot: USULAN TIM, BELUM DIKALIBRASI ---------- */
 const PENGATURAN = [
-  ['bobot_lama_usaha', '0.2', 'Bobot lama usaha pada skor prioritas', 'prioritas', 'bobot'],
-  ['bobot_frekuensi', '0.3', 'Bobot frekuensi pembelian pada skor prioritas', 'prioritas', 'bobot'],
-  ['bobot_volume', '0.5', 'Bobot volume pembelian pada skor prioritas', 'prioritas', 'bobot'],
+  ['bobot_lama_usaha', '0.2', 'Bobot lama usaha pada nilai prioritas', 'prioritas', 'bobot 0–1'],
+  ['bobot_frekuensi', '0.3', 'Bobot kerapnya belanja pada nilai prioritas', 'prioritas', 'bobot 0–1'],
+  ['bobot_volume', '0.5', 'Bobot besarnya belanja pada nilai prioritas', 'prioritas', 'bobot 0–1'],
   ['acuan_lama_usaha', '15', 'Lama usaha yang dianggap nilai penuh', 'prioritas', 'tahun'],
-  ['prioritas_hijau', '70', 'Skor prioritas: prospek utama di atas', 'prioritas', 'skor 0–100'],
-  ['prioritas_kuning', '40', 'Skor prioritas: layak ditinjau di atas', 'prioritas', 'skor 0–100'],
-  ['ambang_cocok', '90', 'Skor kemiripan minimal untuk "cocok"', 'validasi', 'skor 0–100'],
-  ['ambang_tinjau', '70', 'Skor kemiripan minimal untuk "perlu ditinjau"', 'validasi', 'skor 0–100'],
-  ['tenggat_kunjungan', '10', 'Tenggat kunjungan setelah prospek dibagikan ke kantor', 'pipeline', 'hari'],
-  ['batas_mangkrak', '30', 'Umur prospek yang disebut mangkrak', 'pipeline', 'hari'],
+  ['prioritas_hijau', '70', 'Nilai prioritas yang disebut "layak didahulukan"', 'prioritas', 'nilai 0–100'],
+  ['prioritas_kuning', '40', 'Nilai prioritas yang masih layak ditinjau', 'prioritas', 'nilai 0–100'],
+  ['ambang_cocok', '90', 'Kemiripan nama minimal untuk "cocok"', 'validasi', 'nilai 0–100'],
+  ['ambang_tinjau', '70', 'Kemiripan nama minimal untuk "perlu ditinjau"', 'validasi', 'nilai 0–100'],
+  ['tenggat_kunjungan', '10', 'Tenggat kunjungan setelah calon nasabah diterima kantor', 'pipeline', 'hari'],
+  ['batas_mangkrak', '30', 'Umur calon nasabah yang disebut mangkrak', 'pipeline', 'hari'],
+  ['tampilkan_pin_masuk', '1', 'Tampilkan daftar PIN contoh di halaman masuk (1 = ya, 0 = tidak)', 'masuk', '1 atau 0'],
   ['cakupan_hijau', '80', 'Cakupan pemetaan hijau', 'peta', '%'],
   ['cakupan_kuning', '50', 'Cakupan pemetaan kuning', 'peta', '%'],
   ['kesegaran_hijau', '30', 'Kesegaran data hijau', 'peta', 'hari'],
@@ -488,5 +599,7 @@ for (const p of PENGATURAN) baris.push(
 baris.splice(posisiRantai, 0, ...barisRantai);
 writeFileSync(join(AKAR, 'seed.sql'), baris.join('\n') + '\n', 'utf8');
 console.log(`seed.sql dibuat: ${baris.length} pernyataan · ${RANTAI.length} rantai · ${nr} riwayat rujukan · ${nv} validasi`);
+const tanpaBatas = Object.entries(cachePoligon).filter(([, g]) => !g).map(([k]) => k);
+if (tanpaBatas.length) console.log(`  PERHATIAN: titik pusat ${tanpaBatas.join(', ')} jatuh di luar batas kabupaten mana pun`);
 for (const h of hasil)
   console.log(`  ${h.c.nama.padEnd(20)} ${String(h.terpetakan).padStart(4)} pelaku · ${h.L1.length} ${h.c.l1[0]}, ${h.L2.length} ${h.c.l2[0]}, ${h.L3.length} ${h.c.l3[0]} · ${h.provinsi} provinsi · ${h.c.status}`);

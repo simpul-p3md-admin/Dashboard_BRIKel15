@@ -5,51 +5,54 @@
 const WARNA_HASIL = { cocok: '#15803d', perlu_ditinjau: '#d97706', tidak_cocok: '#b91c1c' };
 const LABEL_HASIL = { cocok: 'Cocok', perlu_ditinjau: 'Perlu ditinjau', tidak_cocok: 'Tidak cocok' };
 
+let semuaAntrean = false;
+
 async function layar_validasi() {
   const d = await api('validasi');
   const agregat = d.tingkat !== 'penuh';
-  const donat = d.hitung.map(h => ({ label: LABEL_HASIL[h.hasil], jumlah: h.jumlah, warna: WARNA_HASIL[h.hasil] }));
-  const umur = d.daftarResmi.umur_hari;
-  const k = d.kunjungan;
+  const antrean = agregat ? [] : (semuaAntrean ? d.antrean : d.antrean.slice(0, 10));
 
+  /* Audit 16 Nov 2026: dulu 31 kartu masing-masing dengan tiga tombol (9,5 layar).
+     Sekarang satu tabel, tombol di dalam baris, sepuluh teratas lebih dulu. */
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal">Validasi ${E(d.rantai.nama)}</h1>
-    <p class="ket">Dua hal di satu layar: memastikan pelaku benar bagian jaringan anchor, dan menandai
-      siapa yang <b>sudah atau belum didatangi</b> unit kerja.
-      ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>.' : ''}</p>
-
+    <h1 class="hal">Pencocokan ${E(d.rantai.nama)}</h1>
+    ${caraBaca('validasi', [
+      'Ada usaha yang mengaku bagian jaringan ' + d.rantai.nama + ' padahal namanya tidak persis sama dengan daftar resmi anchor. Mereka masuk antrean ini.',
+      'Periksa klaimnya, lalu putuskan: cocok, atau tidak cocok dengan alasannya. Petugas di lapangan juga bisa mengisinya langsung saat berkunjung.',
+      'Kemiripan nama dihitung otomatis: ' + d.ambang.cocok + ' ke atas dianggap cocok, di bawah ' + d.ambang.tinjau + ' tidak cocok, di antaranya perlu diputuskan orang.',
+    ])}
     ${kepala(d)}
-
-    ${gDonat('Hasil pencocokan', donat)}
-    <p class="sumber">Ambang yang berlaku: skor ≥ ${d.ambang.cocok} cocok · ${d.ambang.tinjau}–${d.ambang.cocok - 1} perlu ditinjau · &lt; ${d.ambang.tinjau} tidak cocok.
-      Daftar resmi anchor berumur ${umur === null ? '—' : umur + ' hari'} (${d.daftarResmi.jumlah} baris).
-      <b>Usulan tim, belum disahkan</b> — admin dapat mengubahnya di Pengaturan.</p>
+    ${agregat ? '<p class="ket">Peran Anda melihat jumlah saja, tanpa nama usaha.</p>' : ''}
 
     ${agregat ? '' : `
-      <h3>Antrean peninjauan <span class="sisa">${d.antrean.length} menunggu putusan</span></h3>
-      ${d.antrean.length ? d.antrean.map(v => `<div class="card">${BADGE_CONTOH}
-        <div style="font-weight:700;color:#111827">${E(v.nama)}</div>
-        <div class="small"><span class="bdg">${E(v.kode_lapisan)}</span> ${E(v.wilayah)} · ${E(v.kantor || '—')} · skor kemiripan <b>${v.skor}</b>
-          ${v.sudah_dikunjungi ? '<span class="bdg g" style="margin-left:6px">sudah dikunjungi</span>' : '<span class="bdg w" style="margin-left:6px">belum dikunjungi</span>'}</div>
-        <div class="small" style="margin:8px 0">Klaim: ${E(v.klaim)}</div>
-        <div class="small">Bukti: ${v.bukti ? E(v.bukti) : '<span style="color:#b45309">belum ada bukti pendukung</span>'}</div>
-        <div class="row" style="margin-top:10px">
-          <button class="btn ok sm" data-v="${E(v.id_validasi)}" data-putus="cocok">Sahkan cocok</button>
-          <button class="btn bad sm" data-tolak="${E(v.id_validasi)}" data-nama="${E(v.nama)}">Tandai tidak cocok</button>
-          <button class="btn sec sm" data-p="${E(v.id_pelaku)}">Buka kartu</button>
-        </div></div>`).join('')
-        : '<div class="info ok">Antrean kosong. Semua klaim sudah diputus atau cocok otomatis.</div>'}
+      <h3>Menunggu diputuskan <span class="sisa">${d.antrean.length} klaim</span></h3>
+      ${d.antrean.length ? `<div class="tbl"><table class="tabel-antrean">
+        <thead><tr><th>Usaha</th><th>Mengaku</th><th class="r">Kemiripan</th><th>Bukti</th><th></th></tr></thead>
+        <tbody>${antrean.map(v => `<tr>
+          <td><a href="#" data-p="${E(v.id_pelaku)}"><b>${E(v.nama)}</b></a>
+            <span class="sub">${E(v.kode_lapisan)} · ${E(v.wilayah.replace(/^Kabupaten /, 'Kab. '))} · ${v.sudah_dikunjungi ? 'sudah didatangi' : 'belum didatangi'}</span></td>
+          <td class="klaim">${E(v.klaim.replace(/^Mengaku /, ''))}</td>
+          <td class="r">${v.skor}</td>
+          <td>${v.bukti ? E(v.bukti) : '<span class="sub">belum ada</span>'}</td>
+          <td class="aksi">${d.bolehPutus ? `<button class="btn ok sm" data-v="${E(v.id_validasi)}" data-putus="cocok">Cocok</button>
+            <button class="btn bad sm" data-tolak="${E(v.id_validasi)}" data-nama="${E(v.nama)}">Tidak cocok</button>` : '<span class="sub">diputus unit / RM</span>'}</td>
+        </tr>`).join('')}</tbody></table></div>
+        ${d.antrean.length > 10 ? `<button class="btn sec" id="vSemua" style="margin-top:8px">
+          ${semuaAntrean ? 'Tampilkan 10 saja' : `Tampilkan semua (${d.antrean.length})`}</button>` : ''}`
+        : '<div class="info ok">Tidak ada klaim yang menunggu diputuskan.</div>'}
 
-      ${d.diputus.length ? `<h3>Sudah diputus <span class="sisa">${d.diputus.length} terakhir</span></h3>
-        <div class="tbl"><table><thead><tr><th>Pelaku</th><th>Hasil</th><th>Alasan</th><th>Oleh</th></tr></thead>
+      ${d.diputus.length ? `<details class="lk-rinci"><summary>Sudah diputuskan (${d.diputus.length} terakhir)</summary>
+        <div class="tbl"><table><thead><tr><th>Usaha</th><th>Hasil</th><th>Alasan</th><th>Oleh</th></tr></thead>
         <tbody>${d.diputus.map(v => `<tr><td>${E(v.nama)}</td>
           <td><span class="bdg ${v.hasil === 'cocok' ? 'g' : 'b'}">${E(LABEL_HASIL[v.hasil] || v.hasil)}</span></td>
-          <td>${E(v.alasan || '—')}</td><td>${E(v.oleh)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          <td>${E(v.alasan || '—')}</td><td>${E(String(v.oleh).replace(' (contoh)', ''))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
     `}
 
-    ${tunggu('Daftar resmi anchor yang sahih', `daftar resmi dari ${d.rantai.nama} belum tersedia; prototipe memakai daftar contoh`,
-      ['daftar_resmi_principal — sumber: anchor, menunggu kesepakatan pertukaran data', 'bukti_pendukung — unggahan berkas belum diaktifkan di prototipe'])}
+    <p class="sumber">Daftar resmi anchor di purwarupa ini adalah daftar contoh; daftar aslinya harus diminta ke ${E(d.rantai.nama)}.
+      Ambang kemiripan adalah usulan tim, belum disahkan.</p>
   </section>`;
+  const vs = $('#vSemua');
+  if (vs) vs.onclick = () => { semuaAntrean = !semuaAntrean; layar_validasi(); };
 
   for (const b of document.querySelectorAll('[data-putus]')) b.onclick = async () => {
     b.disabled = true;
@@ -57,7 +60,7 @@ async function layar_validasi() {
     catch (e) { toast(e.message, true); b.disabled = false; }
   };
   for (const b of document.querySelectorAll('[data-tolak]')) b.onclick = () => sheetAlasan(b.dataset.tolak, b.dataset.nama, d.alasanTersedia);
-  for (const b of document.querySelectorAll('[data-p]')) b.onclick = () => kartuPelaku(b.dataset.p);
+  for (const b of document.querySelectorAll('[data-p]')) b.onclick = (ev) => { ev.preventDefault(); kartuPelaku(b.dataset.p); };
 }
 
 function lampuKunjungan(k) {
@@ -69,7 +72,7 @@ function lampuKunjungan(k) {
 /* Putusan "tidak cocok" wajib disertai alasan — permintaan RO: "tinggal pilih alasannya". */
 function sheetAlasan(idValidasi, nama, alasan) {
   const { isi, tutup } = sheet('Alasan tidak cocok', `
-    <p class="ket">Pelaku: <b>${E(nama)}</b>. Pilih satu alasan; ini yang akan terbaca unit kerja lain.</p>
+    <p class="ket">Usaha: <b>${E(nama)}</b>. Pilih satu alasan; alasan ini terbaca oleh kantor lain yang menggarapnya.</p>
     <div class="chips" style="flex-wrap:wrap">
       ${alasan.map(a => `<button class="chip" data-a="${E(a)}">${E(a)}</button>`).join('')}
     </div>

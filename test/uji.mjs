@@ -21,8 +21,9 @@ const MATRIKS = {
   PRINCIPAL:   { peta: 'penuh', pipeline: 'agregat', validasi: 'penuh',   kebocoran: 'tidak',   risiko: 'tidak' },
   RM_CB:       { peta: 'penuh', pipeline: 'penuh',   validasi: 'penuh',   kebocoran: 'agregat', risiko: 'penuh' },
   RO:          { peta: 'penuh', pipeline: 'penuh',   validasi: 'agregat', kebocoran: 'agregat', risiko: 'penuh' },
-  KEPALA_UNIT: { peta: 'penuh', pipeline: 'penuh',   validasi: 'agregat', kebocoran: 'tidak',   risiko: 'agregat' },
-  MANTRI:      { peta: 'penuh', pipeline: 'penuh',   validasi: 'tidak',   kebocoran: 'tidak',   risiko: 'agregat' },
+  /* Sejak audit 16 Nov 2026 unit kerja boleh mencatat cocok/tidak cocok untuk wilayahnya sendiri. */
+  KEPALA_UNIT: { peta: 'penuh', pipeline: 'penuh',   validasi: 'penuh',   kebocoran: 'tidak',   risiko: 'agregat' },
+  MANTRI:      { peta: 'penuh', pipeline: 'penuh',   validasi: 'penuh',   kebocoran: 'tidak',   risiko: 'agregat' },
   RISK:        { peta: 'agregat', pipeline: 'agregat', validasi: 'penuh', kebocoran: 'penuh',   risiko: 'penuh' },
 };
 
@@ -153,6 +154,12 @@ console.log('\n10. Kartu pelaku dan multiplier');
   cek('kartu distributor memuat multiplier seluruh keturunan', d.multiplier.seluruh >= d.multiplier.langsung && d.multiplier.langsung > 0);
   cek('kartu memuat jaringan langsung', Array.isArray(d.anak) && d.anak.length === d.multiplier.langsung);
   cek('kartu memuat mutu usaha', d.pelaku.volume_pembelian_ton > 0 && d.pelaku.lama_usaha > 0);
+  for (const peran of ['RM_CB', 'RO']) {
+    const kios = (await panggil(token[peran], 'pipeline', { lapisan: 'L2' })).hasil.prospek.slice(0, 3);
+    let sama = kios.length > 0;
+    for (const x of kios) sama &&= (await panggil(token[peran], 'pelaku', x.id)).hasil.pelaku.skor === x.skor;
+    cek(`${peran}: skor di kartu sama dengan skor di Prioritas`, sama);
+  }
 }
 
 console.log('\n11. Banyak rantai: pemisahan, sebutan lapisan, dan lingkup peran');
@@ -240,7 +247,7 @@ console.log('\n14. Halaman direksi');
 console.log('\n15. Berkas batas wilayah tersedia');
 {
   const dasar = URL_API.replace(/\/api$/, '');
-  for (const b of ['prov.json', 'kab.json', 'kec.json', 'desa-32.json']) {
+  for (const b of ['prov.json', 'kab.json', 'indeks-jawa.json', 'kec/32.json', 'desa/3215.json']) {
     const r = await fetch(`${dasar}/peta/${b}`);
     const j = r.ok ? await r.json() : null;
     cek(`peta/${b} bisa diambil`, r.ok && j && (Array.isArray(j) ? j.length > 0 : Object.keys(j).length > 0));
@@ -259,6 +266,113 @@ console.log('\n13. Indikator publik memakai angka sungguhan, bukan karangan');
   /* Penjaga supaya angka contoh lama tidak diam-diam kembali saat seed dibuat ulang. */
   const ikk = ind.find(i => i.kode === 'ikk');
   cek('angka keyakinan konsumen masuk akal sebagai indeks', ikk && ikk.nilai > 50 && ikk.nilai < 200);
+}
+
+console.log('\n16. Daftar kunjungan Mantri dan Kepala Unit');
+{
+  const k = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil;
+  cek('daftar kunjungan terisi', k.item.length > 0 && k.insight.length > 20 && k.angka.length === 3);
+  cek('daftar menggabungkan lebih dari satu rantai', new Set(k.item.map(x => x.rantai)).size >= 2);
+  cek('anchor tidak masuk daftar kunjungan', k.item.every(x => x.lapisan !== 'L0'));
+  cek('yang belum didatangi di atas', k.item.every((x, i, a) => i === 0 || a[i - 1].sudah <= x.sudah));
+  cek('tiap baris punya alasan didahulukan', k.item.filter(x => !x.sudah).every(x => typeof x.alasan === 'string' && x.alasan.length > 5));
+
+  for (const peran of ['RM_CB', 'RO', 'PRINCIPAL']) {
+    const j = await panggil(token[peran], 'kunjunganSaya');
+    cek(`${peran} tidak mendapat daftar kunjungan`, !j.ok);
+  }
+
+  const x = k.item.find(i => !i.sudah);
+  const tanpaSudah = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: false, hasil: 'cocok' });
+  cek('hasil ditolak bila belum ditandai sudah didatangi', !tanpaSudah.ok && /sudah didatangi/i.test(tanpaSudah.error));
+  const tanpaAlasan = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, hasil: 'tidak_cocok' });
+  cek('tidak cocok tanpa alasan ditolak', !tanpaAlasan.ok && /alasan/i.test(tanpaAlasan.error));
+  const isi = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, hasil: 'tidak_cocok', alasan: k.alasanTidakCocok[0] });
+  cek('Mantri bisa mencatat sudah didatangi dan tidak cocok', isi.ok && isi.hasil.sudah && isi.hasil.hasil === 'tidak_cocok');
+  const ulang = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item.find(i => i.id === x.id);
+  cek('hasilnya langsung terbaca di daftar', ulang.sudah && ulang.hasil === 'tidak_cocok' && ulang.alasanTidakCocok === k.alasanTidakCocok[0]);
+  await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: false });
+
+  const luar = (await panggil(token.RM_CB, 'direksi')).hasil.titik.find(t => t.provinsi === 'Jawa Timur' && t.lapisan !== 'L0');
+  const curi = await panggil(token.MANTRI, 'isiHasilKunjungan', luar.id, { sudah: true });
+  cek('Mantri ditolak mengisi hasil di luar wilayahnya', !curi.ok && /luar wilayah/i.test(curi.error));
+
+  const r = (await panggil(token.KEPALA_UNIT, 'rekapUnit')).hasil;
+  cek('Kepala Unit mendapat rekap per petugas', r.baris.length > 0 && r.baris.every(b => b.ditugaskan === b.sudah + b.belum));
+  const unit = (await panggil(token.KEPALA_UNIT, 'kunjunganSaya')).hasil.item.length;
+  cek('tugas + belum ditugaskan = jumlah calon nasabah unit (tidak terhitung ganda)',
+    r.baris.reduce((s, b) => s + b.ditugaskan, 0) + r.belumDitugaskan === unit);
+  const rm = await panggil(token.MANTRI, 'rekapUnit');
+  cek('Mantri tidak bisa membuka rekap unit', !rm.ok);
+}
+
+console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
+{
+  /* Anchor tidak melihat nilai prioritas dan status kunjungan BRI per usaha. */
+  const pa = (await panggil(token.PRINCIPAL, 'peta')).hasil;
+  cek('anchor: titik peta tanpa nilai prioritas dan tanpa status kunjungan',
+    pa.titik.every(t => !('skor' in t) && !('sudah' in t)) && pa.pohon.every(t => !('skor' in t)));
+  cek('anchor: jumlah sudah didatangi per kabupaten tetap ada', pa.perWilayah.every(w => typeof w.sudah === 'number'));
+  const idAnchor = pa.titik.find(t => t.lapisan === 'L2').id;
+  const ka = (await panggil(token.PRINCIPAL, 'pelaku', idAnchor)).hasil;
+  cek('anchor: kartu tanpa nilai prioritas dan riwayat kunjungan',
+    !('skor' in ka.pelaku) && !('sudah_dikunjungi' in ka.pelaku) && ka.rujukan === null && ka.kunjungan.length === 0);
+
+  /* Pengelola risiko: kartu usaha yang ia lihat di Risiko terbuka; usaha lain tidak. */
+  const rk = (await panggil(token.RISK, 'risiko')).hasil;
+  const kr = await panggil(token.RISK, 'pelaku', rk.daftarPantau[0].id_pelaku);
+  cek('Pengelola risiko bisa membuka kartu usaha di layar Risiko', kr.ok);
+  const semuaId = (await panggil(token.RM_CB, 'peta')).hasil.titik.map(t => t.id);
+  const tanpaCatatan = [];
+  for (const id of semuaId.slice(0, 60)) {
+    const j = await panggil(token.RISK, 'pelaku', id);
+    if (!j.ok) tanpaCatatan.push(j.error);
+  }
+  cek('Pengelola risiko tidak bisa membuka sembarang kartu', tanpaCatatan.length > 0 && tanpaCatatan.every(e => /tidak terbuka/.test(e)));
+  const v = (await panggil(token.RM_CB, 'validasi')).hasil.antrean[0];
+  const rp = await panggil(token.RISK, 'putusValidasi', v.id_validasi, 'cocok');
+  cek('Pengelola risiko tidak bisa memutus pencocokan', !rp.ok);
+  cek('pesan penolakan tanpa kode peran dan kata modul', !/RISK|modul|agregat/.test(rp.error + kr.error + ((await panggil(token.MANTRI, 'direksi')).error)));
+
+  /* Alasan hanya dari daftar baku. */
+  const bebas = await panggil(token.RM_CB, 'putusValidasi', v.id_validasi, 'tidak_cocok', 'karangan sendiri');
+  cek('alasan tidak cocok di luar daftar ditolak', !bebas.ok && /alasan/i.test(bebas.error));
+
+  /* Kepala Unit membagi tugas; calon nasabah itu masuk daftar Mantri. */
+  const kj = (await panggil(token.KEPALA_UNIT, 'kunjunganSaya')).hasil;
+  cek('Kepala Unit menerima daftar petugas unit', Array.isArray(kj.petugasUnit) && kj.petugasUnit.includes('Pengguna Mantri (contoh)'));
+  const mantriSebelum = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item.map(x => x.id);
+  const kosong = kj.item.find(x => !x.petugas && !mantriSebelum.includes(x.id));
+  const tg = await panggil(token.KEPALA_UNIT, 'tugaskan', kosong.id, 'Pengguna Mantri (contoh)');
+  const mantriSesudah = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item.map(x => x.id);
+  cek('setelah ditugaskan, calon nasabah muncul di daftar Mantri', tg.ok && mantriSesudah.includes(kosong.id));
+  const tgM = await panggil(token.MANTRI, 'tugaskan', kosong.id, 'Pengguna Mantri (contoh)');
+  cek('Mantri tidak bisa membagi tugas', !tgM.ok);
+  const tgAsing = await panggil(token.KEPALA_UNIT, 'tugaskan', kosong.id, 'Orang Luar');
+  cek('petugas di luar unit ditolak', !tgAsing.ok);
+
+  /* Lewat tenggat sama di Kunjungan dan Rekap. */
+  const kj2 = (await panggil(token.KEPALA_UNIT, 'kunjunganSaya')).hasil, rk2 = (await panggil(token.KEPALA_UNIT, 'rekapUnit')).hasil;
+  cek('lewat tenggat sama di Kunjungan dan Rekap unit',
+    kj2.item.filter(x => x.lewat).length === rk2.baris.reduce((s, b) => s + b.lewat, 0));
+
+  /* Pengaturan dibatasi ke nilai wajar. */
+  for (const [k, n] of [['tenggat_kunjungan', '-5'], ['bobot_volume', '1000'], ['prioritas_hijau', '500']]) {
+    const s = await panggil(token.ADMIN, 'simpanPengaturan', k, n);
+    cek(`pengaturan ${k} = ${n} ditolak`, !s.ok && /antara/.test(s.error));
+  }
+  await panggil(token.ADMIN, 'simpanPengaturan', 'tampilkan_pin_masuk', '0');
+  cek('daftar PIN bisa dimatikan Admin', (await panggil(null, 'daftarPin')).hasil.length === 0);
+  await panggil(token.ADMIN, 'simpanPengaturan', 'tampilkan_pin_masuk', '1');
+  cek('daftar PIN tampil lagi setelah dinyalakan', (await panggil(null, 'daftarPin')).hasil.length === 7);
+
+  /* Tebakan PIN dibatasi. Dijalankan paling akhir karena mengunci alamat penguji 15 menit. */
+  let terkunci = false;
+  for (let i = 0; i < 12; i++) {
+    const m = await panggil(null, 'masuk', String(900000 + i));
+    if (!m.ok && /Terlalu banyak/.test(m.error)) { terkunci = true; break; }
+  }
+  cek('tebakan PIN ke-11 dari alamat yang sama ditolak', terkunci);
 }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal\n`);

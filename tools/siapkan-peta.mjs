@@ -1,5 +1,6 @@
 /* Menyiapkan berkas batas wilayah untuk peta di web/peta/.
      node tools/siapkan-peta.mjs <folder-sumber>
+     node tools/pecah-peta.mjs          (wajib sesudahnya: memecah kecamatan dan desa)
 
    Folder sumber berisi berkas mentah yang sudah diunduh:
      gb-adm1.geojson   geoBoundaries IDN ADM1 (provinsi)  · OpenStreetMap, ODbL 1.0

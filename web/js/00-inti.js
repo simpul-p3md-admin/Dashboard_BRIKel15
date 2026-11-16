@@ -44,12 +44,51 @@ function toast(pesan, salah) {
      ANGKA CONTOH   angka karangan, sekaligus daftar data yang diminta saat pilot
    Blok berarsir "menunggu akses data" tetap dipakai untuk field yang sama sekali
    belum punya sumber, karena di situ kami memilih tidak menampilkan angka apa pun. */
-const BADGE_CONTOH = '<span class="tcontoh">ANGKA CONTOH</span>';
+/* Audit 16 Nov 2026: label ANGKA CONTOH di tiap angka membuat layar ramai tanpa menambah arti.
+   Sekarang cukup satu pita di bagian atas aplikasi (#pitaContoh); label kecil hanya dipasang
+   pada yang BUKAN angka contoh, yaitu indikator dari sumber umum. */
+const BADGE_CONTOH = '';
 const BADGE_PUBLIK = '<span class="tcontoh pub">SUMBER UMUM</span>';
 const BADGE_PROKSI = '<span class="tcontoh prx">HITUNGAN KAMI</span>';
-const LEGENDA_LABEL = '<p class="sumber">SUMBER UMUM = angka dari sumber terbuka bertanggal · HITUNGAN KAMI = turunan data umum '
-  + 'dengan asumsi yang ditulis · ANGKA CONTOH = angka karangan, yang sekaligus menjadi daftar data yang kami minta saat pilot. '
-  + 'Blok berarsir berarti belum ada sumbernya sama sekali, jadi tidak kami isi angka.</p>';
+const LEGENDA_LABEL = '';
+
+/* Petunjuk arah ke lokasi usaha lewat aplikasi peta di HP (usul audit putaran 2).
+   Hanya koordinat yang dikirim, tanpa nama usaha. */
+const tombolArah = (lat, lng) => `<a class="btn sec arah" target="_blank" rel="noopener"
+  href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((+lat).toFixed(5) + ',' + (+lng).toFixed(5))}">Petunjuk arah</a>`;
+
+/* "Cara membaca layar ini": tiga kalimat untuk orang yang baru pertama membuka.
+   Terbuka sendiri pada kunjungan pertama ke layar itu, setelah itu terlipat. */
+function caraBaca(id, kalimat) {
+  let sudah = false;
+  try { sudah = localStorage.getItem('dpp_cara_' + id) === '1'; } catch {}
+  setTimeout(() => {
+    const el = document.querySelector(`details.cara[data-cara="${id}"]`);
+    if (el) el.addEventListener('toggle', () => { try { localStorage.setItem('dpp_cara_' + id, '1'); } catch {} }, { once: true });
+    if (!sudah) try { localStorage.setItem('dpp_cara_' + id, '1'); } catch {}
+  }, 0);
+  return `<details class="cara" data-cara="${E(id)}"${sudah ? '' : ' open'}>
+    <summary>Cara membaca layar ini</summary>
+    <ol>${kalimat.map(k => `<li>${E(k)}</li>`).join('')}</ol>
+  </details>`;
+}
+
+/* Istilah yang dipakai di aplikasi, dijelaskan untuk orang yang belum tahu. */
+const ISTILAH = [
+  ['Anchor', 'Perusahaan besar di puncak rantai, misalnya Pupuk Kujang atau Wings. Di purwarupa ini nama anchor hanya ilustrasi, bukan pernyataan bahwa perusahaan itu nasabah BRI.'],
+  ['Rantai', 'Satu anchor beserta seluruh jaringan penjualnya sampai ke usaha kecil paling bawah.'],
+  ['Distributor, kios, warung, apotek', 'Lapisan di dalam rantai. Sebutannya ikut sektornya: pupuk punya kios, semen punya toko bangunan, farmasi punya apotek.'],
+  ['Calon nasabah', 'Usaha di dalam rantai yang belum tentu sudah menjadi nasabah BRI. Merekalah yang didatangi.'],
+  ['Layak didahulukan', 'Calon nasabah yang belanjanya besar, rutin, dan usahanya sudah lama, dibandingkan usaha sejenis.'],
+  ['Lewat tenggat', 'Sudah diterima kantor penggarap tetapi belum didatangi lebih dari batas hari kunjungan (sekarang 10 hari, usulan tim).'],
+  ['Cocok / tidak cocok', 'Hasil pengecekan di lapangan: apakah usaha itu benar bagian jaringan resmi anchor yang disebutkan.'],
+  ['Angka contoh', 'Angka karangan untuk menunjukkan cara kerja aplikasi. Angka aslinya baru ada bila aplikasi dipakai sungguhan.'],
+  ['Sumber umum', 'Angka dari lembaga resmi yang terbuka untuk umum, misalnya Bank Indonesia dan BPS, lengkap dengan tanggalnya.'],
+];
+function istilahSheet() {
+  sheet('Istilah', `<div class="istilah">${ISTILAH.map(([k, v]) =>
+    `<div class="ist"><b>${E(k)}</b><span>${E(v)}</span></div>`).join('')}</div>`);
+}
 
 /* Pita status data — tiap layar wajib punya (brief bagian 6). */
 function pita(p) {
@@ -189,6 +228,10 @@ function sheet(judul, isiHtml) {
 
 /* ---------- daftar layar ---------- */
 const LAYAR = [
+  { id: 'kunjungan', kode: '✓', nama: 'Kunjungan saya', pendek: 'Kunjungan', modul: 'B', pelaksanaSaja: true,
+    ikon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>' },
+  { id: 'rekap', kode: '≡', nama: 'Rekap unit', pendek: 'Rekap', peran: ['KEPALA_UNIT'],
+    ikon: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4.2-4-4.8"/>' },
   { id: 'direksi', kode: '★', nama: 'Halaman direksi', pendek: 'Direksi', modul: 'A', direksi: true,
     ikon: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>' },
   { id: 'rantai', kode: '◆', nama: 'Pilih rantai', pendek: 'Rantai', modul: null, banyakRantai: true, bukanPelaksana: true,
@@ -196,10 +239,12 @@ const LAYAR = [
   { id: 'lintas', kode: '≡', nama: 'Lintas rantai', modul: 'A', banyakRantai: true, bukanPelaksana: true,
     ikon: '<path d="M3 5h18M3 12h18M3 19h18"/><circle cx="7" cy="5" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="10" cy="19" r="1.6"/>' },
   { id: 'ringkasan', kode: '0', nama: 'Ringkasan', modul: null, ikon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 7h8V3h-8z"/>' },
-  { id: 'peta', kode: 'A', nama: 'Peta Ekosistem', modul: 'A', ikon: '<path d="M9 20l-6 2V6l6-2m0 16 6 2m-6-2V4m6 18 6-2V4l-6 2m0 14V6m0 0L9 4"/>' },
+  { id: 'peta', kode: 'A', nama: 'Peta', modul: 'A', ikon: '<path d="M9 20l-6 2V6l6-2m0 16 6 2m-6-2V4m6 18 6-2V4l-6 2m0 14V6m0 0L9 4"/>' },
   { id: 'pipeline', kode: 'B', nama: 'Prioritas', modul: 'B', ikon: '<path d="M3 6h18M6 12h12M10 18h4"/>' },
-  { id: 'validasi', kode: 'C', nama: 'Validasi', modul: 'C', ikon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11 2 2 4-4"/>' },
-  { id: 'kebocoran', kode: 'D', nama: 'Kebocoran', modul: 'D', ikon: '<path d="M12 2.7 7 8a7 7 0 1 0 10 0z"/>' },
+  { id: 'validasi', kode: 'C', nama: 'Pencocokan', modul: 'C', ikon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11 2 2 4-4"/>' },
+  /* Kebocoran digabung ke layar Risiko (audit 16 Nov 2026): isinya satu kalimat "belum bisa
+     dihitung", dan satu menu yang membuka layar hampir kosong melemahkan kesan keseluruhan. */
+  { id: 'kebocoran', kode: 'D', nama: 'Kebocoran', modul: 'D', sembunyi: true, ikon: '<path d="M12 2.7 7 8a7 7 0 1 0 10 0z"/>' },
   { id: 'risiko', kode: 'E', nama: 'Risiko', modul: 'E', ikon: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>' },
   { id: 'pengaturan', kode: '⚙', nama: 'Pengaturan', peran: ['ADMIN'], ikon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a1.7 1.7 0 0 0-1.6-1H1a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 2.7 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.7a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>' },
   { id: 'jejak', kode: '⎘', nama: 'Jejak akses', peran: ['ADMIN', 'RISK'], ikon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>' },
@@ -208,7 +253,16 @@ const LAYAR = [
 /* Layar lintas rantai dan pemilih rantai hanya muncul bila peran itu memang
    memegang lebih dari satu rantai. Peran yang cuma punya satu tidak perlu memilih. */
 const PELAKSANA = ['MANTRI', 'KEPALA_UNIT'];
+/* Menu pelaksana sengaja pendek (audit 16 Nov 2026). Layar lain tetap ada untuk peran lain;
+   hak akses di server tidak berubah karena menu ini. */
+const MENU_PERAN = {
+  MANTRI: ['kunjungan', 'peta'],
+  KEPALA_UNIT: ['kunjungan', 'rekap', 'peta'],
+};
 const bolehLayar = (l) => {
+  const menu = MENU_PERAN[S.saya.peran];
+  if (menu) return menu.includes(l.id);
+  if (l.pelaksanaSaja || l.sembunyi) return false;
   if (l.direksi && !S.saya.bolehDireksi) return false;
   /* Lintas rantai digantikan halaman direksi bagi peran yang boleh membukanya. */
   if (l.id === 'lintas' && S.saya.bolehDireksi) return false;
@@ -219,14 +273,25 @@ const bolehLayar = (l) => {
   return l.peran ? l.peran.includes(S.saya.peran) : (!l.modul || S.saya.akses[l.modul] !== 'tidak');
 };
 
+/* Nama layar yang dibaca peran tertentu: bagi pelaksana, Peta adalah peta wilayahnya sendiri. */
+function namaLayar(l) {
+  if (S.saya && S.saya.pelaksana) {
+    if (l.id === 'peta') return 'Peta wilayah';
+    if (l.id === 'kunjungan' && S.saya.peran === 'KEPALA_UNIT') return 'Kunjungan unit';
+  }
+  /* Kantor wilayah bukan direksi; isinya sama, namanya disesuaikan (audit putaran 2). */
+  if (l.id === 'direksi' && S.saya && S.saya.peran === 'RO') return 'Semua rantai';
+  return l.nama;
+}
+
 function gambarMenu() {
   const boleh = LAYAR.filter(bolehLayar);
-  $('#menuSide').innerHTML = boleh.map(l => `<button class="nav${l.id === S.layar ? ' on' : ''}" data-l="${l.id}" title="${E(l.nama)}">
-    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg><span>${E(l.nama)}</span></button>`).join('');
+  $('#menuSide').innerHTML = boleh.map(l => `<button class="nav${l.id === S.layar ? ' on' : ''}" data-l="${l.id}" title="${E(namaLayar(l))}">
+    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg><span>${E(namaLayar(l))}</span></button>`).join('');
   const utama = boleh.length > 5 ? boleh.slice(0, 4) : boleh;
   const sisa = boleh.slice(utama.length);
   $('#menuBawah').innerHTML = utama.map(l => `<button class="${l.id === S.layar ? 'on' : ''}" data-l="${l.id}">
-    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg>${E(l.pendek || l.nama.split(' ')[0])}</button>`).join('')
+    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg>${E(S.saya.pelaksana && l.id === 'peta' ? 'Peta' : (l.pendek || l.nama.split(' ')[0]))}</button>`).join('')
     + (sisa.length ? `<button id="btnLainnya" class="${sisa.some(l => l.id === S.layar) ? 'on' : ''}">
       <svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Lainnya</button>` : '');
   for (const b of document.querySelectorAll('[data-l]')) b.onclick = () => buka(b.dataset.l);
@@ -242,11 +307,13 @@ async function buka(id) {
   const l = LAYAR.find(x => x.id === id);
   if (!l || !bolehLayar(l)) return toast('Peran Anda tidak berhak membuka layar itu', true);
   S.layar = id;
-  $('#judulTab').textContent = l.nama;
+  $('#judulTab').textContent = namaLayar(l);
   gambarMenu();
   $('#isi').innerHTML = '<section class="tab"><div class="empty">Memuat…</div></section>';
   try {
-    await window['layar_' + id]();
+    /* Pelaksana melihat peta wilayahnya sendiri (semua rantai), bukan peta satu rantai. */
+    if (id === 'peta' && S.saya.pelaksana) await layar_petaWilayah();
+    else await window['layar_' + id]();
   } catch (e) {
     $('#isi').innerHTML = `<section class="tab"><div class="info warn">${E(e.message)}</div></section>`;
   }
@@ -255,7 +322,7 @@ async function buka(id) {
 
 /* Layar pertama setelah masuk. Pelaksana lapangan langsung ke daftar garapannya;
    peran yang memegang banyak rantai memilih rantainya dulu. */
-const LAYAR_AWAL = { MANTRI: 'pipeline', KEPALA_UNIT: 'pipeline' };
+const LAYAR_AWAL = { MANTRI: 'kunjungan', KEPALA_UNIT: 'kunjungan' };
 
 function layarAwal() {
   const s = S.saya;
@@ -278,7 +345,8 @@ function tulisKepalaRantai() {
   if (!el || !r) return;
   el.textContent = r.nama;
   $('#btnRantai').title = `${r.anchor} · ${r.label_status}`;
-  $('#btnRantai').classList.toggle('hidden', (S.saya.jumlahRantai || 1) < 2);
+  /* Pelaksana bekerja dengan daftar gabungan semua rantai, jadi tidak perlu memilih rantai. */
+  $('#btnRantai').classList.toggle('hidden', (S.saya.jumlahRantai || 1) < 2 || !!S.saya.pelaksana);
 }
 
 async function pilihRantaiSheet() {
@@ -298,12 +366,13 @@ async function pilihRantaiSheet() {
 function pasangApp() {
   const s = S.saya;
   $('#namaSaya').textContent = s.nama;
-  $('#peranSaya').textContent = `${s.peran} · ${s.lingkup}`;
+  $('#peranSaya').textContent = `${s.namaPeran || s.peran} · ${s.lingkup}`;
   $('#avatar').textContent = inisial(s.nama);
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   tulisKepalaRantai();
   $('#btnRantai').onclick = pilihRantaiSheet;
+  $('#btnIstilah').onclick = istilahSheet;
   $('#btnSegar').onclick = () => buka(S.layar);
   $('#btnProfil').onclick = profilSheet;
   if (localStorage.getItem('dpp_ciut') === '1') $('#app').classList.add('ciut');
@@ -317,21 +386,20 @@ function pasangApp() {
 
 function profilSheet() {
   const s = S.saya;
+  const NAMA_MODUL = { A: 'Peta', B: 'Prioritas dan kunjungan', C: 'Pencocokan (cocok / tidak cocok)', D: 'Kebocoran', E: 'Risiko' };
+  const ARTI = { penuh: 'lihat dan isi', agregat: 'hanya jumlah, tanpa nama', tidak: 'tidak boleh' };
   const baris = Object.entries(s.akses).map(([m, t]) => {
-    const nama = LAYAR.find(l => l.modul === m && !l.banyakRantai && !l.direksi).nama;
     const w = t === 'penuh' ? 'g' : t === 'agregat' ? 'w' : 'n';
-    return `<div class="kv"><span class="k">${E(m)}. ${E(nama)}</span><span class="v"><span class="bdg ${w}">${E(t)}</span></span></div>`;
+    return `<div class="kv"><span class="k">${E(NAMA_MODUL[m] || m)}</span><span class="v"><span class="bdg ${w}">${E(ARTI[t] || t)}</span></span></div>`;
   }).join('');
-  const { isi } = sheet('Profil & hak akses', `
+  const { isi } = sheet('Profil dan hak akses', `
     <div class="card"><div class="kv"><span class="k">Nama</span><span class="v">${E(s.nama)}</span></div>
       <div class="kv"><span class="k">Jabatan</span><span class="v">${E(s.jabatan)}</span></div>
-      <div class="kv"><span class="k">Peran</span><span class="v"><b>${E(s.peran)}</b></span></div>
-      <div class="kv"><span class="k">Cakupan wilayah</span><span class="v">${E(s.lingkup)}</span></div>
-      <div class="kv"><span class="k">Rantai yang boleh dilihat</span><span class="v">${angka(s.jumlahRantai)} rantai</span></div>
-      <div class="kv"><span class="k">Rantai yang dibuka</span><span class="v">${E(s.rantai ? s.rantai.nama : '—')}</span></div>
-      <div class="kv"><span class="k">Pelaku terlihat</span><span class="v">${angka(s.jumlahPelaku)} pelaku di rantai ini</span></div></div>
-    <h3>Hak lihat per modul</h3><div class="card">${baris}</div>
-    <p class="sumber">Matriks ini usulan tim dan belum ditinjau unit kepatuhan maupun hukum. Pembatasan wilayah dipasang di lapisan kueri, bukan di tampilan.</p>
+      <div class="kv"><span class="k">Peran</span><span class="v"><b>${E(s.namaPeran || s.peran)}</b></span></div>
+      <div class="kv"><span class="k">Wilayah</span><span class="v">${E(s.lingkupRinci || s.lingkup)}</span></div>
+      <div class="kv"><span class="k">Rantai yang boleh dilihat</span><span class="v">${angka(s.jumlahRantai)} rantai</span></div></div>
+    <h3>Yang boleh dilakukan</h3><div class="card">${baris}</div>
+    <p class="sumber">Hak akses ini usulan tim dan belum ditinjau unit kepatuhan maupun hukum. Batas wilayah dipasang di server, bukan hanya disembunyikan di tampilan.</p>
     <button class="btn sec" id="btnKeluar" style="width:100%">Keluar</button>`);
   isi.querySelector('#btnKeluar').onclick = async () => {
     try { await api('keluar'); } catch {}
