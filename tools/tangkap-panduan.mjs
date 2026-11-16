@@ -66,16 +66,39 @@ async function foto(p, nama, opsi = {}) {
   await p.click('.kj');
   await p.waitForSelector('.hk');
   await p.waitForTimeout(500);
-  await foto(p, '12-mantri-lembar');
+  await foto(p, '12a-mantri-lembar-awal');
   await p.click('.hk [data-s="1"]');
+  await p.waitForTimeout(300);
+  await foto(p, '12-mantri-lembar');
+  /* Gambar contoh papan nama ilustrasi, bukan foto sungguhan. */
+  await p.setInputFiles('.hk [data-berkas]', join(process.cwd(), 'tools', 'foto-contoh.png'));
+  await p.waitForSelector('.hk-foto img');
   await p.click('.hk [data-h="tidak_cocok"]');
+  await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('.hk-foto')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(300);
   await foto(p, '13-mantri-tidak-cocok');
   await p.evaluate(() => document.querySelector('#sheetIsi details.lk-rinci')?.setAttribute('open', ''));
   await p.evaluate(() => document.querySelector('.lk-kenapa')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(300);
   await foto(p, '13b-mantri-rincian');
+  /* simpan dengan alasan, lalu buka lagi dari tab Sudah untuk memperlihatkan foto tersimpan */
+  const namaUsaha = await p.evaluate(() => document.querySelector('#modalWadah .sheet-head b')?.innerText);
+  await p.click('.hk [data-a]');
+  await p.click('.hk-simpan');
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelector('[data-sk="sudah"]')?.click());
+  await p.waitForTimeout(800);
+  await foto(p, '13d-mantri-tab-sudah');
+  await p.evaluate(n => [...document.querySelectorAll('.kj')].find(e => e.innerText.includes(n))?.click(), namaUsaha);
+  await p.waitForSelector('.hk');
+  await p.click('[data-lihat]');
+  await p.waitForSelector('.hk-foto-tempat img');
+  await p.waitForTimeout(400);
+  await foto(p, '13c-mantri-foto-tersimpan');
   await tutupLembar(p);
+  await p.evaluate(() => document.querySelector('[data-sk="belum"]')?.click());
+  await p.waitForTimeout(600);
   await buka(p, 'peta', 6000);
   await foto(p, '14-mantri-peta');
   await p.evaluate(() => document.querySelector('.pi-legenda')?.scrollIntoView({ block: 'end' }));
@@ -109,17 +132,39 @@ async function foto(p, nama, opsi = {}) {
   await p.context().close();
 }
 
+/* Kepala Unit: peta */
+{
+  const p = await sesi('KEPALA_UNIT', HP);
+  await buka(p, 'peta', 6000);
+  await foto(p, '23-kaunit-peta');
+  await p.context().close();
+}
+
 /* Kantor wilayah */
 {
   const p = await sesi('RO', LAPTOP);
   await p.waitForTimeout(7000);
   await foto(p, '30-ro-semua-rantai');
+  await p.evaluate(() => document.querySelector('.dx-grid3')?.scrollIntoView({ block: 'start' }));
+  await p.waitForTimeout(500);
+  await foto(p, '30b-ro-semua-rantai-bawah');
   await buka(p, 'pipeline');
+  await foto(p, '31a-ro-prioritas-atas');
   await p.click('.tabel-kantor tr.klik');
   await p.waitForTimeout(800);
   await foto(p, '31-ro-prioritas');
+  await p.evaluate(() => document.querySelector('tr.isi-kantor [data-p]')?.click());
+  await p.waitForTimeout(1500);
+  await foto(p, '33-ro-kartu');
+  await tutupLembar(p);
   await buka(p, 'validasi');
   await foto(p, '32-ro-pencocokan');
+  await buka(p, 'peta', 6000);
+  await foto(p, '34-ro-peta');
+  await buka(p, 'ringkasan');
+  await foto(p, '35-ro-ringkasan');
+  await buka(p, 'risiko');
+  await foto(p, '36-ro-risiko');
   await p.context().close();
 }
 
@@ -148,6 +193,8 @@ async function foto(p, nama, opsi = {}) {
   await foto(p, '43-rmcb-ringkasan');
   await buka(p, 'peta', 6000);
   await foto(p, '44-rmcb-peta-rantai');
+  await buka(p, 'risiko');
+  await foto(p, '47-rmcb-risiko');
   await buka(p, 'validasi');
   await foto(p, '45-rmcb-pencocokan');
   await p.click('[data-tolak]');
@@ -166,6 +213,17 @@ async function foto(p, nama, opsi = {}) {
 /* Pengelola risiko */
 {
   const p = await sesi('RISK', LAPTOP);
+  await p.waitForTimeout(7000);
+  await foto(p, '52-risk-direksi');
+  await buka(p, 'pipeline');
+  await foto(p, '53-risk-prioritas');
+  await buka(p, 'validasi');
+  await foto(p, '54-risk-pencocokan');
+  await buka(p, 'risiko');
+  await p.click('tr[data-p]');
+  await p.waitForTimeout(1500);
+  await foto(p, '55-risk-kartu');
+  await tutupLembar(p);
   await buka(p, 'risiko');
   await foto(p, '50-risk-risiko');
   await p.evaluate(() => document.querySelector('.grid-indikator')?.scrollIntoView({ block: 'start' }));
@@ -181,6 +239,11 @@ async function foto(p, nama, opsi = {}) {
   const p = await sesi('ADMIN', LAPTOP);
   await buka(p, 'pengaturan');
   await foto(p, '60-admin-pengaturan');
+  await p.evaluate(() => { const d = document.querySelector('details.lk-rinci'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } });
+  await p.waitForTimeout(400);
+  await foto(p, '61-admin-pengaturan-bawah');
+  await buka(p, 'jejak');
+  await foto(p, '62-admin-jejak');
   await p.context().close();
 }
 
@@ -194,6 +257,11 @@ async function foto(p, nama, opsi = {}) {
   await foto(p, '72-anchor-prioritas');
   await buka(p, 'validasi');
   await foto(p, '73-anchor-pencocokan');
+  await buka(p, 'peta', 6000);
+  await p.evaluate(() => document.querySelector('details.lk-rinci')?.setAttribute('open', ''));
+  await p.evaluate(() => { const el = document.querySelector('[data-p]'); el && el.click(); });
+  await p.waitForTimeout(1500);
+  await foto(p, '74-anchor-kartu');
   await p.context().close();
 }
 

@@ -83,7 +83,7 @@ async function layar_direksi() {
   S.data.direksi = d;
 
   $('#isi').innerHTML = `<section class="tab direksi">
-    <h1 class="hal">${E(S.saya.peran === 'RO' ? 'Semua rantai di wilayah Anda' : 'Halaman direksi')}</h1>
+    <h1 class="hal">Ringkasan Eksekutif</h1>
     ${caraBaca('direksi', [
       'Kalimat paling atas adalah kesimpulannya. Empat kotak di bawahnya angka utamanya; kotak berwarna perlu ditindaklanjuti.',
       'Peta menunjukkan di mana calon nasabah berada. Pilih satu rantai di atas peta untuk melihat sebarannya saja, lalu perbesar sampai desa.',

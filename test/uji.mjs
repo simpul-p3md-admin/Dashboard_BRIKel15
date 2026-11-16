@@ -15,6 +15,8 @@ function cek(nama, syarat) {
   else { gagal++; console.log('  GAGAL ' + nama); }
 }
 const masuk = async (pin) => (await panggil(null, 'masuk', pin)).hasil.token;
+/* JPEG 1×1 piksel, untuk menguji foto bukti kunjungan. */
+const FOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 
 const PIN = { PRINCIPAL: '417203', RM_CB: '528614', RO: '630925', KEPALA_UNIT: '741836', MANTRI: '852947', RISK: '963158', ADMIN: '174269' };
 const MATRIKS = {
@@ -120,10 +122,15 @@ console.log('\n7. Validasi: status kunjungan dan alasan tidak cocok');
     cek('alasan tersimpan dan terbaca', dengan.hasil.diputus.some(v => v.id_pelaku === antre.id_pelaku && v.alasan === d.alasanTersedia[0]));
   }
 
-  const p = (await panggil(token.KEPALA_UNIT, 'pipeline')).hasil.prospek[0];
-  const tandai = await panggil(token.KEPALA_UNIT, 'tandaiKunjungan', p.id, !p.sudah_dikunjungi);
-  cek('unit kerja bisa menandai kunjungan', tandai.ok && tandai.hasil.sudah_dikunjungi === !p.sudah_dikunjungi);
-  await panggil(token.KEPALA_UNIT, 'tandaiKunjungan', p.id, p.sudah_dikunjungi);
+  /* Jalur lama tandaiKunjungan tidak membawa foto: menandai kunjungan baru lewat jalur ini ditolak,
+     tetapi mengembalikan ke "belum" tetap boleh. */
+  const prospek = (await panggil(token.KEPALA_UNIT, 'pipeline')).hasil.prospek;
+  const pb = prospek.find(x => !x.sudah_dikunjungi), ps = prospek.find(x => x.sudah_dikunjungi);
+  const tanpaFoto = await panggil(token.KEPALA_UNIT, 'tandaiKunjungan', pb.id, true);
+  cek('menandai sudah didatangi tanpa foto lewat jalur lama ditolak', !tanpaFoto.ok && /Foto bukti/.test(tanpaFoto.error));
+  const kembali = await panggil(token.KEPALA_UNIT, 'tandaiKunjungan', ps.id, false);
+  cek('unit kerja bisa mengembalikan status ke belum', kembali.ok && kembali.hasil.sudah_dikunjungi === false);
+  await panggil(token.KEPALA_UNIT, 'isiHasilKunjungan', ps.id, { sudah: true, foto: FOTO });
   const tolak = await panggil(token.MANTRI, 'tandaiKunjungan', 'A0', true);
   cek('menandai pelaku di luar lingkup ditolak', !tolak.ok);
 }
@@ -287,7 +294,7 @@ console.log('\n16. Daftar kunjungan Mantri dan Kepala Unit');
   cek('hasil ditolak bila belum ditandai sudah didatangi', !tanpaSudah.ok && /sudah didatangi/i.test(tanpaSudah.error));
   const tanpaAlasan = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, hasil: 'tidak_cocok' });
   cek('tidak cocok tanpa alasan ditolak', !tanpaAlasan.ok && /alasan/i.test(tanpaAlasan.error));
-  const isi = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, hasil: 'tidak_cocok', alasan: k.alasanTidakCocok[0] });
+  const isi = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, foto: FOTO, hasil: 'tidak_cocok', alasan: k.alasanTidakCocok[0] });
   cek('Mantri bisa mencatat sudah didatangi dan tidak cocok', isi.ok && isi.hasil.sudah && isi.hasil.hasil === 'tidak_cocok');
   const ulang = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item.find(i => i.id === x.id);
   cek('hasilnya langsung terbaca di daftar', ulang.sudah && ulang.hasil === 'tidak_cocok' && ulang.alasanTidakCocok === k.alasanTidakCocok[0]);
@@ -304,6 +311,45 @@ console.log('\n16. Daftar kunjungan Mantri dan Kepala Unit');
     r.baris.reduce((s, b) => s + b.ditugaskan, 0) + r.belumDitugaskan === unit);
   const rm = await panggil(token.MANTRI, 'rekapUnit');
   cek('Mantri tidak bisa membuka rekap unit', !rm.ok);
+}
+
+console.log('\n18. Foto bukti kunjungan');
+{
+  const k = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil;
+  const x = k.item.find(i => !i.sudah);
+  const tanpa = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true });
+  cek('menyimpan sudah didatangi tanpa foto ditolak', !tanpa.ok && /Foto bukti/.test(tanpa.error));
+  const png = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, foto: 'data:image/png;base64,AAAA' });
+  cek('foto selain JPEG ditolak', !png.ok && /JPEG/.test(png.error));
+  const besar = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, foto: 'data:image/jpeg;base64,' + 'A'.repeat(800000) });
+  cek('foto terlalu besar ditolak', !besar.ok && /terlalu besar/.test(besar.error));
+  const ok = await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: true, foto: FOTO });
+  cek('dengan foto, kunjungan tersimpan', ok.ok && ok.hasil.sudah && ok.hasil.adaFoto);
+  const baris = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item.find(i => i.id === x.id);
+  cek('daftar kunjungan menandai ada foto', baris.sudah && baris.adaFoto);
+
+  for (const peran of ['MANTRI', 'KEPALA_UNIT', 'ADMIN']) {
+    const f = await panggil(token[peran], 'fotoKunjungan', x.id);
+    cek(`${peran} bisa melihat foto bukti`, f.ok && f.hasil.data === FOTO && f.hasil.oleh);
+  }
+  await panggil(token.RM_CB, 'pilihRantai', baris.rantai);
+  const kartuRm = (await panggil(token.RM_CB, 'pelaku', x.id)).hasil;
+  cek('kartu RM CB menandai ada foto', kartuRm.adaFoto === true);
+  cek('RM CB bisa melihat foto bukti', (await panggil(token.RM_CB, 'fotoKunjungan', x.id)).ok);
+  await panggil(token.RM_CB, 'pilihRantai', 'R-PUPUK');
+  for (const peran of ['PRINCIPAL', 'RISK']) {
+    const f = await panggil(token[peran], 'fotoKunjungan', x.id);
+    cek(`${peran} tidak bisa melihat foto bukti`, !f.ok && /tidak bisa melihat foto/.test(f.error));
+  }
+  const luar = (await panggil(token.RM_CB, 'direksi')).hasil.titik.find(t => t.provinsi === 'Jawa Timur' && t.lapisan !== 'L0');
+  cek('foto usaha di luar wilayah tidak bisa dibuka Mantri', !(await panggil(token.MANTRI, 'fotoKunjungan', luar.id)).ok);
+
+  const r = (await panggil(token.KEPALA_UNIT, 'rekapUnit')).hasil;
+  cek('rekap unit menghitung kunjungan tanpa foto', r.baris.every(b => typeof b.tanpaFoto === 'number') && r.baris.some(b => b.tanpaFoto > 0));
+
+  await panggil(token.MANTRI, 'isiHasilKunjungan', x.id, { sudah: false });
+  const hilang = await panggil(token.MANTRI, 'fotoKunjungan', x.id);
+  cek('mengembalikan ke belum menghapus fotonya', !hilang.ok && /Belum ada foto/.test(hilang.error));
 }
 
 console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');

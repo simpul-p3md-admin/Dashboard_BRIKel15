@@ -27,34 +27,68 @@ const chipHasil = (x) => x.hasil === 'cocok' ? '<span class="bdg g">cocok</span>
 async function blokHasil(wadah, x, { bolehHasil = true, setelah } = {}) {
   const alasan = await daftarAlasan();
   const st = { sudah: !!x.sudah, hasil: x.hasil === 'cocok' || x.hasil === 'tidak_cocok' ? x.hasil : null,
-    alasan: x.alasanTidakCocok || null };
+    alasan: x.alasanTidakCocok || null, foto: null, memproses: false };
+  /* Foto bukti wajib untuk setiap kunjungan baru (keputusan Rafi, 16 Nov 2026). Kunjungan lama di
+     data contoh yang sudah "sudah" tanpa foto tetap bisa diubah, dengan ajakan menambah foto. */
+  const wajibFoto = () => st.sudah && !x.sudah && !x.adaFoto && !st.foto;
+  const blokFoto = (no) => {
+    if (!st.sudah) return '';
+    const isi = st.foto
+      ? `<div class="hk-foto"><img src="${st.foto}" alt="Foto bukti"><div><b>Foto siap disimpan</b>
+           <button type="button" class="btn sec sm" data-foto>Ganti foto</button></div></div>`
+      : x.adaFoto
+        ? `<div class="hk-foto"><div class="hk-foto-ada">✓</div><div><b>Foto bukti sudah tersimpan</b>
+             <span><button type="button" class="tautan" data-lihat>Lihat foto</button> · <button type="button" class="tautan" data-foto>Ganti foto</button></span></div></div>
+           <div class="hk-foto-tempat"></div>`
+        : `<button type="button" class="btn hk-kamera" data-foto>${st.memproses ? 'Memproses foto…' : 'Ambil foto bukti'}</button>
+           <p class="hk-catatan">${x.sudah ? 'Kunjungan ini belum punya foto. Tambahkan bila ada.' : 'Wajib. Foto tempat usaha atau papan namanya.'}
+             Purwarupa: jangan memotret wajah orang atau dokumen.</p>`;
+    return `<div class="hk-jd"><i>${no}</i> Foto bukti</div>${isi}
+      <input type="file" accept="image/*" capture="environment" hidden data-berkas>`;
+  };
   const gambar = () => {
+    const noCocok = st.sudah ? 3 : 2;
     wadah.innerHTML = `<div class="hk">
       <div class="hk-jd"><i>1</i> Sudah didatangi?</div>
       <div class="hk-pil">
         <button type="button" data-s="0" class="${st.sudah ? '' : 'on'}">Belum</button>
         <button type="button" data-s="1" class="${st.sudah ? 'on ok' : ''}">Sudah</button></div>
+      ${blokFoto(2)}
       ${bolehHasil ? `
-      <div class="hk-jd${st.sudah ? '' : ' redup'}"><i>2</i> Benar bagian jaringan ${E(x.rantaiNama || 'perusahaan induk')}?</div>
+      <div class="hk-jd${st.sudah ? '' : ' redup'}"><i>${noCocok}</i> Benar bagian jaringan ${E(x.rantaiNama || 'perusahaan induk')}?</div>
       <div class="hk-pil${st.sudah ? '' : ' mati'}">
         <button type="button" data-h="cocok" class="${st.hasil === 'cocok' ? 'on ok' : ''}" ${st.sudah ? '' : 'disabled'}>Ya, cocok</button>
         <button type="button" data-h="tidak_cocok" class="${st.hasil === 'tidak_cocok' ? 'on bad' : ''}" ${st.sudah ? '' : 'disabled'}>Tidak cocok</button></div>
-      ${st.hasil === 'tidak_cocok' ? `<div class="hk-jd"><i>3</i> Alasannya</div>
+      ${st.hasil === 'tidak_cocok' ? `<div class="hk-jd"><i>${noCocok + 1}</i> Alasannya</div>
         <div class="hk-alasan">${alasan.map(a => `<button type="button" class="chip${st.alasan === a ? ' on' : ''}" data-a="${E(a)}">${E(a)}</button>`).join('')}</div>` : ''}` : ''}
       <button type="button" class="btn pri hk-simpan">Simpan</button>
     </div>`;
     for (const b of wadah.querySelectorAll('[data-s]')) b.onclick = () => {
-      st.sudah = b.dataset.s === '1'; if (!st.sudah) { st.hasil = null; st.alasan = null; } gambar();
+      st.sudah = b.dataset.s === '1'; if (!st.sudah) { st.hasil = null; st.alasan = null; st.foto = null; } gambar();
     };
     for (const b of wadah.querySelectorAll('[data-h]')) b.onclick = () => {
       st.hasil = b.dataset.h; if (st.hasil === 'cocok') st.alasan = null; gambar();
     };
     for (const b of wadah.querySelectorAll('[data-a]')) b.onclick = () => { st.alasan = b.dataset.a; gambar(); };
+    const berkas = wadah.querySelector('[data-berkas]');
+    for (const b of wadah.querySelectorAll('[data-foto]')) b.onclick = () => berkas && berkas.click();
+    const lihat = wadah.querySelector('[data-lihat]');
+    if (lihat) lihat.onclick = () => lihatFoto(x.id, wadah.querySelector('.hk-foto-tempat'));
+    if (berkas) berkas.onchange = async () => {
+      const f = berkas.files && berkas.files[0];
+      if (!f) return;
+      st.memproses = true; gambar();
+      try { st.foto = await kecilkanFoto(f); }
+      catch { toast('Foto tidak bisa dibaca. Coba ambil ulang.', true); }
+      st.memproses = false; gambar();
+    };
     wadah.querySelector('.hk-simpan').onclick = async (ev) => {
+      if (wajibFoto()) return toast('Ambil foto bukti dulu', true);
       if (st.hasil === 'tidak_cocok' && !st.alasan) return toast('Pilih alasannya dulu', true);
       ev.target.disabled = true;
       try {
-        await api('isiHasilKunjungan', x.id, { sudah: st.sudah, ...(st.hasil ? { hasil: st.hasil, alasan: st.alasan } : {}) });
+        await api('isiHasilKunjungan', x.id, { sudah: st.sudah, ...(st.foto ? { foto: st.foto } : {}),
+          ...(st.hasil ? { hasil: st.hasil, alasan: st.alasan } : {}) });
         toast('Tersimpan');
         if (setelah) await setelah();
       } catch (e) { toast(e.message, true); ev.target.disabled = false; }
@@ -63,13 +97,43 @@ async function blokHasil(wadah, x, { bolehHasil = true, setelah } = {}) {
   gambar();
 }
 
+/* Mengecilkan foto di HP sebelum dikirim: sisi terpanjang 1280 px, JPEG. Menggambar ulang di
+   kanvas sekaligus membuang data tambahan di berkas foto, termasuk lokasi. */
+async function kecilkanFoto(berkas) {
+  const url = URL.createObjectURL(berkas);
+  try {
+    const img = await new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = url; });
+    for (const [maks, mutu] of [[1280, .72], [1024, .6], [800, .5]]) {
+      const skala = Math.min(1, maks / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * skala); c.height = Math.round(img.naturalHeight * skala);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const hasil = c.toDataURL('image/jpeg', mutu);
+      if (hasil.length < 650000) return hasil;
+    }
+    throw new Error('terlalu besar');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* Menampilkan foto bukti kunjungan. Hanya peran yang diizinkan; server menolak yang lain.
+   Bila diberi wadah, foto tampil di dalam lembar yang sedang terbuka supaya isian tidak hilang. */
+async function lihatFoto(id, wadah) {
+  const isi = wadah || sheet('Foto bukti kunjungan', '').isi;
+  isi.innerHTML = '<div class="empty">Memuat foto…</div>';
+  try {
+    const f = await api('fotoKunjungan', id);
+    isi.innerHTML = `<img class="foto-penuh" src="${f.data}" alt="Foto bukti kunjungan">
+      <p class="sumber">Diambil ${E(new Date(f.diambil).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }))} oleh ${E(f.oleh)}.</p>`;
+  } catch (e) { isi.innerHTML = `<div class="empty">${E(e.message)}</div>`; }
+}
+
 function barisKunjungan(x, i) {
   return `<button class="kj${x.sudah ? ' sudah' : ''}" data-k="${E(x.id)}">
     <span class="kj-no">${i + 1}</span>
     <span class="kj-isi">
       <b>${E(x.nama)}</b>
       <span class="kj-sub">${E(x.jenis)} · <em style="color:${warnaRantai(x.rantai)}">●</em> ${E(x.rantaiNama)} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span>
-      <span class="kj-alasan">${E(x.alasan)}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${S.saya.peran === 'KEPALA_UNIT' && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}</span>
+      <span class="kj-alasan">${E(x.alasan)}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${S.saya.peran === 'KEPALA_UNIT' && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}${x.sudah ? (x.adaFoto ? ' · ada foto bukti' : ' · <span style="color:var(--warn)">tanpa foto</span>') : ''}</span>
     </span>
     <span class="kj-st">${chipHasil(x)}</span>
   </button>`;
@@ -171,15 +235,16 @@ async function layar_rekap() {
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Rekap unit</h1>
     ${caraBaca('rekap', [
-      'Satu baris per petugas: berapa tugas kunjungan yang ia pegang, berapa yang sudah didatangi, berapa yang terlambat dikunjungi.',
+      'Satu baris per petugas: berapa tugas kunjungan yang ia pegang, berapa yang sudah didatangi, berapa yang terlambat dikunjungi. "Tanpa foto" berarti kunjungan lama yang belum punya foto bukti.',
       'Baris paling atas paling perlu dibantu.',
       'Calon nasabah yang belum ditugaskan belum masuk daftar Mantri mana pun. Bagikan dari layar Kunjungan: ketuk namanya, pilih petugas, lalu Tugaskan.',
     ])}
     ${kepala(d)}
     <div class="tbl"><table class="tabel-rekap">
-      <thead><tr><th>Petugas</th><th class="r">Tugas</th><th class="r">Sudah</th><th class="r">Lewat</th></tr></thead>
+      <thead><tr><th>Petugas</th><th class="r">Tugas</th><th class="r">Sudah</th><th class="r">Terlambat</th></tr></thead>
       <tbody>${d.baris.map(b => `<tr>
-        <td><b>${E(b.petugas)}</b><span class="sub">${angka(b.belum)} belum · ${angka(b.porsi ?? 0, 0)}% sudah</span></td>
+        <td><b>${E(b.petugas)}</b><span class="sub">${angka(b.belum)} belum · ${angka(b.porsi ?? 0, 0)}% sudah${b.tanpaFoto
+          ? ` · <span style="color:var(--warn)">${angka(b.tanpaFoto)} tanpa foto</span>` : ''}</span></td>
         <td class="r">${angka(b.ditugaskan)}</td><td class="r">${angka(b.sudah)}</td>
         <td class="r">${b.lewat ? `<b style="color:var(--bad)">${angka(b.lewat)}</b>` : '0'}</td></tr>`).join('')}
         ${d.belumDitugaskan ? `<tr class="redup"><td>Belum ditugaskan</td><td class="r">${angka(d.belumDitugaskan)}</td><td></td><td></td></tr>` : ''}

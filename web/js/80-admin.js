@@ -7,7 +7,7 @@
 
 const KELOMPOK_PENGATURAN = [
   ['prioritas', 'Siapa yang didahulukan', 'Mengubah urutan daftar di layar Prioritas dan Kunjungan. Bobot menentukan seberapa penting lama usaha, kerapnya belanja, dan besarnya belanja.'],
-  ['pipeline', 'Batas waktu kunjungan', 'Menentukan kapan sebuah calon nasabah disebut "terlambat dikunjungi" di halaman direksi, Prioritas, dan Rekap unit.'],
+  ['pipeline', 'Batas waktu kunjungan', 'Menentukan kapan sebuah calon nasabah disebut "terlambat dikunjungi" di Ringkasan Eksekutif, Prioritas, dan Rekap unit.'],
   ['validasi', 'Pencocokan dengan daftar anchor', 'Menentukan kapan kemiripan nama dianggap cocok otomatis, dan kapan harus diputuskan orang.'],
   ['peta', 'Warna di peta', 'Hanya mengubah warna lampu cakupan dan kesegaran data. Tidak mengubah angka apa pun.'],
   ['masuk', 'Halaman masuk', 'Matikan (0) sebelum uji ke pengguna sungguhan, supaya daftar PIN contoh tidak tampil di halaman masuk.'],

@@ -33,19 +33,21 @@ async function layar_validasi() {
             <span class="sub">${E(v.kode_lapisan)} · ${E(v.wilayah.replace(/^Kabupaten /, 'Kab. '))} · ${v.sudah_dikunjungi ? 'sudah didatangi' : 'belum didatangi'}</span></td>
           <td class="klaim">${E(v.klaim.replace(/^Mengaku /, ''))}</td>
           <td class="r">${v.skor}</td>
-          <td>${v.bukti ? E(v.bukti) : '<span class="sub">belum ada</span>'}</td>
+          <td>${v.adaFoto ? `<button type="button" class="tautan" data-foto-p="${E(v.id_pelaku)}">Lihat foto kunjungan</button>`
+            : v.bukti ? E(v.bukti) : '<span class="sub">belum ada</span>'}</td>
           <td class="aksi">${d.bolehPutus ? `<button class="btn ok sm" data-v="${E(v.id_validasi)}" data-putus="cocok">Cocok</button>
             <button class="btn bad sm" data-tolak="${E(v.id_validasi)}" data-nama="${E(v.nama)}">Tidak cocok</button>` : '<span class="sub">diputuskan unit atau RM</span>'}</td>
         </tr>`).join('')}</tbody></table></div>
         ${d.antrean.length > 10 ? `<button class="btn sec" id="vSemua" style="margin-top:8px">
           ${semuaAntrean ? 'Tampilkan 10 saja' : `Tampilkan semua (${d.antrean.length})`}</button>` : ''}`
-        : '<div class="info ok">Tidak ada klaim yang menunggu diputuskan.</div>'}
+        : '<div class="info ok">Tidak ada usaha yang menunggu dicek.</div>'}
 
       ${d.diputus.length ? `<details class="lk-rinci"><summary>Sudah diputuskan (${d.diputus.length} terakhir)</summary>
-        <div class="tbl"><table><thead><tr><th>Usaha</th><th>Hasil</th><th>Alasan</th><th>Oleh</th></tr></thead>
+        <div class="tbl"><table><thead><tr><th>Usaha</th><th>Hasil</th><th>Alasan</th><th>Oleh</th><th>Bukti</th></tr></thead>
         <tbody>${d.diputus.map(v => `<tr><td>${E(v.nama)}</td>
           <td><span class="bdg ${v.hasil === 'cocok' ? 'g' : 'b'}">${E(LABEL_HASIL[v.hasil] || v.hasil)}</span></td>
-          <td>${E(v.alasan || '—')}</td><td>${E(String(v.oleh).replace(' (contoh)', ''))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+          <td>${E(v.alasan || '—')}</td><td>${E(String(v.oleh).replace(' (contoh)', ''))}</td>
+          <td>${v.adaFoto ? `<button type="button" class="tautan" data-foto-p="${E(v.id_pelaku)}">Lihat foto</button>` : '—'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
     `}
 
     <p class="sumber">Daftar resmi anchor di purwarupa ini adalah daftar contoh; daftar aslinya harus diminta ke ${E(d.rantai.nama)}.
@@ -61,6 +63,7 @@ async function layar_validasi() {
   };
   for (const b of document.querySelectorAll('[data-tolak]')) b.onclick = () => sheetAlasan(b.dataset.tolak, b.dataset.nama, d.alasanTersedia);
   for (const b of document.querySelectorAll('[data-p]')) b.onclick = (ev) => { ev.preventDefault(); kartuPelaku(b.dataset.p); };
+  for (const b of document.querySelectorAll('[data-foto-p]')) b.onclick = () => lihatFoto(b.dataset.fotoP);
 }
 
 function lampuKunjungan(k) {

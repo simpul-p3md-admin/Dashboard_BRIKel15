@@ -165,6 +165,13 @@ CREATE TABLE IF NOT EXISTS sesi (
   rantai_aktif TEXT REFERENCES rantai(id_rantai)
 );
 
+-- Foto bukti kunjungan: satu foto terakhir per usaha, JPEG yang sudah dikecilkan di HP,
+-- disimpan sebagai teks base64. Tanpa lokasi GPS (keputusan Rafi, 16 Nov 2026).
+CREATE TABLE IF NOT EXISTS foto_kunjungan (
+  id_pelaku TEXT PRIMARY KEY REFERENCES pelaku(id_pelaku),
+  data TEXT NOT NULL, diambil TEXT NOT NULL, oleh TEXT NOT NULL
+);
+
 -- Tebakan PIN yang salah, per alamat, untuk membatasi percobaan (audit putaran 2).
 CREATE TABLE IF NOT EXISTS percobaan_masuk (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT NOT NULL, waktu TEXT NOT NULL

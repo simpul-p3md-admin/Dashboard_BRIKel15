@@ -236,13 +236,13 @@ const LAYAR = [
     ikon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>' },
   { id: 'rekap', kode: '≡', nama: 'Rekap unit', pendek: 'Rekap', peran: ['KEPALA_UNIT'],
     ikon: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4.2-4-4.8"/>' },
-  { id: 'direksi', kode: '★', nama: 'Halaman direksi', pendek: 'Direksi', modul: 'A', direksi: true,
+  { id: 'direksi', kode: '★', nama: 'Ringkasan Eksekutif', pendek: 'Eksekutif', modul: 'A', direksi: true,
     ikon: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>' },
   { id: 'rantai', kode: '◆', nama: 'Pilih rantai', pendek: 'Rantai', modul: null, banyakRantai: true, bukanPelaksana: true,
     ikon: '<path d="M4 7h16M4 12h10M4 17h6"/><circle cx="19" cy="15" r="3"/>' },
   { id: 'lintas', kode: '≡', nama: 'Lintas rantai', modul: 'A', banyakRantai: true, bukanPelaksana: true,
     ikon: '<path d="M3 5h18M3 12h18M3 19h18"/><circle cx="7" cy="5" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="10" cy="19" r="1.6"/>' },
-  { id: 'ringkasan', kode: '0', nama: 'Ringkasan', modul: null, ikon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 7h8V3h-8z"/>' },
+  { id: 'ringkasan', kode: '0', nama: 'Ringkasan rantai', pendek: 'Ringkasan', modul: null, ikon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 7h8V3h-8z"/>' },
   { id: 'peta', kode: 'A', nama: 'Peta', modul: 'A', ikon: '<path d="M9 20l-6 2V6l6-2m0 16 6 2m-6-2V4m6 18 6-2V4l-6 2m0 14V6m0 0L9 4"/>' },
   { id: 'pipeline', kode: 'B', nama: 'Prioritas', modul: 'B', ikon: '<path d="M3 6h18M6 12h12M10 18h4"/>' },
   { id: 'validasi', kode: 'C', nama: 'Pencocokan', modul: 'C', ikon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 11 2 2 4-4"/>' },
@@ -284,7 +284,6 @@ function namaLayar(l) {
     if (l.id === 'kunjungan' && S.saya.peran === 'KEPALA_UNIT') return 'Kunjungan unit';
   }
   /* Kantor wilayah bukan direksi; isinya sama, namanya disesuaikan (audit putaran 2). */
-  if (l.id === 'direksi' && S.saya && S.saya.peran === 'RO') return 'Semua rantai';
   return l.nama;
 }
 

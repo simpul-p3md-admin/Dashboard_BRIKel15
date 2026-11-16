@@ -24,6 +24,9 @@ const DAFTAR_SINYAL_UNIT = ['KEPALA_UNIT', 'MANTRI'];
    perwakilan anchor tidak, karena lingkupnya memang satu unit atau satu jaringan. */
 const PERAN_DIREKSI = ['RM_CB', 'RO', 'RISK', 'ADMIN'];
 const PELAKSANA = ['MANTRI', 'KEPALA_UNIT'];
+/* Peran yang boleh melihat foto bukti kunjungan (keputusan Rafi, 16 Nov 2026). */
+const PERAN_LIHAT_FOTO = ['MANTRI', 'KEPALA_UNIT', 'RO', 'RM_CB', 'ADMIN'];
+const MAKS_FOTO = 700000;   // panjang teks base64, sekitar 500 KB berkas
 const SESI_JAM = 12;
 /* Batas wajar tiap pengaturan (audit putaran 2: dulu tenggat −5 hari pun diterima). */
 const BATAS_PENGATURAN = {
@@ -439,6 +442,7 @@ export function buatApi(q) {
     const hasil = {};
     for (const v of await q.all(`SELECT id_pelaku, hasil_cocok, skor_kemiripan_nama, alasan_tidak_cocok FROM validasi
       WHERE id_pelaku IN (${dalam}) ORDER BY tanggal_validasi`, ...prm)) hasil[v.id_pelaku] = v;
+    const berfoto = new Set((await q.all(`SELECT id_pelaku FROM foto_kunjungan WHERE id_pelaku IN (${dalam})`, ...prm)).map(x => x.id_pelaku));
     const petugas = Object.fromEntries((await q.all(`SELECT id_pelaku, nama_mantri_penanggung_jawab m FROM rujukan
       WHERE id_pelaku IN (${dalam}) ORDER BY rowid`, ...prm)).map(x => [x.id_pelaku, x.m]));   // rujukan terakhir yang berlaku
 
@@ -452,6 +456,7 @@ export function buatApi(q) {
         wilayah: p.kabupaten_kota, provinsi: p.provinsi, unit: p.unit_bri_terdekat, lat: p.lat, lng: p.lng,
         skor: p.skor, alasan: alasanDidahulukan(p, maks[p.id_rantai + p.lapisan] || {}),
         sudah: !!p.sudah_dikunjungi, lewat: lewat.has(p.id_pelaku), waspada: waspada.has(p.id_pelaku),
+        adaFoto: berfoto.has(p.id_pelaku),
         hasil: h, alasanTidakCocok: h === 'tidak_cocok' ? v.alasan_tidak_cocok : null,
         petugas: petugas[p.id_pelaku] || null, milikSaya: !petugas[p.id_pelaku] || petugas[p.id_pelaku] === u.nama,
         volume: p.volume_pembelian_ton, satuan: c.satuan_volume, frekuensi: p.frekuensi_pembelian,
@@ -493,8 +498,16 @@ export function buatApi(q) {
       if (isian.hasil === 'tidak_cocok' && !isian.alasan) throw new Error('Hasil tidak cocok wajib disertai alasan');
       if (isian.hasil === 'tidak_cocok' && !ALASAN_TIDAK_COCOK.includes(isian.alasan)) throw new Error('Pilih salah satu alasan yang tersedia');
     }
+    /* Foto bukti wajib setiap kali menandai "sudah didatangi" (keputusan Rafi, 16 Nov 2026).
+       Kunjungan lama di data contoh yang sudah berstatus "sudah" tetap boleh diubah hasilnya. */
+    if (isian.foto) periksaFoto(isian.foto);
+    if (sudah && !p.sudah_dikunjungi && !isian.foto && !(await adaFoto(id)))
+      throw new Error('Foto bukti kunjungan wajib dilampirkan');
     await q.run('UPDATE pelaku SET sudah_dikunjungi=? WHERE id_pelaku=?', sudah ? 1 : 0, id);
     if (sudah) await q.run('UPDATE rujukan SET tanggal_dikunjungi = COALESCE(tanggal_dikunjungi, ?) WHERE id_pelaku = ?', hariIni(), id);
+    if (sudah && isian.foto) await q.run(`INSERT OR REPLACE INTO foto_kunjungan (id_pelaku, data, diambil, oleh) VALUES (?,?,?,?)`,
+      id, isian.foto, new Date().toISOString(), u.nama);
+    if (!sudah) await q.run('DELETE FROM foto_kunjungan WHERE id_pelaku = ?', id);
     if (isian.hasil) {
       const sekarang = new Date().toISOString();
       const skor = isian.hasil === 'cocok' ? 100 : 0;
@@ -508,7 +521,43 @@ export function buatApi(q) {
         skor, isian.hasil, 'kunjungan lapangan', sekarang, u.nama, alasan);
     }
     await catatJejak(u, 'Kunjungan · isi hasil', [id]);
-    return { id, sudah, hasil: isian.hasil || null };
+    return { id, sudah, hasil: isian.hasil || null, adaFoto: sudah && (!!isian.foto || await adaFoto(id)) };
+  };
+
+  /* ---------- Foto bukti kunjungan ----------
+     Disimpan di D1 sebagai JPEG yang sudah dikecilkan di HP (sekitar 150 KB). Hanya peran yang
+     menggarap atau mengawasi kunjungan yang boleh melihat; anchor dan pengelola risiko tidak
+     (keputusan Rafi, 16 Nov 2026). Lokasi GPS tidak dicatat. */
+  function periksaFoto(foto) {
+    if (typeof foto !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto))
+      throw new Error('Foto harus berupa gambar JPEG');
+    if (foto.length > MAKS_FOTO) throw new Error('Foto terlalu besar. Coba ambil ulang.');
+  }
+  async function adaFoto(id) {
+    return !!(await q.get('SELECT 1 x FROM foto_kunjungan WHERE id_pelaku = ?', id));
+  }
+  async function setFoto(ids) {
+    if (!ids.length) return new Set();
+    const hasil = new Set();
+    for (let i = 0; i < ids.length; i += 90) {
+      const bagian = ids.slice(i, i + 90);
+      for (const x of await q.all(`SELECT id_pelaku FROM foto_kunjungan WHERE id_pelaku IN (${bagian.map(() => '?').join(',')})`, ...bagian))
+        hasil.add(x.id_pelaku);
+    }
+    return hasil;
+  }
+  fn.fotoKunjungan = async (u, id) => {
+    if (!PERAN_LIHAT_FOTO.includes(u.peran)) throw new Error(`${NAMA_PERAN[u.peran] || u.peran} tidak bisa melihat foto kunjungan`);
+    const D = PELAKSANA.includes(u.peran) ? null : lingkupPeran(u);
+    const dalam = D
+      ? await q.get(`SELECT 1 x FROM pelaku WHERE id_pelaku = ? AND id_pelaku IN (${D.sql})`, id, ...D.params)
+      : await (async () => { const { syarat, prm } = await syaratLapangan(u);
+          return q.get(`SELECT 1 x FROM pelaku WHERE id_pelaku = ? AND ${syarat}`, id, ...prm); })();
+    if (!dalam) throw new Error('Usaha ini di luar wilayah yang bisa Anda lihat');
+    const f = await q.get('SELECT data, diambil, oleh FROM foto_kunjungan WHERE id_pelaku = ?', id);
+    if (!f) throw new Error('Belum ada foto untuk kunjungan ini');
+    await catatJejak(u, 'Foto kunjungan', [id]);
+    return { ...f, oleh: String(f.oleh).replace(' (contoh)', '') };
   };
 
   /* Rekap untuk Kepala Unit: per petugas, berapa yang sudah didatangi dan siapa yang tertinggal. */
@@ -517,7 +566,8 @@ export function buatApi(q) {
     const a = await atur();
     const { syarat, prm } = await syaratLapangan(u);
     const rows = await q.all(`SELECT p.id_pelaku, p.sudah_dikunjungi s, r.nama_mantri_penanggung_jawab m,
-        r.tanggal_diterima_unit t, r.alasan_keluar k
+        r.tanggal_diterima_unit t, r.alasan_keluar k,
+        EXISTS (SELECT 1 FROM foto_kunjungan f WHERE f.id_pelaku = p.id_pelaku) foto
       FROM pelaku p LEFT JOIN rujukan r ON r.rowid = (SELECT MAX(rowid) FROM rujukan WHERE id_pelaku = p.id_pelaku)
       WHERE p.id_pelaku IN (SELECT id_pelaku FROM pelaku WHERE ${syarat})`, ...prm);
     /* Satu calon nasabah bisa punya beberapa riwayat rujukan; yang dihitung hanya rujukan terakhirnya,
@@ -526,9 +576,10 @@ export function buatApi(q) {
     const per = {};
     for (const x of rows) {
       const nama = (x.m || '').replace(' (contoh)', '');
-      const b = per[nama] ||= { petugas: nama || 'Belum ditugaskan', ditugaskan: 0, sudah: 0, belum: 0, lewat: 0 };
+      const b = per[nama] ||= { petugas: nama || 'Belum ditugaskan', ditugaskan: 0, sudah: 0, belum: 0, lewat: 0, tanpaFoto: 0 };
       b.ditugaskan++;
       if (x.s) b.sudah++; else b.belum++;
+      if (x.s && !x.foto) b.tanpaFoto++;
       if (!x.s && x.t && !x.k && selisihHari(x.t) > tenggat) b.lewat++;
     }
     const baris = Object.entries(per).filter(([k]) => k).map(([, v]) => ({ ...v, porsi: pst(v.sudah, v.ditugaskan) }))
@@ -586,7 +637,7 @@ export function buatApi(q) {
      kabupaten), ditambah peta sebarannya. Dua tahap terakhir corong (rekening dan debitur) sengaja
      dibiarkan kosong: datanya ada di sistem bank dan belum ada izin aksesnya. */
   fn.direksi = async (u) => {
-    if (!PERAN_DIREKSI.includes(u.peran)) throw new Error(`${NAMA_PERAN[u.peran] || u.peran} tidak berhak membuka halaman direksi`);
+    if (!PERAN_DIREKSI.includes(u.peran)) throw new Error(`${NAMA_PERAN[u.peran] || u.peran} tidak berhak membuka Ringkasan Eksekutif`);
     const tingkat = wajib(u, 'A');
     const a = await atur();
     const semua = await daftarRantaiPeran(u);
@@ -651,7 +702,7 @@ export function buatApi(q) {
     const terburukR = [...perRantai].filter(r => r.terpetakan).sort((x, y) => y.porsi_belum - x.porsi_belum)[0];
     const terburukD = perDaerah[0];
     const penuh = tingkat === 'penuh';
-    if (penuh) await catatJejak(u, 'Halaman direksi', rows.map(p => p.id_pelaku));
+    if (penuh) await catatJejak(u, 'Ringkasan Eksekutif', rows.map(p => p.id_pelaku));
 
     return {
       tingkat,
@@ -873,6 +924,7 @@ export function buatApi(q) {
       validasi: bisa(u, 'C') === 'penuh'
         ? await q.get('SELECT * FROM validasi WHERE id_pelaku=? ORDER BY tanggal_validasi DESC LIMIT 1', id) : null,
       sinyal: bisa(u, 'E') !== 'tidak' ? await q.all('SELECT * FROM sinyal_risiko WHERE id_pelaku=?', id) : [],
+      adaFoto: PERAN_LIHAT_FOTO.includes(u.peran) ? await adaFoto(id) : false,
     };
   };
 
@@ -1023,11 +1075,14 @@ export function buatApi(q) {
     };
     if (tingkat === 'penuh') {
       await catatJejak(u, 'C · Validasi', dengan.map(v => v.id_pelaku));
+      hasil.bolehLihatFoto = PERAN_LIHAT_FOTO.includes(u.peran);
+      const berfoto = hasil.bolehLihatFoto ? await setFoto(dengan.map(v => v.id_pelaku)) : new Set();
       hasil.antrean = dengan.filter(v => v.hasil === 'perlu_ditinjau' && !v.diputuskan_oleh).map(v => ({
         id_validasi: v.id_validasi, id_pelaku: v.id_pelaku, nama: v.nama_badan_usaha, lapisan: v.lapisan,
         kode_lapisan: IL[v.lapisan].kode, wilayah: v.kabupaten_kota, kantor: v.kantor_penanganan,
         klaim: v.klaim_pelaku, skor: v.skor_kemiripan_nama, bukti: v.bukti_pendukung,
         sudah_dikunjungi: !!v.sudah_dikunjungi, tanggal: v.tanggal_validasi.slice(0, 10),
+        adaFoto: berfoto.has(v.id_pelaku),
       }));
       hasil.diputus = dengan.filter(v => v.diputuskan_oleh)
         .sort((x, y) => String(y.tanggal_validasi).localeCompare(String(x.tanggal_validasi)))
@@ -1035,6 +1090,7 @@ export function buatApi(q) {
         .map(v => ({
           id_pelaku: v.id_pelaku, nama: v.nama_badan_usaha, hasil: v.hasil_cocok,
           alasan: v.alasan_tidak_cocok, oleh: v.diputuskan_oleh, tanggal: String(v.tanggal_validasi).slice(0, 10),
+          adaFoto: berfoto.has(v.id_pelaku),
         }));
     }
     return hasil;
@@ -1061,9 +1117,13 @@ export function buatApi(q) {
   fn.tandaiKunjungan = async (u, idPelaku, sudah) => {
     wajib(u, 'B', 'penuh');
     const { L } = await konteks(u);
-    const p = await q.get(`SELECT id_pelaku FROM pelaku WHERE id_pelaku = ? AND id_pelaku IN (${L.sql})`, idPelaku, ...L.params);
+    const p = await q.get(`SELECT id_pelaku, sudah_dikunjungi FROM pelaku WHERE id_pelaku = ? AND id_pelaku IN (${L.sql})`, idPelaku, ...L.params);
     if (!p) throw new Error('Usaha ini di luar wilayah yang bisa Anda lihat');
+    /* Jalur lama ini tidak membawa foto, jadi tidak boleh dipakai untuk menandai kunjungan baru. */
+    if (sudah && !p.sudah_dikunjungi && !(await adaFoto(idPelaku)))
+      throw new Error('Foto bukti kunjungan wajib dilampirkan. Catat lewat lembar kunjungan.');
     await q.run('UPDATE pelaku SET sudah_dikunjungi=? WHERE id_pelaku=?', sudah ? 1 : 0, idPelaku);
+    if (!sudah) await q.run('DELETE FROM foto_kunjungan WHERE id_pelaku = ?', idPelaku);
     await catatJejak(u, 'C · Tanda kunjungan', [idPelaku]);
     return { id_pelaku: idPelaku, sudah_dikunjungi: !!sudah };
   };

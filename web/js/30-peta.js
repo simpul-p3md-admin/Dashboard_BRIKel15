@@ -153,7 +153,7 @@ async function kartuPelaku(id) {
       <p class="sumber">Simpanan dan pinjaman usaha ini di BRI tidak ditampilkan: datanya ada di sistem bank. Pembukaan kartu ini tercatat.</p>`;
 
     if (bolehIsi) blokHasil(isi.querySelector('#kpHasil'), {
-      id: p.id_pelaku, sudah: !!p.sudah_dikunjungi, hasil: hasilKini,
+      id: p.id_pelaku, sudah: !!p.sudah_dikunjungi, hasil: hasilKini, adaFoto: !!d.adaFoto,
       alasanTidakCocok: d.validasi ? d.validasi.alasan_tidak_cocok : null, rantaiNama,
     }, {
       bolehHasil: S.saya.akses.C === 'penuh',
