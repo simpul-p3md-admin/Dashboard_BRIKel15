@@ -158,6 +158,11 @@ const PetaIndonesia = (() => {
     const legendaKini = () => rantaiTampil && saring
       ? opsi.legendaTitik.filter(l => l.label === (saring.find(s => s.id === rantaiTampil) || {}).label)
       : opsi.legendaTitik;
+    /* Peta dasar dan ukuran awal bisa dipilih per layar. Ringkasan Eksekutif memakai peta jalan yang
+       tenang dan porsi belum didatangi (riset desain 17 Nov 2026: citra satelit menyaingi data di
+       atasnya, dan warna wilayah semestinya menunjukkan rasio, bukan jumlah mentah). */
+    const dasarAwal = opsi.dasarAwal || 'satelit';
+    const metrikAwal = adaStatus && opsi.metrikAwal ? opsi.metrikAwal : 'jumlah';
     const garisStatus = adaStatus ? '<div class="pi-k">● sudah didatangi · ○ belum</div>' : '';
     wadah.innerHTML = `
       ${saring ? `<div class="pi-saring"><span>Tampilkan</span>
@@ -167,9 +172,9 @@ const PetaIndonesia = (() => {
         <div class="pi-peta" style="height:${opsi.tinggi || 480}px"></div>
         <div class="pi-atas">
           <div class="pi-seg" data-grup="dasar">
-            <button data-v="satelit" class="on">Satelit</button><button data-v="jalan">Jalan</button></div>
+            <button data-v="satelit"${dasarAwal === 'satelit' ? ' class="on"' : ''}>Satelit</button><button data-v="jalan"${dasarAwal === 'jalan' ? ' class="on"' : ''}>Jalan</button></div>
           ${adaStatus ? `<div class="pi-seg" data-grup="metrik">
-            <button data-v="jumlah" class="on"><span class="pj">Jumlah calon nasabah</span><span class="pd">Jumlah</span></button><button data-v="belum"><span class="pj">Porsi belum didatangi</span><span class="pd">% belum</span></button></div>` : ''}
+            <button data-v="jumlah"${metrikAwal === 'jumlah' ? ' class="on"' : ''}><span class="pj">Jumlah calon nasabah</span><span class="pd">Jumlah</span></button><button data-v="belum"${metrikAwal === 'belum' ? ' class="on"' : ''}><span class="pj">Porsi belum didatangi</span><span class="pd">% belum</span></button></div>` : ''}
         </div>
         <div class="pi-legenda"></div>
         <div class="pi-panel hidden"></div>
@@ -181,7 +186,7 @@ const PetaIndonesia = (() => {
     });
     L.control.zoom({ position: 'bottomleft', zoomInTitle: 'Perbesar', zoomOutTitle: 'Perkecil' }).addTo(peta);
     const kanvas = L.canvas({ padding: .3 });
-    let dasar = null, label = null, metrik = 'jumlah';
+    let dasar = null, label = null, metrik = metrikAwal;
 
     function pasangDasar(jenis) {
       if (dasar) peta.removeLayer(dasar);
@@ -204,7 +209,8 @@ const PetaIndonesia = (() => {
         const m = L.circleMarker([t.lat, t.lng], {
           renderer: kanvas, radius: (jari[t.lapisan] || 3) + (opsi.sederhana ? 3 : 0),
           weight: t.lapisan === 'L0' ? 2.5 : opsi.sederhana ? 2.5 : 1.5,
-          color: t.lapisan === 'L0' ? '#ffffff' : w, fillColor: w,
+          /* Di peta jalan yang terang, titik berwarna muda diberi garis tepi gelap supaya tetap terlihat. */
+          color: t.lapisan === 'L0' ? '#ffffff' : wadah.dataset.dasar === 'jalan' ? '#1f2937' : w, fillColor: w,
           fillOpacity: !adaStatus || t.sudah || t.lapisan === 'L0' ? .9 : opsi.sederhana ? .3 : .12, opacity: .95,
         });
         m.on('click', (e) => {
@@ -375,7 +381,7 @@ const PetaIndonesia = (() => {
       gambar();
     };
 
-    pasangDasar('satelit');
+    pasangDasar(dasarAwal);
     gambarTitik();
     if (opsi.sederhana) pasDenganTitik(13); else pasDenganTitik(9);
     peta.on('moveend', gambar);

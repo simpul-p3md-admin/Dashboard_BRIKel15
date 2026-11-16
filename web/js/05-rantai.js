@@ -79,7 +79,7 @@ async function layar_lintas() {
 
     <div class="tbl"><table>
       <thead><tr>
-        <th>Rantai</th><th>Kesiapan daftar</th><th class="r">Terpetakan</th>
+        <th>Rantai</th><th>Kesiapan daftar</th><th class="r">Terdata</th>
         <th class="r">Cakupan</th><th class="r">Layak didahulukan</th>
         <th class="r">Belum didatangi</th><th class="r">Porsi belum</th><th></th>
       </tr></thead><tbody>${baris}</tbody>

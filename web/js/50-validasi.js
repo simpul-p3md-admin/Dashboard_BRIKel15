@@ -50,7 +50,7 @@ async function layar_validasi() {
           <td>${v.adaFoto ? `<button type="button" class="tautan" data-foto-p="${E(v.id_pelaku)}">Lihat foto</button>` : '—'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
     `}
 
-    <p class="sumber">Daftar resmi anchor di purwarupa ini adalah daftar contoh; daftar aslinya harus diminta ke ${E(d.rantai.nama)}.
+    <p class="sumber">Daftar resmi anchor di prototype ini adalah daftar contoh; daftar aslinya harus diminta ke ${E(d.rantai.nama)}.
       Ambang kemiripan adalah usulan tim, belum disahkan.</p>
   </section>`;
   const vs = $('#vSemua');

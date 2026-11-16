@@ -231,6 +231,8 @@ label.lb{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:10
 @media (max-width:899px){
   .kepala .ins{font-size:18px}
   .angka3{grid-template-columns:1fr 1fr;gap:10px}
+  /* Kartu ganjil terakhir tidak dibiarkan sendirian setengah lebar (audit 17 Nov). */
+  .angka3 .kpi:last-child:nth-child(odd){grid-column:1 / -1}
   .kpi{padding:12px 12px 11px 15px}
   .kpi b{font-size:26px}
 }
@@ -371,6 +373,16 @@ label.lb{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:10
 .tabel-kantor tbody tr.klik td:first-child b{color:var(--aksen)}
 .tabel-kantor tr.terbuka{background:#f3f6fc}
 .tabel-kantor tr.isi-kantor td{white-space:normal;background:#f8f9fc;padding:4px 14px 12px}
+/* Batang kemajuan per kantor (audit 17 Nov): sudah, belum, terlambat pada satu skala 0–100%. */
+.kt-kol{min-width:140px}
+.kt-bt{display:flex;height:10px;background:#e3e7ee;border-radius:3px;overflow:hidden;margin-bottom:3px}
+.kt-bt i{display:block;height:100%}
+.kt-bt i.s{background:var(--aksen)} .kt-bt i.l{background:var(--bad);margin-left:auto}
+.kt-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--samar);margin-top:6px}
+.kt-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.kt-leg i.s{background:var(--aksen)} .kt-leg i.b{background:#e3e7ee} .kt-leg i.l{background:var(--bad)}
+/* Nama usaha di antrean Pencocokan cukup besar untuk disentuh di HP (audit 17 Nov). */
+.tabel-antrean td a[data-p]{display:inline-block;min-height:32px;padding:4px 0}
 .saring-baris{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .saring-baris>span{font-size:12.5px;color:var(--samar);width:56px}
 .tabel-antrean td{white-space:normal;vertical-align:top}
@@ -406,37 +418,46 @@ label.lb{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:10
 .dx-jd{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .dx-jd span{font-size:12px;font-weight:400;color:var(--samar)}
 
-.dx-corong{display:flex;flex-direction:column;gap:7px}
-.dx-cr{display:grid;grid-template-columns:132px 1fr 112px;align-items:center;gap:10px}
-.dx-cl{font-size:12.5px;color:var(--teks);line-height:1.25}
-.dx-cb{height:24px;display:flex;justify-content:center;background:none}
-.dx-cb i{display:block;height:100%;background:var(--aksen);border-radius:4px}
-.dx-cr.tunggu .dx-cb i{background:repeating-linear-gradient(135deg,#eef0f4 0 6px,#dfe3ea 6px 12px);border:1px dashed #c4c9d4}
-.dx-cv b{display:block;font-size:17px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
-.dx-cv small{font-size:11px;color:var(--samar)}
-.dx-cv em{font-style:normal;font-size:12px;color:var(--samar)}
+.dx-per{margin:-6px 0 12px;font-size:12.5px;color:var(--samar)}
+.kpi-arah{font-style:normal;font-size:14px;margin-left:6px;vertical-align:middle}
+.kpi-arah.naik{color:var(--ok)} .kpi-arah.turun{color:var(--bad)}
+
+/* Corong: batang mendatar rata kiri dari nol, persen lanjut di antara tahap (riset 17 Nov). */
+.dx-corong{display:flex;flex-direction:column}
+.dx-cr{display:flex;flex-direction:column;gap:4px;padding:2px 0}
+.dx-ck{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--teks)}
+.dx-ck b{font-size:16px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.dx-ck em{font-style:normal;font-size:12px;color:var(--samar)}
+.dx-cb{height:14px;background:#eef0f4;border-radius:3px;overflow:hidden}
+.dx-cb i{display:block;height:100%;background:var(--aksen);border-radius:3px}
+.dx-cr.tunggu .dx-cb i{background:repeating-linear-gradient(135deg,#eef0f4 0 6px,#dfe3ea 6px 12px)}
+.dx-lanjut{font-size:11.5px;color:var(--samar);padding:3px 0 3px 2px}
+.dx-lanjut.lemah{color:#b45309;font-weight:600}
 
 .dx-rantai,.dx-daerah{display:flex;flex-direction:column;gap:4px}
 .dx-rb,.dx-db{display:grid;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:6px;
   padding:6px 6px;cursor:pointer;font-family:inherit;color:var(--teks)}
-.dx-rb{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "t t";row-gap:6px;padding:8px 6px}
-.dx-rb .dx-rn{grid-area:n} .dx-rb .dx-rv{grid-area:v} .dx-rb .dx-rt{grid-area:t}
+/* Kartu ini cuma sepertiga lebar di laptop: nama, batang, lalu angka disusun bertumpuk supaya
+   kalimat angka tidak memeras nama rantai sampai patah per kata (temuan 16 Nov). */
+.dx-rb{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "t" "v";row-gap:5px;padding:8px 6px}
+.dx-rb .dx-rn{grid-area:n} .dx-rb .dx-rv{grid-area:v} .dx-rb .dx-rt{grid-area:t;margin-left:15px}
 .dx-db{grid-template-columns:150px 1fr 74px}
 .dx-rb:hover,.dx-db:hover{background:var(--hover,#f6f7f9)}
 .dx-rb.kosong{opacity:.5;cursor:default}
-.dx-rn{display:flex;flex-direction:column;line-height:1.2;position:relative;padding-left:15px}
+.dx-rn{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;line-height:1.25;position:relative;padding-left:15px}
 .dx-rn i{position:absolute;left:0;top:4px;width:9px;height:9px;border-radius:50%}
 .dx-rn b,.dx-dn b{font-size:13px;font-weight:600;color:var(--ink)}
 .dx-rn small,.dx-dn small{font-size:11px;color:var(--samar)}
 .dx-dn{display:flex;flex-direction:column;line-height:1.2}
-.dx-rt{height:12px}
+.dx-rt{height:12px;position:relative}
 .dx-rtt{display:block;height:100%;background:#e9ecf2;border-radius:3px;overflow:hidden}
-.dx-rtt .sd{display:block;height:100%}
-.dx-rv{font-size:12px;color:var(--samar);text-align:right}
+.dx-rtt .sd{display:block;height:100%;background:var(--aksen)}
+.dx-rata{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55;margin-left:-1px}
+.dx-rv{font-size:12px;color:var(--samar);text-align:left;padding-left:15px}
 .dx-rv b{color:var(--ink);font-weight:600}
 .dx-rv em{font-style:normal;color:#c7401a}
 .dx-dt{height:10px;background:#eef0f4;border-radius:3px;overflow:hidden}
-.dx-dt i{display:block;height:100%;background:linear-gradient(90deg,#f4a261,#e76f51);border-radius:3px}
+.dx-dt i{display:block;height:100%;background:#d9783a;border-radius:3px}
 .dx-dv{text-align:right;line-height:1.15}
 .dx-dv b{display:block;font-size:14px;font-weight:600;color:var(--ink)}
 .dx-dv small{font-size:10.5px;color:var(--samar)}
@@ -446,9 +467,6 @@ label.lb{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:10
   .dx-peta{grid-row:auto}
 }
 @media (max-width:640px){
-  .dx-cr{grid-template-columns:96px 1fr 86px;gap:7px}
-  .dx-rb{grid-template-areas:"n" "v" "t";grid-template-columns:1fr;row-gap:4px}
-  .dx-rv{text-align:left;padding-left:15px}
   .dx-db{grid-template-columns:118px 1fr 62px}
   .pi-legenda{max-width:calc(100% - 20px);font-size:12px}
   .pi-legenda .pi-atr{display:none}
@@ -562,6 +580,43 @@ details>summary{list-style:none}
 .lng{border-left:1px solid var(--garis);padding:2px 0 2px 12px;margin:0 0 8px 4px}
 .lng .it{padding:3px 0;font-size:12px}
 .lng .it b{color:var(--ink);font-weight:500} .lng .it span{color:var(--samar)}
+
+/* ---------- SLIK OJK di layar Risiko (17 Nov 2026) ---------- */
+.slik-kol{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+.slik-baris{display:grid;grid-template-columns:200px 1fr 48px;align-items:center;gap:10px;font-size:13px}
+.slik-lb{color:var(--samar)} .slik-lb b{color:var(--ink);font-weight:600;margin-right:4px}
+.slik-bt{height:10px;background:#eef0f4;border-radius:3px;overflow:hidden}
+.slik-bt i{display:block;height:100%;border-radius:3px}
+.slik-bt i.ok{background:var(--ok)} .slik-bt i.warn{background:#d9a23a} .slik-bt i.bad{background:var(--bad)}
+.slik-n{text-align:right;font-weight:600;color:var(--ink)}
+@media (max-width:640px){ .slik-baris{grid-template-columns:1fr 40px;row-gap:3px} .slik-lb{grid-column:1 / -1} }
+
+/* ---------- Tambah data (17 Nov 2026) ---------- */
+.tb-blok{margin-top:18px;padding:16px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+.tb-blok h2{font-size:15px;font-weight:600;color:var(--ink);margin:0 0 4px}
+.tb-blok h3{margin-top:4px}
+details.tb-blok>summary{font-size:15px;font-weight:600;color:var(--ink)}
+.tb-baris{display:grid;grid-template-columns:1fr auto;gap:8px}
+.tb-langkah{margin:14px 0 4px;padding-left:20px;display:flex;flex-direction:column;gap:12px}
+.tb-langkah li{font-size:13.5px;color:var(--teks);line-height:1.5}
+.tb-langkah li span{display:block;margin-bottom:6px}
+.tb-form{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+.tb-form .penuh{grid-column:1 / -1}
+.tb-dua{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.tb-pratinjau{margin-top:14px;padding-top:14px;border-top:1px solid var(--garis2)}
+.tb-berkas{font-size:12.5px;color:var(--samar);margin-bottom:8px}
+.tb-aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tb-pin{font-size:16px;letter-spacing:.08em}
+.tm-tombol{width:100%;margin:4px 0 12px;min-height:42px}
+.tm-gps{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:9px 12px;border:1px solid var(--garis);border-radius:9px;font-size:13px;color:var(--samar);margin-bottom:6px}
+.tm-gps .ok{color:var(--ok);font-weight:500}
+.lk-lokasi{margin-top:10px}
+@media (max-width:640px){
+  .tb-form,.tb-dua{grid-template-columns:1fr}
+  .tb-blok{padding:14px 12px}
+  .tb-baris .btn,.tb-langkah .btn{min-height:42px}
+}
 
 /* ---------- toast & pemuat ---------- */
 #toast{position:fixed;left:50%;top:60px;transform:translateX(-50%) translateY(-10px);background:#19191c;color:#fff;padding:9px 14px;

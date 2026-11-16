@@ -20,5 +20,5 @@ diterjemahkan ke bahasa Indonesia, dan tiap kabupaten diberi nama provinsinya. F
 selisih berurutan ×10⁻⁴ yang dijumlahkan dari nol.
 
 Batas kecamatan dan desa di luar Pulau Jawa belum ada dalam bentuk terbuka yang siap pakai, sehingga
-peta di luar Jawa berhenti di tingkat kabupaten. Bila purwarupa ini diadopsi, batas resmi sebaiknya
+peta di luar Jawa berhenti di tingkat kabupaten. Bila prototype ini diadopsi, batas resmi sebaiknya
 diminta langsung ke Badan Informasi Geospasial.

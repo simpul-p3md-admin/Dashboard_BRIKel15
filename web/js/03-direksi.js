@@ -17,7 +17,10 @@ const WARNA_RANTAI = {
   'R-PUPUK': '#f2c14e', 'R-SEMEN': '#ff7b54', 'R-KONSUMSI': '#4cc9f0',
   'R-SAWIT': '#7bd389', 'R-FARMASI': '#c77dff',
 };
-const warnaRantai = (id) => WARNA_RANTAI[id] || '#e5e7eb';
+/* Rantai yang dibuat RM CB belakangan mendapat warna cadangan yang tetap untuk id yang sama. */
+const WARNA_CADANGAN = ['#f15bb5', '#00bbf9', '#fee440', '#9b5de5', '#00f5d4', '#ff9f1c', '#e07a5f', '#90be6d'];
+const warnaRantai = (id) => WARNA_RANTAI[id]
+  || WARNA_CADANGAN[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % WARNA_CADANGAN.length];
 
 /* Membuka kartu pelaku dari rantai mana pun: rantai aktif dipindah dulu, karena kartu
    pelaku hanya boleh dibuka dalam rantai yang sedang dibuka (pembatasan di server). */
@@ -30,41 +33,44 @@ async function bukaPelakuLintas(id, rantai) {
   kartuPelaku(id);
 }
 
+/* Corong sebagai batang mendatar rata kiri dari nol (riset desain 17 Nov 2026): corong berbentuk
+   trapesium membuat mata membandingkan luas, bukan panjang. Persen lanjut ditulis di antara tahap,
+   dan langkah dengan persen lanjut terendah ditandai karena di situlah perhatian dibutuhkan. */
 function grafikCorong(corong) {
-  const maks = Math.max(1, ...corong.map(c => c.nilai || 0));
-  let sebelumnya = null;
-  return `<div class="dx-corong">${corong.map(c => {
+  const awal = corong[0]?.nilai || 0;
+  const maks = Math.max(1, awal);
+  const lanjut = corong.map((c, i) => i && c.nilai !== null && corong[i - 1].nilai ? c.nilai / corong[i - 1].nilai : null);
+  const terlemah = lanjut.reduce((m, v, i) => v !== null && (m < 0 || v < lanjut[m]) ? i : m, -1);
+  const akhir = [...corong].reverse().find(c => c.nilai !== null);
+  return `<div class="dx-corong">${corong.map((c, i) => {
     const tunggu = c.nilai === null;
-    const lebar = tunggu ? 100 : Math.max(4, Math.round(c.nilai / maks * 100));
-    const porsi = !tunggu && sebelumnya ? Math.round(c.nilai / sebelumnya * 100) : null;
-    if (!tunggu) sebelumnya = c.nilai;
-    return `<div class="dx-cr${tunggu ? ' tunggu' : ''}">
-      <span class="dx-cl">${E(c.tahap)}</span>
-      <span class="dx-cb"><i style="width:${lebar}%"></i></span>
-      <span class="dx-cv">${tunggu ? '<em>data bank</em>'
-        : `<b>${angka(c.nilai)}</b>${porsi !== null ? `<small>${porsi}% lanjut</small>` : ''}`}</span>
-    </div>`;
+    return `${lanjut[i] !== null ? `<div class="dx-lanjut${i === terlemah ? ' lemah' : ''}">↓ ${angka(Math.round(lanjut[i] * 100))}% lanjut${i === terlemah ? ' · langkah terlemah' : ''}</div>` : ''}
+      <div class="dx-cr${tunggu ? ' tunggu' : ''}">
+        <div class="dx-ck"><span>${E(c.tahap)}</span>${tunggu ? '<em>menunggu data bank</em>' : `<b>${angka(c.nilai)}</b>`}</div>
+        <div class="dx-cb"><i style="width:${tunggu ? 100 : Math.max(1.5, c.nilai / maks * 100)}%"></i></div>
+      </div>`;
   }).join('')}</div>
-  <p class="sumber" style="margin-top:6px">Buka rekening dan jadi debitur masih kosong karena datanya ada di sistem bank.</p>`;
+  <p class="sumber" style="margin-top:8px">${akhir && awal ? `Dari ${angka(awal)} yang terdata, ${angka(akhir.nilai)} (${angka(Math.round(akhir.nilai / awal * 100))}%) sudah sampai tahap "${E(akhir.tahap.toLowerCase())}". ` : ''}Buka rekening dan jadi debitur diambil dari sistem bank saat diterapkan.</p>`;
 }
 
+/* Kemajuan per rantai pada satu skala 0–100% (riset desain 17 Nov 2026). Dulu panjang batang
+   menunjukkan jumlah dan bagian berwarna yang sudah didatangi: dua arti dalam satu batang.
+   Diurutkan dari yang paling tertinggal. */
 function grafikRantai(perRantai) {
-  const maks = Math.max(1, ...perRantai.map(r => r.terpetakan));
-  return `<div class="dx-rantai">${perRantai.map(r => {
+  const urut = [...perRantai].sort((a, b) => (a.terpetakan ? a.didatangi / a.terpetakan : 2) - (b.terpetakan ? b.didatangi / b.terpetakan : 2));
+  const rata = perRantai.reduce((s, r) => s + r.didatangi, 0) / Math.max(1, perRantai.reduce((s, r) => s + r.terpetakan, 0)) * 100;
+  return `<div class="dx-rantai">${urut.map(r => {
     const ada = r.terpetakan > 0;
-    const lebarTotal = ada ? Math.max(6, r.terpetakan / maks * 100) : 0;
-    const porsiSudah = ada ? r.didatangi / r.terpetakan * 100 : 0;
+    const pr = ada ? r.didatangi / r.terpetakan * 100 : 0;
     return `<button class="dx-rb${ada ? '' : ' kosong'}" data-rantai="${E(r.id)}" ${ada ? '' : 'disabled'}>
-      <span class="dx-rn"><i style="background:${warnaRantai(r.id)}"></i><b>${E(r.nama)}</b>
-        <small>${E(r.sektor)}</small></span>
-      <span class="dx-rt"><span class="dx-rtt" style="width:${lebarTotal}%">
-        <i class="sd" style="width:${porsiSudah}%;background:${warnaRantai(r.id)}"></i></span></span>
+      <span class="dx-rn"><i style="background:${warnaRantai(r.id)}"></i><b>${E(r.nama)}</b><small>${E(r.sektor)}</small></span>
+      <span class="dx-rt"><span class="dx-rtt"><i class="sd" style="width:${pr}%"></i></span><i class="dx-rata" style="left:${rata}%" title="Rata-rata semua rantai"></i></span>
       <span class="dx-rv">${ada
-        ? `<b>${angka(Math.round(r.didatangi / r.terpetakan * 100))}%</b> sudah didatangi${r.lewat ? ` · <em>${angka(r.lewat)} terlambat dikunjungi</em>` : ''}`
+        ? `<b>${angka(Math.round(pr))}%</b> sudah didatangi · ${angka(r.didatangi)} dari ${angka(r.terpetakan)}${r.lewat ? ` · <em>${angka(r.lewat)} terlambat</em>` : ''}`
         : 'tidak ada di wilayah Anda'}</span>
     </button>`;
   }).join('')}</div>
-  <p class="sumber" style="margin-top:6px">Panjang batang menunjukkan jumlah calon nasabah; bagian berwarna yang sudah didatangi.</p>`;
+  <p class="sumber" style="margin-top:6px">Batang penuh berarti semua calon nasabah sudah didatangi. Garis tegak: rata-rata semua rantai (${angka(Math.round(rata))}%).</p>`;
 }
 
 function grafikDaerah(perDaerah, jumlah) {
@@ -84,18 +90,14 @@ async function layar_direksi() {
 
   $('#isi').innerHTML = `<section class="tab direksi">
     <h1 class="hal">Ringkasan Eksekutif</h1>
+    <p class="dx-per">Seluruh rantai · data per ${E(tanggalID(d.dataPer))} · angka contoh</p>
     ${caraBaca('direksi', [
-      'Kalimat paling atas adalah kesimpulannya. Empat kotak di bawahnya angka utamanya; kotak berwarna perlu ditindaklanjuti.',
-      'Peta menunjukkan di mana calon nasabah berada. Pilih satu rantai di atas peta untuk melihat sebarannya saja, lalu perbesar sampai desa.',
-      'Di bawah peta: tahapan sampai jadi nasabah, kemajuan kunjungan tiap rantai, dan daerah yang paling tertinggal. Semuanya bisa diklik.',
+      'Kalimat paling atas adalah kesimpulannya. Empat kotak di bawahnya angka utamanya; kotak berwarna perlu ditindaklanjuti, panah menunjukkan arah dibanding pekan sebelumnya.',
+      'Di bawahnya tiga jawaban: sampai tahap mana calon nasabah berjalan, rantai mana yang tertinggal, dan daerah mana yang tertinggal. Klik rantai untuk membukanya, klik daerah untuk melihatnya di peta.',
+      'Peta paling bawah menunjukkan di mana calon nasabah berada. Warna wilayah adalah porsi yang belum didatangi; perbesar untuk melihat titik tiap usaha.',
     ])}
 
     ${kepala(d, 4)}
-
-    <div class="dx-kartu dx-peta">
-      <div class="dx-jd">Sebaran calon nasabah <span>bisa diperbesar sampai desa (Pulau Jawa)</span></div>
-      <div id="petaDireksi"><div class="empty">Memuat peta…</div></div>
-    </div>
 
     <div class="dx-grid3">
       <div class="dx-kartu">
@@ -112,6 +114,11 @@ async function layar_direksi() {
       </div>
     </div>
 
+    <div class="dx-kartu dx-peta">
+      <div class="dx-jd">Sebaran calon nasabah <span>warna: porsi belum didatangi · perbesar sampai desa (Pulau Jawa)</span></div>
+      <div id="petaDireksi"><div class="empty">Memuat peta…</div></div>
+    </div>
+
     <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
   </section>`;
 
@@ -126,7 +133,8 @@ async function layar_direksi() {
     peta = await PetaIndonesia.buat($('#petaDireksi'), {
       titik: d.titik.map(t => ({ ...t, keterangan: (namaRantai[t.rantai] || '') + ' · ' })),
       /* Di HP peta dipendekkan supaya corong dan daftar rantai tidak terdorong jauh ke bawah. */
-      tinggi: window.innerWidth < 640 ? 360 : Math.max(460, Math.min(620, window.innerHeight - 200)),
+      tinggi: window.innerWidth < 640 ? 360 : Math.max(440, Math.min(560, window.innerHeight - 240)),
+      dasarAwal: 'jalan', metrikAwal: 'belum',
       saring: d.perRantai.filter(r => r.terpetakan).map(r => ({ id: r.id, label: r.nama, warna: warnaRantai(r.id) })),
       warnaTitik: (t) => warnaRantai(t.rantai),
       legendaTitik: d.perRantai.filter(r => r.terpetakan).map(r => ({ warna: warnaRantai(r.id), label: r.nama })),
@@ -145,6 +153,9 @@ async function layar_direksi() {
   }
 
   for (const b of document.querySelectorAll('[data-kab]')) b.onclick = () => {
-    if (peta) peta.dekati(t => t.wilayah === b.dataset.kab);
+    if (!peta) return;
+    /* Peta sekarang di bawah: gulir dulu ke peta, lalu dekati daerahnya. */
+    $('#petaDireksi').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    peta.dekati(t => t.wilayah === b.dataset.kab);
   };
 }

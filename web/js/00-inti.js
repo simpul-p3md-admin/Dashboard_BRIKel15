@@ -75,7 +75,7 @@ function caraBaca(id, kalimat) {
 
 /* Istilah yang dipakai di aplikasi, dijelaskan untuk orang yang belum tahu. */
 const ISTILAH = [
-  ['Anchor', 'Perusahaan besar di puncak rantai, misalnya Pupuk Kujang atau Wings. Di purwarupa ini nama anchor hanya ilustrasi, bukan pernyataan bahwa perusahaan itu nasabah BRI.'],
+  ['Anchor', 'Perusahaan besar di puncak rantai, misalnya Pupuk Kujang atau Wings. Di prototype ini nama anchor hanya ilustrasi, bukan pernyataan bahwa perusahaan itu nasabah BRI.'],
   ['Rantai', 'Satu anchor beserta seluruh jaringan penjualnya sampai ke usaha kecil paling bawah.'],
   ['Distributor, kios, warung, apotek', 'Tingkatan di dalam rantai. Sebutannya ikut sektornya: pupuk punya kios, semen punya toko bangunan, farmasi punya apotek.'],
   ['Calon nasabah', 'Usaha di dalam rantai yang belum tentu sudah menjadi nasabah BRI. Merekalah yang didatangi.'],
@@ -138,7 +138,7 @@ function kepala(d, maks = 3) {
      Angka yang bernilai 0 tidak diberi warna peringatan. */
   const angkaHtml = (d.angka || []).slice(0, maks).map(a => `<div class="kpi${a.nada && a.nilai ? ' ' + a.nada : ''}">
     <span>${E(a.nama)}</span>
-    <b>${angka(a.nilai, Number.isInteger(a.nilai) ? 0 : 1)}</b>
+    <b>${angka(a.nilai, Number.isInteger(a.nilai) ? 0 : 1)}${a.arah ? `<i class="kpi-arah ${a.arah}" aria-label="${a.arah}">${a.arah === 'naik' ? '▲' : '▼'}</i>` : ''}</b>
     ${a.satuan ? `<small>${E(a.satuan)}</small>` : ''}</div>`).join('');
   return `<div class="kepala">
     <p class="ins">${E(d.insight)}</p>
@@ -250,6 +250,8 @@ const LAYAR = [
      dihitung", dan satu menu yang membuka layar hampir kosong melemahkan kesan keseluruhan. */
   { id: 'kebocoran', kode: 'D', nama: 'Kebocoran', modul: 'D', sembunyi: true, ikon: '<path d="M12 2.7 7 8a7 7 0 1 0 10 0z"/>' },
   { id: 'risiko', kode: 'E', nama: 'Risiko', modul: 'E', ikon: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>' },
+  { id: 'tambah', kode: '+', nama: 'Tambah data', pendek: 'Tambah', peran: ['RM_CB', 'ADMIN'],
+    ikon: '<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="2"/>' },
   { id: 'pengaturan', kode: '⚙', nama: 'Pengaturan', peran: ['ADMIN'], ikon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a1.7 1.7 0 0 0-1.6-1H1a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 2.7 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.7a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>' },
   { id: 'jejak', kode: '⎘', nama: 'Jejak akses', peran: ['ADMIN', 'RISK'], ikon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>' },
 ];

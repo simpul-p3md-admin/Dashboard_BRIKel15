@@ -12,7 +12,7 @@ async function layar_kebocoran() {
         <span class="row" style="flex:none;gap:4px">${t.alat.map(a => `<span class="bdg s">${E(a)}</span>`).join('')}</span>
         <span class="jml">${angka(t.jumlah_pelaku)}</span>
       </div>`).join('')}</div>
-    <div class="legenda">Jumlah di kanan adalah pelaku terpetakan dalam lingkup Anda ${BADGE_CONTOH}. Alat transaksi adalah rancangan kanal, bukan pemakaian terukur.</div></div>`;
+    <div class="legenda">Jumlah di kanan adalah usaha yang terdata dalam lingkup Anda ${BADGE_CONTOH}. Alat transaksi adalah rancangan kanal, bukan pemakaian terukur.</div></div>`;
 
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Kebocoran</h1>

@@ -7,7 +7,7 @@
    dinyatakan sebagai nasabah BRI.
 
    status_data menjelaskan DARI MANA daftar usaha yang sungguhan akan diambil, bukan apakah
-   datanya ada di purwarupa (di purwarupa, kelima rantai terisi angka contoh):
+   datanya ada di prototype (di prototype, kelima rantai terisi angka contoh):
      terbuka   daftar usahanya terbuka untuk umum            -> Pupuk Kujang
      sebagian  sebagian dari sumber umum, sisanya dari anchor -> Bio Farma (apotek wajib berizin)
      menunggu  seluruh daftarnya harus diminta ke anchor       -> Semen Gresik, Wings, Astra Agro */
@@ -532,6 +532,23 @@ ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 24, hariLalu(5), 'pu
 ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 31, hariLalu(11), 'publik',
   'PDB pertanian hanya tumbuh 0,46% yoy pada triwulan III, jauh di bawah ekonomi nasional 5,47%']);
 
+/* ---------- riwayat kredit SLIK OJK: ANGKA CONTOH (17 Nov 2026) ----------
+   Tidak semua usaha punya pinjaman: distributor paling sering, petani paling jarang. Sebagian
+   besar lancar; yang bermasalah sengaja sedikit, kira-kira seperti kredit UMKM pada umumnya.
+   Memakai pengacak tersendiri supaya angka contoh lain tidak ikut berubah. */
+{
+  const rs = acak(3001);
+  const porsiPunya = { L1: .6, L2: .42, L3: .22 };
+  const baki = { L1: [400e6, 4e9], L2: [20e6, 350e6], L3: [3e6, 30e6] };
+  const kol = () => { const x = rs(); return x < .8 ? 1 : x < .91 ? 2 : x < .95 ? 3 : x < .97 ? 4 : 5; };
+  for (const p of semuaPelaku) {
+    if (rs() > porsiPunya[p.lapisan]) continue;
+    const [lo, hi] = baki[p.lapisan];
+    ins('slik_contoh', ['id_pelaku', 'kolektibilitas', 'jumlah_fasilitas', 'baki_debet_rp', 'periode'],
+      [p.id, kol(), 1 + Math.floor(rs() * (p.lapisan === 'L3' ? 2 : 4)), Math.round((lo + rs() * (hi - lo)) / 1e5) * 1e5, 'Okt 2026']);
+  }
+}
+
 /* ---------- indikator publik ----------
    SATU-SATUNYA angka sungguhan di basis data ini. Diambil dari rilis Bank Indonesia dan BPS,
    diakses 16 November 2026. Semua yang lain adalah angka contoh.
@@ -551,6 +568,17 @@ ins('indikator_publik', KOLOM_IND, ['pdb_pertanian', 'PDB pertanian, kehutanan, 
   'Berita Resmi Statistik BPS · rilis 5 Nov 2026 (ekonomi nasional 5,47%)', BPS, DIAKSES, 'publik']);
 ins('indikator_publik', KOLOM_IND, ['nilai_tukar_petani', 'Nilai Tukar Petani', 132.60, 'indeks', 'Okt 2026', 'naik',
   'Berita Resmi Statistik BPS · rilis Nov 2026 (Sep: 131,11)', BPS, DIAKSES, 'publik']);
+
+/* ---------- unit BRI contoh: satu unit per kabupaten di daftar wilayah ---------- */
+{
+  const sudahAda = new Set();
+  for (const w of W) {
+    if (sudahAda.has(w[2])) continue;
+    sudahAda.add(w[2]);
+    ins('unit_bri', ['nama_unit', 'kantor_cabang', 'kode_wilayah', 'kabupaten_kota', 'provinsi', 'lat', 'lng', 'dibuat_oleh'],
+      [w[2], w[5], w[0], w[1], w[6], w[3], w[4], 'data contoh']);
+  }
+}
 
 /* ---------- pengguna contoh ---------- */
 const KOLOM_USER = ['id_pengguna', 'nama', 'jabatan', 'peran', 'pin', 'lingkup_wilayah', 'lingkup_unit', 'lingkup_principal', 'lingkup_rantai'];

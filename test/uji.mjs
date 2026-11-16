@@ -89,6 +89,13 @@ console.log('\n5. Prioritas: urutan, saringan, dan pembagian kantor');
   cek('saringan volume menyaring', saring.prospek.length < d.prospek.length && saring.prospek.every(p => p.volume_ton >= 50));
   const satu = (await panggil(token.RM_CB, 'pipeline', { lapisan: 'L1' })).hasil;
   cek('saringan lapisan menyaring', satu.prospek.every(p => p.kode_lapisan === 'Distributor'));
+  /* Temuan 16 Nov: tombol saringan dulu mengirim label ("Kios"), server mencari kode ("L2"),
+     jadi hasilnya selalu kosong. Pakai nilai persis seperti yang dikirim tombolnya. */
+  for (const pil of d.pilihan.lapisan) {
+    const h = (await panggil(token.RM_CB, 'pipeline', { lapisan: pil.lapisan })).hasil;
+    cek(`tombol saringan "${pil.kode}" menemukan calon nasabahnya`,
+      h.prospek.length > 0 && h.prospek.every(p => p.lapisan === pil.lapisan));
+  }
 }
 
 console.log('\n6. Bobot prioritas tersimpan di basis data, bukan di kode');
@@ -175,7 +182,7 @@ console.log('\n11. Banyak rantai: pemisahan, sebutan lapisan, dan lingkup peran'
   cek('daftar rantai berisi lebih dari satu rantai', d.kartu.length >= 5);
   cek('ada rantai yang daftarnya terbuka dan ada yang menunggu',
     d.kartu.some(k => k.status_data === 'terbuka') && d.kartu.some(k => k.status_data === 'menunggu'));
-  cek('kelima rantai terisi calon nasabah', d.kartu.every(k => k.terpetakan > 50));
+  cek('kelima rantai terisi calon nasabah', d.kartu.filter(k => !/^Uji Anchor/.test(k.anchor)).every(k => k.terpetakan > 50));
   cek('rantai yang daftarnya harus diminta ke anchor tetap diberi keterangan itu',
     d.kartu.filter(k => k.status_data === 'menunggu').every(k => /diminta ke anchor/.test(k.label_status)));
 
@@ -352,6 +359,141 @@ console.log('\n18. Foto bukti kunjungan');
   cek('mengembalikan ke belum menghapus fotonya', !hilang.ok && /Belum ada foto/.test(hilang.error));
 }
 
+console.log('\n19. Tambah data: rantai baru, unggah daftar anchor, temuan lapangan, GPS, unit dan petugas');
+{
+  /* Dekat Unit Cilamaya (-6.258, 107.496), supaya unggahan jatuh ke unit Kepala Unit dan Mantri contoh. */
+  const KARAWANG = { kabupaten_kota: 'Kabupaten Karawang', provinsi: 'Jawa Barat', lat: -6.25, lng: 107.51 };
+  const anchor = 'Uji Anchor ' + Date.now().toString(36);
+  await panggil(token.RM_CB, 'pilihRantai', 'R-PUPUK');
+  const jauh = (await panggil(token.RM_CB, 'pipeline')).hasil.prospek.find(p => !/Karawang/.test(p.wilayah));
+
+  const tolak1 = await panggil(token.MANTRI, 'buatRantai', { anchor, sektor: 'Uji', l1: 'A', l2: 'B', l3: 'C', kantorPusat: KARAWANG });
+  cek('Mantri tidak bisa membuat rantai', !tolak1.ok);
+  const tolak2 = await panggil(token.RO, 'unggahDaftar', 'R-PUPUK', [{ jenis: 'Distributor', nama: 'x', ...KARAWANG }]);
+  cek('Kantor wilayah tidak bisa mengunggah daftar', !tolak2.ok);
+  const tolak3 = await panggil(token.RM_CB, 'tambahUnit', { nama: 'Uji', kantorCabang: 'Uji', tempat: KARAWANG });
+  cek('RM CB tidak bisa menambah unit', !tolak3.ok);
+  const tanpaTempat = await panggil(token.RM_CB, 'buatRantai', { anchor, sektor: 'Uji', l1: 'Agen', l2: 'Toko', l3: 'Warung', kantorPusat: {} });
+  cek('rantai baru tanpa kantor pusat ditolak', !tanpaTempat.ok && /kabupaten/.test(tanpaTempat.error));
+
+  const r = await panggil(token.RM_CB, 'buatRantai', { anchor, sektor: 'Barang uji', satuan: 'karton', l1: 'Agen', l2: 'Toko', l3: 'Warung', kantorPusat: KARAWANG });
+  cek('RM CB membuat rantai baru', r.ok && r.hasil.id);
+  const kembar = await panggil(token.RM_CB, 'buatRantai', { anchor, sektor: 'x', l1: 'Agen', l2: 'Toko', l3: 'Warung', kantorPusat: KARAWANG });
+  cek('anchor yang sama tidak bisa dibuat dua kali', !kembar.ok && /sudah ada/.test(kembar.error));
+  const idR = r.hasil.id;
+
+  const berkas = [
+    { jenis: 'Warung', nama: 'Warung Uji Satu', induk: 'Toko Uji', alamat: 'Jl. Uji 3', ...KARAWANG },
+    { jenis: 'Toko', nama: 'Toko Uji', induk: 'Agen Uji', belanja: '2,5', kali_belanja: '4', tahun_berdiri: '2015', ...KARAWANG },
+    { jenis: 'agen', nama: 'Agen Uji', belanja: '1.250', ...KARAWANG },
+    { jenis: 'Pabrik', nama: 'Salah Jenis', ...KARAWANG },
+    { jenis: 'Toko', nama: 'Toko Yatim', induk: 'Agen Tidak Ada', ...KARAWANG },
+    { jenis: 'Warung', nama: 'Warung Uji Satu', induk: 'Toko Uji', ...KARAWANG },
+  ];
+  const pra = (await panggil(token.RM_CB, 'unggahDaftar', idR, berkas)).hasil;
+  cek('pratinjau: 3 siap, 2 bermasalah, 1 dobel dilewati', pra && pra.siap === 3 && pra.jumlahMasalah === 2 && pra.jumlahDilewati === 1);
+  cek('pratinjau menyebut nomor baris di berkas', pra && pra.masalah.some(m => m.no === 5 && /Pabrik/.test(m.alasan)) && pra.masalah.some(m => m.no === 6 && /Agen Tidak Ada/.test(m.alasan)));
+  cek('pratinjau tidak menyimpan apa-apa', !pra.simpan);
+  const kosongDulu = (await panggil(token.RM_CB, 'pilihRantai', idR)).hasil;
+  cek('rantai baru masih kosong sebelum disimpan', kosongDulu.jumlahPelaku === 1);
+
+  const sim = (await panggil(token.RM_CB, 'unggahDaftar', idR, berkas, true)).hasil;
+  cek('simpan: 3 usaha masuk', sim && sim.simpan && sim.siap === 3);
+  const pip = (await panggil(token.RM_CB, 'pipeline')).hasil;
+  const agen = pip.prospek.find(p => p.nama === 'Agen Uji'), toko = pip.prospek.find(p => p.nama === 'Toko Uji');
+  cek('usaha unggahan muncul di Prioritas rantai itu', pip.prospek.length === 3 && agen && toko);
+  cek('angka belanja dibaca gaya Indonesia (2,5 dan 1.250)', toko.volume_ton === 2.5 && agen.volume_ton === 1250);
+  const ulang = (await panggil(token.RM_CB, 'unggahDaftar', idR, berkas.slice(0, 3), true)).hasil;
+  cek('unggah ulang: yang sudah ada dilewati, tidak dobel', ulang.siap === 0 && ulang.jumlahDilewati === 3);
+  const besar = await panggil(token.RM_CB, 'unggahDaftar', idR, Array(501).fill(berkas[0]));
+  cek('lebih dari 500 baris ditolak', !besar.ok && /500/.test(besar.error));
+
+  const pa = await panggil(token.PRINCIPAL, 'pilihRantai', idR);
+  cek('anchor lain tidak bisa membuka rantai baru ini', !pa.ok);
+  const ku = (await panggil(token.KEPALA_UNIT, 'kunjunganSaya')).hasil;
+  cek('usaha unggahan diserahkan ke unit terdekat (Cilamaya)', ku.item.some(x => x.nama === 'Warung Uji Satu' && x.lokasi === 'perkiraan'));
+
+  /* Temuan lapangan */
+  const pil = (await panggil(token.MANTRI, 'pilihanTemuan')).hasil;
+  const rPil = pil.rantai.find(x => x.id === idR);
+  cek('pilihan temuan memuat rantai baru beserta toko di unit', rPil && rPil.indukL3.some(p => p.nama === 'Toko Uji'));
+  const tanpaFoto = await panggil(token.MANTRI, 'tambahTemuan', { rantai: idR, lapisan: 'L3', nama: 'Warung Temuan', alamat: 'Gg. Uji' });
+  cek('temuan lapangan tanpa foto ditolak', !tanpaFoto.ok && /Foto/.test(tanpaFoto.error));
+  const gpsBuruk = await panggil(token.MANTRI, 'tambahTemuan', { rantai: idR, lapisan: 'L3', nama: 'Warung Temuan', alamat: 'Gg. Uji', foto: FOTO,
+    gps: { lat: -6.3, lng: 107.3, akurasi: 900 } });
+  cek('GPS yang kurang tepat ditolak dengan pesan jelas', !gpsBuruk.ok && /kurang tepat/.test(gpsBuruk.error));
+  const tm = await panggil(token.MANTRI, 'tambahTemuan', { rantai: idR, lapisan: 'L3', nama: 'Warung Temuan', alamat: 'Gg. Uji', foto: FOTO,
+    induk: rPil.indukL3.find(p => p.nama === 'Toko Uji').id, gps: { lat: -6.301, lng: 107.302, akurasi: 12 } });
+  cek('Mantri mencatat temuan lapangan', tm.ok);
+  const ks = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item.find(x => x.id === tm.hasil?.id);
+  cek('temuan masuk daftar Mantri: sudah didatangi, ada foto, titik GPS', ks && ks.sudah && ks.adaFoto && ks.temuan && ks.lokasi === 'gps');
+  cek('temuan menunggu diputus di Pencocokan (perlu ditinjau)', ks && ks.hasil === 'perlu_ditinjau');
+  const dobelTemuan = await panggil(token.MANTRI, 'tambahTemuan', { rantai: idR, lapisan: 'L3', nama: 'Warung Temuan', alamat: 'x', foto: FOTO });
+  cek('temuan yang sudah ada tidak bisa dicatat dua kali', !dobelTemuan.ok && /sudah ada/.test(dobelTemuan.error));
+
+  /* Tandai lokasi dengan GPS */
+  const w = ku.item.find(x => x.nama === 'Warung Uji Satu');
+  const lokRM = await panggil(token.RM_CB, 'simpanLokasi', w.id, { lat: -6.3, lng: 107.3, akurasi: 10 });
+  cek('RM CB tidak menandai lokasi lapangan', !lokRM.ok);
+  const lokLuar = await panggil(token.KEPALA_UNIT, 'simpanLokasi', jauh.id, { lat: -6.3, lng: 107.3, akurasi: 10 });
+  const lok = await panggil(token.KEPALA_UNIT, 'simpanLokasi', w.id, { lat: -6.3005, lng: 107.3005, akurasi: 15 });
+  const sesudah = (await panggil(token.KEPALA_UNIT, 'kunjunganSaya')).hasil.item.find(x => x.id === w.id);
+  cek('Kepala Unit menandai lokasi usaha di unitnya dengan GPS', lok.ok && sesudah.lokasi === 'gps' && Math.abs(sesudah.lat + 6.3005) < 1e-6);
+  cek('lokasi usaha di luar unit tidak bisa ditandai', !lokLuar.ok && /di luar wilayah/.test(lokLuar.error));
+
+  /* Admin: unit dan petugas */
+  const nUnit = 'Uji ' + Date.now().toString(36);
+  const un = await panggil(token.ADMIN, 'tambahUnit', { nama: nUnit, kantorCabang: 'Karawang', tempat: KARAWANG });
+  cek('Admin menambah unit (nama dan KC dilengkapi otomatis)', un.ok && un.hasil.nama === 'Unit ' + nUnit && un.hasil.kantorCabang === 'KC Karawang');
+  const pt = await panggil(token.ADMIN, 'tambahPetugas', { nama: 'Mantri ' + nUnit, peran: 'MANTRI', unit: 'Unit ' + nUnit });
+  cek('Admin menambah Mantri dan mendapat PIN enam angka', pt.ok && /^\d{6}$/.test(pt.hasil.pin));
+  const masukBaru = await panggil(null, 'masuk', pt.hasil.pin);
+  const sayaBaru = masukBaru.ok ? (await panggil(masukBaru.hasil.token, 'saya')).hasil : null;
+  cek('petugas baru bisa masuk dan langsung terikat ke unitnya', sayaBaru && sayaBaru.peran === 'MANTRI' && sayaBaru.lingkup === 'Unit ' + nUnit);
+  const namaKembar = await panggil(token.ADMIN, 'tambahPetugas', { nama: 'Mantri ' + nUnit, peran: 'MANTRI', unit: 'Unit ' + nUnit });
+  cek('nama petugas tidak boleh kembar', !namaKembar.ok && /sudah dipakai/.test(namaKembar.error));
+  const kuDua = await panggil(token.ADMIN, 'tambahPetugas', { nama: 'Kepala Kedua', peran: 'KEPALA_UNIT', unit: 'Unit Cilamaya' });
+  cek('satu unit hanya punya satu Kepala Unit', !kuDua.ok && /sudah punya Kepala Unit/.test(kuDua.error));
+  const du = (await panggil(token.ADMIN, 'daftarUnit')).hasil;
+  cek('daftar unit memuat unit baru beserta petugasnya', du.unit.some(x => x.nama_unit === 'Unit ' + nUnit && x.petugas === 1));
+  await panggil(token.RM_CB, 'pilihRantai', 'R-PUPUK');
+}
+
+console.log('\n20. Riwayat kredit SLIK OJK di layar Risiko');
+{
+  await panggil(token.RISK, 'pilihRantai', 'R-PUPUK');
+  const r = (await panggil(token.RISK, 'risiko')).hasil;
+  cek('SLIK: sebaran kol 1–5 menjumlah ke usaha yang punya pinjaman',
+    r.slik && r.slik.perKol.length === 5 && r.slik.perKol.reduce((s, k) => s + k.jumlah, 0) === r.slik.punyaPinjaman && r.slik.punyaPinjaman > 0);
+  cek('SLIK: sebagian besar lancar, bermasalah (kol 3–5) dihitung terpisah',
+    r.slik.perKol[0].jumlah > r.slik.punyaPinjaman / 2 && r.slik.bermasalah === r.slik.perKol.slice(2).reduce((s, k) => s + k.jumlah, 0));
+  cek('SLIK: daftar hanya kol 2 ke atas, yang terburuk di atas',
+    r.slik.daftar.every(x => x.kol >= 2) && r.slik.daftar.every((x, i, a) => i === 0 || a[i - 1].kol >= x.kol));
+  cek('SLIK disebut di kalimat kesimpulan bila ada yang bermasalah', !r.slik.bermasalah || /SLIK OJK/.test(r.insight));
+  const ku = (await panggil(token.KEPALA_UNIT, 'risiko')).hasil;
+  cek('Kepala Unit hanya melihat SLIK usaha di unitnya', ku.slik.punyaPinjaman < r.slik.punyaPinjaman);
+  const pr = await panggil(token.PRINCIPAL, 'risiko');
+  cek('anchor tidak bisa membuka SLIK (layar Risiko tertutup)', !pr.ok);
+}
+
+console.log('\n21. Audit 17 Nov: kartu angka berpembanding dan batas putusan anchor');
+{
+  const d = (await panggil(token.RM_CB, 'direksi')).hasil;
+  const laju = d.angka.find(a => a.nama === 'Didatangi 7 hari terakhir');
+  cek('Ringkasan Eksekutif: kartu laju kunjungan dengan pembanding pekan sebelumnya', laju && /pekan sebelumnya/.test(laju.satuan));
+  cek('Ringkasan Eksekutif: tanggal data disertakan', /^\d{4}-\d{2}-\d{2}$/.test(d.dataPer));
+  const p = (await panggil(token.RM_CB, 'pipeline')).hasil;
+  cek('Prioritas: kartu "Kantor BRI" diganti terlambat dikunjungi', !p.angka.some(a => a.nama === 'Kantor BRI') && p.angka.some(a => a.nama === 'Terlambat dikunjungi'));
+  await panggil(token.PRINCIPAL, 'pilihRantai', 'R-PUPUK');
+  const v = (await panggil(token.PRINCIPAL, 'validasi')).hasil;
+  cek('anchor hanya diberi satu alasan: bukan jaringan resmi', v.alasanTersedia.length === 1 && v.alasanTersedia[0] === 'bukan jaringan resmi anchor');
+  const antre = v.antrean && v.antrean[0];
+  if (antre) {
+    const salah = await panggil(token.PRINCIPAL, 'putusValidasi', antre.id_validasi, 'tidak_cocok', 'usaha tidak aktif lagi');
+    cek('anchor tidak bisa memakai alasan lapangan', !salah.ok && /jaringan resminya/.test(salah.error));
+  }
+}
+
 console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
 {
   /* Anchor tidak melihat nilai prioritas dan status kunjungan BRI per usaha. */
@@ -410,7 +552,8 @@ console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
   await panggil(token.ADMIN, 'simpanPengaturan', 'tampilkan_pin_masuk', '0');
   cek('daftar PIN bisa dimatikan Admin', (await panggil(null, 'daftarPin')).hasil.length === 0);
   await panggil(token.ADMIN, 'simpanPengaturan', 'tampilkan_pin_masuk', '1');
-  cek('daftar PIN tampil lagi setelah dinyalakan', (await panggil(null, 'daftarPin')).hasil.length === 7);
+  /* Minimal tujuh akun contoh; bagian 19 bisa menambah petugas baru. */
+  cek('daftar PIN tampil lagi setelah dinyalakan', (await panggil(null, 'daftarPin')).hasil.length >= 7);
 
   /* Tebakan PIN dibatasi. Dijalankan paling akhir karena mengunci alamat penguji 15 menit. */
   let terkunci = false;

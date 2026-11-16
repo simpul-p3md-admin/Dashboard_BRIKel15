@@ -2,6 +2,7 @@
 'use strict';
 
 let pantauSemua = false;
+let slikSemua = false;
 async function layar_risiko() {
   const d = await api('risiko');
 
@@ -36,6 +37,29 @@ async function layar_risiko() {
       ${d.daftarPantau.length > 10 ? `<button class="btn sec" id="pSemua" style="margin-top:8px">${pantauSemua ? 'Tampilkan 10 saja' : `Tampilkan semua (${d.daftarPantau.length})`}</button>` : ''}`
     : '<div class="info ok">Tidak ada usaha dengan catatan lapangan dalam wilayah Anda.</div>') : '';
 
+  /* Riwayat kredit di SLIK OJK (masukan Rafi, 17 Nov 2026): sebaran kolektibilitas, lalu
+     usaha yang perlu perhatian. Nama hanya tampil untuk peran yang boleh. */
+  const s = d.slik;
+  const maksKol = Math.max(1, ...s.perKol.map(k => k.jumlah));
+  const nadaKol = (k) => k === 1 ? 'ok' : k === 2 ? 'warn' : 'bad';
+  const tampilSlik = s.daftar ? (slikSemua ? s.daftar : s.daftar.slice(0, 10)) : [];
+  const rp = (n) => n >= 1e9 ? 'Rp' + angka(n / 1e9, 1) + ' M' : 'Rp' + angka(n / 1e6, 0) + ' jt';
+  const blokSlik = `<p class="sumber" style="margin-top:-4px">SLIK OJK mencatat semua pinjaman sebuah usaha di bank dan lembaga keuangan mana pun,
+      beserta kelancaran bayarnya: kolektibilitas 1 (lancar) sampai 5 (macet).
+      ${angka(s.punyaPinjaman)} dari ${angka(s.totalUsaha)} usaha di rantai ini punya pinjaman tercatat.</p>
+    <div class="slik-kol">${s.perKol.map(k => `<div class="slik-baris">
+      <span class="slik-lb"><b>Kol ${k.kol}</b> ${E(k.label)}</span>
+      <span class="slik-bt"><i class="${nadaKol(k.kol)}" style="width:${k.jumlah ? Math.max(2, k.jumlah / maksKol * 100) : 0}%"></i></span>
+      <span class="slik-n">${angka(k.jumlah)}</span></div>`).join('')}</div>
+    ${s.daftar ? (s.daftar.length ? `<div class="tbl" style="margin-top:12px"><table>
+      <thead><tr><th>Usaha</th><th>Kolektibilitas</th><th class="r">Sisa pinjaman</th><th>Ditangani</th></tr></thead>
+      <tbody>${tampilSlik.map(x => `<tr class="klik" data-p="${E(x.id_pelaku)}"><td><b>${E(x.nama)}</b><span class="sub">${E(x.kode_lapisan || '')} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span></td>
+        <td><span class="bdg ${x.kol >= 3 ? 'b' : 'w'}">Kol ${x.kol} · ${E(x.label)}</span></td>
+        <td class="r">${rp(x.baki)}<span class="sub">${x.fasilitas} fasilitas</span></td><td>${E(x.kantor || '—')}</td></tr>`).join('')}</tbody></table></div>
+      ${s.daftar.length > 10 ? `<button class="btn sec" id="slikSemua" style="margin-top:8px">${slikSemua ? 'Tampilkan 10 saja' : `Tampilkan semua (${s.daftar.length})`}</button>` : ''}`
+      : '<div class="info ok">Semua pinjaman yang tercatat lancar.</div>') : ''}
+    <p class="sumber">Di penerapan sungguhan, data SLIK diminta BRI sebagai pelapor dan hanya boleh dipakai untuk keperluan yang diizinkan OJK, misalnya menilai pengajuan kredit.</p>`;
+
   /* Kebocoran digabung ke sini (audit 16 Nov 2026). Hanya peran yang boleh melihatnya. */
   let bocor = null;
   if (S.saya.akses.D !== 'tidak') { try { bocor = await api('kebocoran'); } catch {} }
@@ -47,12 +71,15 @@ async function layar_risiko() {
     <h1 class="hal">Risiko ${E(d.rantai.nama)}</h1>
     ${caraBaca('risiko', [
       'Paling atas: usaha yang punya catatan dari lapangan, misalnya penjualannya turun atau stoknya lambat berputar. Mereka perlu diwaspadai.',
-      'Di tengah: empat angka ekonomi dari Bank Indonesia dan BPS. Ini satu-satunya angka sungguhan di aplikasi.',
+      'Lalu riwayat kredit tiap usaha di bank mana pun menurut SLIK OJK, dan empat angka ekonomi dari Bank Indonesia dan BPS. Angka ekonomi itu satu-satunya angka sungguhan di aplikasi.',
       'Paling bawah: hal yang belum bisa dihitung karena datanya ada di sistem bank, ditulis apa adanya.',
     ])}
     <div class="kepala"><p class="ins">${E(d.insight)}</p></div>
 
     ${d.daftarPantau ? `<h3>Perlu diwaspadai <span class="sisa">${d.daftarPantau.length} usaha</span></h3>${pantau}` : ''}
+
+    <h3>Riwayat kredit di SLIK OJK <span class="sisa">angka contoh${s.periode ? ' · ' + E(s.periode) : ''}</span></h3>
+    ${blokSlik}
 
     <h3>Kondisi ekonomi <span class="sisa">sumber umum</span></h3>
     <div class="grid-indikator">${luar}</div>
@@ -74,4 +101,6 @@ async function layar_risiko() {
   for (const tr of document.querySelectorAll('tr[data-p]')) tr.onclick = () => kartuPelaku(tr.dataset.p);
   const ps = $('#pSemua');
   if (ps) ps.onclick = () => { pantauSemua = !pantauSemua; layar_risiko(); };
+  const ss = $('#slikSemua');
+  if (ss) ss.onclick = () => { slikSemua = !slikSemua; layar_risiko(); };
 }

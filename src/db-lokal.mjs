@@ -22,6 +22,12 @@ export function dbLokal(berkas) {
     async all(sql, ...p) { return pre(sql).all(...p); },
     async get(sql, ...p) { return pre(sql).get(...p) ?? null; },
     async run(sql, ...p) { const r = pre(sql).run(...p); return { changes: Number(r.changes) }; },
+    async batch(perintah) {
+      if (!perintah.length) return;
+      db.exec('BEGIN');
+      try { for (const [sql, p] of perintah) pre(sql).run(...p); db.exec('COMMIT'); }
+      catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
     mentah: db,
   };
 }

@@ -62,7 +62,7 @@ npx wrangler deploy
 Hasilnya `https://dashboard-pipeline.<akun>.workers.dev`. Untuk mencoba lebih dulu tanpa menayangkan,
 pakai `npm run d1:lokal` lalu `npx wrangler dev`.
 
-**Daftar PIN sengaja ditampilkan di halaman masuk** supaya purwarupa ini bisa langsung dicoba siapa pun
+**Daftar PIN sengaja ditampilkan di halaman masuk** supaya prototype ini bisa langsung dicoba siapa pun
 yang diberi tautannya. Isinya seluruhnya data contoh dan tidak tersambung ke sistem mana pun.
 Bila suatu saat dipakai dengan data sungguhan, kembalikan `fn.daftarPin.hanyaLokal = true` di
 `src/api.mjs` dan ganti PIN di tabel `pengguna`:

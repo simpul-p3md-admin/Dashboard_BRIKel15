@@ -46,7 +46,11 @@ CREATE TABLE IF NOT EXISTS pelaku (
   volume_pembelian_ton REAL,       -- ton per bulan
   nilai_pembelian_rp REAL,         -- rupiah per bulan
   kantor_penanganan TEXT,          -- kantor BRI yang berwenang menggarap
-  sudah_dikunjungi INTEGER NOT NULL DEFAULT 0
+  sudah_dikunjungi INTEGER NOT NULL DEFAULT 0,
+  -- Asal baris dan ketepatan titiknya (fitur tambah data, 17 Nov 2026).
+  --   sumber_masuk : NULL = data contoh, 'daftar_anchor' = unggahan RM CB, 'temuan_lapangan' = Mantri
+  --   lokasi       : NULL = titik contoh, 'perkiraan' = diacak di dalam kabupaten, 'gps' = ditandai di tempat
+  sumber_masuk TEXT, lokasi TEXT, dimasukkan_oleh TEXT, dimasukkan TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pelaku_rantai ON pelaku(id_rantai);
 CREATE INDEX IF NOT EXISTS idx_pelaku_provinsi ON pelaku(provinsi);
@@ -133,6 +137,18 @@ CREATE TABLE IF NOT EXISTS sinyal_risiko (
 );
 CREATE INDEX IF NOT EXISTS idx_sinyal_pelaku ON sinyal_risiko(id_pelaku);
 
+-- Riwayat kredit dari SLIK OJK (Sistem Layanan Informasi Keuangan): seluruh pinjaman satu
+-- usaha di bank dan lembaga keuangan mana pun beserta kolektibilitasnya (1 lancar s.d. 5 macet).
+-- Di prototype seluruhnya ANGKA CONTOH. Di penerapan sungguhan diminta BRI sebagai pelapor SLIK,
+-- hanya untuk keperluan yang diizinkan OJK (keputusan Rafi, 17 Nov 2026).
+CREATE TABLE IF NOT EXISTS slik_contoh (
+  id_pelaku TEXT PRIMARY KEY REFERENCES pelaku(id_pelaku),
+  kolektibilitas INTEGER NOT NULL CHECK (kolektibilitas BETWEEN 1 AND 5),
+  jumlah_fasilitas INTEGER NOT NULL,
+  baki_debet_rp REAL NOT NULL,
+  periode TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS indikator_publik (
   kode TEXT PRIMARY KEY,
   nama TEXT NOT NULL,
@@ -150,6 +166,14 @@ CREATE TABLE IF NOT EXISTS jejak_akses (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   waktu TEXT NOT NULL, pengguna TEXT NOT NULL, peran TEXT NOT NULL,
   layar TEXT NOT NULL, id_pelaku_terlihat TEXT, jumlah INTEGER NOT NULL DEFAULT 0
+);
+
+-- Unit kerja BRI beserta kantor cabangnya. Calon nasabah baru diserahkan ke unit terdekat.
+-- Ditambah Admin (fitur tambah data, 17 Nov 2026).
+CREATE TABLE IF NOT EXISTS unit_bri (
+  nama_unit TEXT PRIMARY KEY, kantor_cabang TEXT NOT NULL, kode_wilayah TEXT,
+  kabupaten_kota TEXT NOT NULL, provinsi TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL,
+  dibuat_oleh TEXT
 );
 
 CREATE TABLE IF NOT EXISTS pengguna (

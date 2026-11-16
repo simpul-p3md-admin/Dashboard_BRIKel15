@@ -42,7 +42,7 @@ async function blokHasil(wadah, x, { bolehHasil = true, setelah } = {}) {
            <div class="hk-foto-tempat"></div>`
         : `<button type="button" class="btn hk-kamera" data-foto>${st.memproses ? 'Memproses foto…' : 'Ambil foto bukti'}</button>
            <p class="hk-catatan">${x.sudah ? 'Kunjungan ini belum punya foto. Tambahkan bila ada.' : 'Wajib. Foto tempat usaha atau papan namanya.'}
-             Purwarupa: jangan memotret wajah orang atau dokumen.</p>`;
+             Prototype: jangan memotret wajah orang atau dokumen.</p>`;
     return `<div class="hk-jd"><i>${no}</i> Foto bukti</div>${isi}
       <input type="file" accept="image/*" capture="environment" hidden data-berkas>`;
   };
@@ -133,7 +133,7 @@ function barisKunjungan(x, i) {
     <span class="kj-isi">
       <b>${E(x.nama)}</b>
       <span class="kj-sub">${E(x.jenis)} · <em style="color:${warnaRantai(x.rantai)}">●</em> ${E(x.rantaiNama)} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span>
-      <span class="kj-alasan">${E(x.alasan)}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${S.saya.peran === 'KEPALA_UNIT' && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}${x.sudah ? (x.adaFoto ? ' · ada foto bukti' : ' · <span style="color:var(--warn)">tanpa foto</span>') : ''}</span>
+      <span class="kj-alasan">${E(x.alasan)}${x.temuan ? ' · temuan lapangan' : ''}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${S.saya.peran === 'KEPALA_UNIT' && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}${x.sudah ? (x.adaFoto ? ' · ada foto bukti' : ' · <span style="color:var(--warn)">tanpa foto</span>') : ''}</span>
     </span>
     <span class="kj-st">${chipHasil(x)}</span>
   </button>`;
@@ -147,6 +147,7 @@ function lembarKunjungan(x, setelah) {
     <div class="lk-sub">${E(x.jenis)} · ${E(x.rantaiNama)} · ${E(x.alamat || x.wilayah)}</div>
     <div id="lkHasil"></div>
     ${x.lat ? tombolArah(x.lat, x.lng) : ''}
+    <div id="lkLokasi"></div>
     ${kaunitBoleh ? '<div id="lkTugas"></div>' : ''}
     <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}${x.lewat ? ' · sudah terlambat dikunjungi' : ''}</span></div>
     ${x.waspada ? '<div class="info warn" style="margin-top:8px">Ada catatan lapangan untuk usaha ini: perlu hati-hati.</div>' : ''}
@@ -162,6 +163,8 @@ function lembarKunjungan(x, setelah) {
     setelah: async () => { tutup(); if (setelah) await setelah(); },
   });
   isi.querySelector('#lkKartu').onclick = () => { tutup(); bukaPelakuLintas(x.id, x.rantai); };
+  /* GPS saat di tempat menggantikan titik perkiraan (keputusan Rafi, 17 Nov 2026). */
+  blokLokasi(isi.querySelector('#lkLokasi'), x);
 
   /* Kepala Unit membagi tugas langsung dari lembar ini (audit putaran 2). */
   const wTugas = isi.querySelector('#lkTugas');
@@ -209,6 +212,8 @@ async function layar_kunjungan() {
       'Ketuk satu nama untuk mencatat: sudah didatangi atau belum, lalu benar bagian jaringan perusahaan induknya atau tidak.',
     ])}
     ${kepala(d)}
+    <button class="btn sec tm-tombol" id="kjTemuan">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tambah usaha temuan lapangan</button>
 
     <div class="seg-tab">
       ${[['belum', 'Belum didatangi'], ['lewat', 'Terlambat dikunjungi'], ['sudah', 'Sudah']].map(([k, l]) =>
@@ -222,6 +227,7 @@ async function layar_kunjungan() {
   </section>`;
 
   for (const b of document.querySelectorAll('[data-sk]')) b.onclick = () => { saringKunjungan = b.dataset.sk; tampilSemuaKunjungan = false; layar_kunjungan(); };
+  $('#kjTemuan').onclick = () => lembarTemuan(layar_kunjungan);
   const bs = $('#kjSemua');
   if (bs) bs.onclick = () => { tampilSemuaKunjungan = !tampilSemuaKunjungan; layar_kunjungan(); };
   for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => {
