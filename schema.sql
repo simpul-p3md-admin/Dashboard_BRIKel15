@@ -1,8 +1,31 @@
 -- Skema Dashboard Pengawalan Pipeline. Mengikuti Brief Teknis Dashboard v1 bagian 4.
 -- Dipakai untuk basis data lokal (node:sqlite) maupun Cloudflare D1.
 
+-- Rantai distribusi yang bisa dipilih pengguna. Satu baris = satu nasabah korporasi
+-- beserta jaringan distribusinya. Nama lapisan disimpan di sini karena berbeda tiap
+-- sektor: kios pupuk, toko bangunan, grosir, pengepul, apotek.
+CREATE TABLE IF NOT EXISTS rantai (
+  id_rantai TEXT PRIMARY KEY,
+  nama TEXT NOT NULL,                 -- nama rantai yang dibaca pengguna
+  anchor TEXT NOT NULL,               -- nasabah korporasi di pucuk rantai
+  sektor TEXT NOT NULL,
+  urutan INTEGER NOT NULL DEFAULT 0,
+  kode_l1 TEXT NOT NULL, nama_l1 TEXT NOT NULL, kantor_l1 TEXT NOT NULL,
+  kode_l2 TEXT NOT NULL, nama_l2 TEXT NOT NULL, kantor_l2 TEXT NOT NULL,
+  kode_l3 TEXT NOT NULL, nama_l3 TEXT NOT NULL, kantor_l3 TEXT NOT NULL,
+  -- terbuka  : daftar pelakunya bisa diambil dari sumber publik
+  -- sebagian : sebagian lapisan sudah ada daftarnya
+  -- menunggu : kerangkanya siap, daftarnya harus diminta ke anchor
+  status_data TEXT NOT NULL CHECK (status_data IN ('terbuka','sebagian','menunggu')),
+  sumber_data TEXT NOT NULL,
+  satuan_volume TEXT NOT NULL DEFAULT 'ton',   -- satuan volume pembelian, beda tiap sektor
+  pelaku_didaftarkan INTEGER,         -- jumlah menurut anchor, pembagi cakupan pemetaan
+  catatan TEXT
+);
+
 CREATE TABLE IF NOT EXISTS pelaku (
   id_pelaku TEXT PRIMARY KEY,
+  id_rantai TEXT NOT NULL REFERENCES rantai(id_rantai),
   lapisan TEXT NOT NULL CHECK (lapisan IN ('L0','L1','L2','L3')),
   nama_badan_usaha TEXT NOT NULL,
   nib_atau_npwp TEXT,
@@ -10,6 +33,7 @@ CREATE TABLE IF NOT EXISTS pelaku (
   lat REAL, lng REAL,
   kode_wilayah TEXT NOT NULL,
   kabupaten_kota TEXT NOT NULL,
+  provinsi TEXT NOT NULL,
   induk_pelaku TEXT REFERENCES pelaku(id_pelaku),
   unit_bri_terdekat TEXT,
   status_nasabah_bri TEXT CHECK (status_nasabah_bri IN ('belum','simpanan','pinjaman')),
@@ -24,6 +48,8 @@ CREATE TABLE IF NOT EXISTS pelaku (
   kantor_penanganan TEXT,          -- kantor BRI yang berwenang menggarap
   sudah_dikunjungi INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS idx_pelaku_rantai ON pelaku(id_rantai);
+CREATE INDEX IF NOT EXISTS idx_pelaku_provinsi ON pelaku(provinsi);
 CREATE INDEX IF NOT EXISTS idx_pelaku_lapisan ON pelaku(lapisan);
 CREATE INDEX IF NOT EXISTS idx_pelaku_wilayah ON pelaku(kabupaten_kota);
 CREATE INDEX IF NOT EXISTS idx_pelaku_unit ON pelaku(unit_bri_terdekat);
@@ -65,6 +91,7 @@ CREATE INDEX IF NOT EXISTS idx_riwayat_rujukan ON riwayat_tahap(id_rujukan);
 
 CREATE TABLE IF NOT EXISTS daftar_resmi_principal (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id_rantai TEXT NOT NULL REFERENCES rantai(id_rantai),
   nama_badan_usaha TEXT NOT NULL,
   lapisan TEXT NOT NULL,
   induk TEXT,
@@ -128,12 +155,14 @@ CREATE TABLE IF NOT EXISTS jejak_akses (
 CREATE TABLE IF NOT EXISTS pengguna (
   id_pengguna TEXT PRIMARY KEY,
   nama TEXT NOT NULL, jabatan TEXT NOT NULL, peran TEXT NOT NULL, pin TEXT NOT NULL,
-  lingkup_wilayah TEXT, lingkup_unit TEXT, lingkup_principal TEXT
+  lingkup_wilayah TEXT, lingkup_unit TEXT, lingkup_principal TEXT,
+  lingkup_rantai TEXT                 -- daftar id_rantai dipisah "|"; kosong berarti semua
 );
 CREATE INDEX IF NOT EXISTS idx_pengguna_pin ON pengguna(pin);
 
 CREATE TABLE IF NOT EXISTS sesi (
-  token TEXT PRIMARY KEY, id_pengguna TEXT NOT NULL, dibuat TEXT NOT NULL
+  token TEXT PRIMARY KEY, id_pengguna TEXT NOT NULL, dibuat TEXT NOT NULL,
+  rantai_aktif TEXT REFERENCES rantai(id_rantai)
 );
 
 CREATE TABLE IF NOT EXISTS pengaturan (

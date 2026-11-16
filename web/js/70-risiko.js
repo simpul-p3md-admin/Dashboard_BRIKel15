@@ -18,9 +18,9 @@ async function layar_risiko() {
       <td class="r">${l.persen === null ? '—' : angka(l.persen, 1) + '%'}</td>
       <td><span class="lampu ${E(l.lampu)}"></span> ${l.lampu === 'tunggu' ? '—' : E(l.lampu)}</td></tr>`).join('')}</tbody></table></div>`;
 
-  const luar = d.tekananLuar.map(i => `<div class="card">${i.keadaan === 'contoh' ? BADGE_CONTOH : ''}
+  const luar = d.tekananLuar.map(i => `<div class="card">${i.keadaan === 'contoh' ? BADGE_CONTOH : BADGE_PUBLIK}
     <div class="small">${E(i.nama)} · ${E(i.periode)}</div>
-    <div style="font-size:22px;font-weight:700;color:#111827;margin-top:4px">${angka(i.nilai, 1)}
+    <div style="font-size:22px;font-weight:700;color:#111827;margin-top:4px">${angkaPersis(i.nilai)}
       <small style="font-size:13px;color:#6b7280;font-weight:600">${E(i.satuan)}</small>
       ${i.arah ? `<span class="bdg ${i.arah === 'naik' ? 'g' : 'w'}" style="margin-left:6px">${i.arah === 'naik' ? '▲' : '▼'} ${E(i.arah)}</span>` : ''}</div>
     <div class="sumber" style="margin-bottom:0">Sumber: <a href="${E(i.sumber_url)}" target="_blank" rel="noopener">${E(i.sumber_judul)}</a> · diakses ${E(tanggalID(i.tanggal_akses))}</div>
@@ -33,10 +33,11 @@ async function layar_risiko() {
     : '<div class="info ok">Tidak ada pelaku bersinyal dalam lingkup Anda.</div>') : '';
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal">Risiko</h1>
+    <h1 class="hal">Risiko ${E(d.rantai.nama)}</h1>
     <p class="ket">Sinyal dini per lapisan dan risiko yang menular antar lapisan.
       ${d.tingkat === 'agregat' ? 'Peran Anda melihat angka agregat' + (d.daftarPantau ? ' ditambah daftar pelaku bersinyal di unit Anda.' : '.') : ''}</p>
-    ${pita(d.pita)}
+
+    <div class="kepala"><p class="ins">${E(d.insight)}</p></div>
 
     <h3>Indeks risiko berantai</h3>
     ${gMeteran('Indeks berantai (0–100)', d.indeks.nilai, d.indeks.ambang)}

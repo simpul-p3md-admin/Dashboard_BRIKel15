@@ -16,29 +16,21 @@ async function layar_kebocoran() {
 
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Kebocoran</h1>
-    <p class="ket">Berapa bagian transaksi rantai yang benar-benar lewat kanal BRI di tiap lapisan.
-      Modul ini <b>paling banyak arsirnya</b>, dan itu memang temuannya: angkanya belum bisa dihitung oleh siapa pun.</p>
-    ${pita(d.pita)}
+    <p class="ket">Berapa bagian transaksi rantai ${E(d.rantai.nama)} yang benar-benar lewat kanal BRI.</p>
 
-    <div class="info warn">Seluruh nilai transaksi di layar ini belum punya sumber. Tidak ada angka yang ditebak atau diperkirakan.</div>
+    <div class="kepala"><p class="ins">${E(d.insight)}</p></div>
 
-    ${tangga}
-
-    <h3>Porsi kanal BRI per lapisan</h3>
-    ${tunggu('porsi_kanal_bri = Σ transaksi lewat BRI ÷ Σ transaksi total rantai', 'kedua sisi rumus belum tersedia', d.alasanTunggu)}
-
-    <h3>Tren porsi 6 bulan</h3>
-    ${tunggu('tren_porsi = porsi bulan ini − porsi 3 bulan lalu', 'butuh deret transaksi bulanan yang belum ada')}
-
-    <h3>Konteks dana murah</h3>
-    ${tunggu('Saldo mengendap per lapisan', 'bersumber dari sistem bank')}
-
-    <h3>Yang dibutuhkan agar layar ini hidup</h3>
+    <h3>Dua data yang dibutuhkan</h3>
     <div class="card">
       <div class="kv"><span class="k">Dari sistem bank</span><span class="v">nilai transaksi lewat BRI dan saldo mengendap per pelaku per bulan</span></div>
       <div class="kv"><span class="k">Dari principal</span><span class="v">nilai penjualan per distributor per bulan — butuh kesepakatan pertukaran data</span></div>
       <div class="kv"><span class="k">Batas</span><span class="v">nilai transaksi per pelaku tidak boleh dibuka kepada principal (kerahasiaan nasabah)</span></div>
     </div>
-    <p class="sumber">Pertanyaan terbuka nomor 4 di brief: apakah principal bersedia membuka angka penjualan per distributor. Tanpa itu, porsi kebocoran tidak bisa dihitung.</p>
+    <p class="sumber">Pertanyaan terbuka nomor 4 di brief: apakah anchor bersedia membuka angka penjualan per distributor.
+      Tanpa itu, porsi kebocoran tidak bisa dihitung oleh siapa pun, termasuk oleh BRI sendiri.</p>
+
+    <h3>Struktur yang sudah siap menerima angkanya</h3>
+    ${tangga}
+    ${tunggu('porsi_kanal_bri = Σ transaksi lewat BRI ÷ Σ transaksi total rantai', 'kedua sisi rumus belum tersedia', d.alasanTunggu)}
   </section>`;
 }

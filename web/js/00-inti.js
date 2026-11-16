@@ -24,6 +24,11 @@ const angka = (n, d = 0) => n === null || n === undefined || Number.isNaN(n) ? '
   : Number(n).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 const tanggalID = (t) => !t ? '—' : new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 const inisial = (n) => (n || '?').split(' ').slice(0, 2).map(x => x[0]).join('').toUpperCase();
+/* Satuan volume pembelian ikut rantai yang dibuka: ton untuk pupuk dan semen, ton TBS untuk
+   sawit, koli untuk farmasi. Menulis "ton" untuk vaksin akan salah. */
+const satuanVol = () => (S.saya && S.saya.rantai && S.saya.rantai.satuan) || 'ton';
+/* Angka indikator ditulis sepersis sumbernya: 0,46 tetap 0,46, bukan dibulatkan jadi 0,5. */
+const angkaPersis = (n) => angka(n, Number.isInteger(Number(n) * 10) ? 1 : 2);
 
 function toast(pesan, salah) {
   const t = $('#toast'); t.textContent = pesan; t.className = 'show' + (salah ? ' err' : '');
@@ -31,17 +36,19 @@ function toast(pesan, salah) {
 }
 
 /* ---------- komponen bersama ----------
-   Label data memakai istilah yang sama dengan deck dan laporan (slide 13):
-     PUBLIK   angka dari sumber terbuka bertanggal
-     PROKSI   turunan data publik dengan asumsi tertulis
-     SIMULASI angka contoh, menjadi spesifikasi kebutuhan data saat pilot
+   Label data memakai bahasa sehari-hari, sama dengan deck dan naskah (K-023, arahan
+   coach 16 Nov 2026: "ini banyak kata-kata yang membingungkan"). Dulu tertulis
+   PUBLIK / PROKSI / SIMULASI; sekarang:
+     SUMBER UMUM    angka dari sumber terbuka bertanggal
+     HITUNGAN KAMI  turunan data publik dengan asumsi yang ditulis
+     ANGKA CONTOH   angka karangan, sekaligus daftar data yang diminta saat pilot
    Blok berarsir "menunggu akses data" tetap dipakai untuk field yang sama sekali
    belum punya sumber, karena di situ kami memilih tidak menampilkan angka apa pun. */
-const BADGE_CONTOH = '<span class="tcontoh">SIMULASI</span>';
-const BADGE_PUBLIK = '<span class="tcontoh pub">PUBLIK</span>';
-const BADGE_PROKSI = '<span class="tcontoh prx">PROKSI</span>';
-const LEGENDA_LABEL = '<p class="sumber">PUBLIK = sumber terbuka bertanggal · PROKSI = turunan data publik dengan asumsi tertulis · '
-  + 'SIMULASI = angka contoh yang sekaligus menjadi daftar kebutuhan data saat pilot. '
+const BADGE_CONTOH = '<span class="tcontoh">ANGKA CONTOH</span>';
+const BADGE_PUBLIK = '<span class="tcontoh pub">SUMBER UMUM</span>';
+const BADGE_PROKSI = '<span class="tcontoh prx">HITUNGAN KAMI</span>';
+const LEGENDA_LABEL = '<p class="sumber">SUMBER UMUM = angka dari sumber terbuka bertanggal · HITUNGAN KAMI = turunan data umum '
+  + 'dengan asumsi yang ditulis · ANGKA CONTOH = angka karangan, yang sekaligus menjadi daftar data yang kami minta saat pilot. '
   + 'Blok berarsir berarti belum ada sumbernya sama sekali, jadi tidak kami isi angka.</p>';
 
 /* Pita status data — tiap layar wajib punya (brief bagian 6). */
@@ -81,6 +88,24 @@ const gridMetrik = (daftar, keadaan = 'contoh') => `<div class="mtk">${daftar.ma
   ${keadaan === 'contoh' ? '<div class="tanda">' + BADGE_CONTOH + '</div>' : ''}</div>`;
 
 const CATATAN_AMBANG = '<p class="sumber">Ambang warna di layar ini adalah <b>usulan tim, belum dikalibrasi dan belum disahkan</b>. Admin dapat mengubahnya di Pengaturan.</p>';
+
+/* Kepala layar: satu kalimat kesimpulan, lalu paling banyak tiga angka.
+   Arahan coach 16 Nov 2026: dashboard yang sedikit tampilannya tetapi memberi gambaran.
+   Kalimatnya dihitung di server, bukan ditulis di sini, supaya ikut berubah bila datanya berubah. */
+function kepala(d, maks = 3) {
+  if (!d || !d.insight) return '';
+  const angkaHtml = (d.angka || []).slice(0, maks).map(a => `<div>
+    <b>${angka(a.nilai, Number.isInteger(a.nilai) ? 0 : 1)}</b>
+    <span>${E(a.nama)}</span>${a.satuan ? `<small>${E(a.satuan)}</small>` : ''}</div>`).join('');
+  return `<div class="kepala">
+    <p class="ins">${E(d.insight)}</p>
+    ${angkaHtml ? `<div class="angka3">${angkaHtml}<div class="tanda">${BADGE_CONTOH}</div></div>` : ''}
+  </div>`;
+}
+
+/* Lencana kesiapan data satu rantai. */
+const LENCANA_RANTAI = { terbuka: 'g', sebagian: 'w', menunggu: 'n' };
+const lencanaRantai = (r) => `<span class="bdg ${LENCANA_RANTAI[r.status_data] || 'n'}">${E(r.label_status)}</span>`;
 
 /* ---------- grafik SVG sederhana (tanpa pustaka luar) ---------- */
 function gBatang(judul, data, opsi = {}) {
@@ -164,6 +189,12 @@ function sheet(judul, isiHtml) {
 
 /* ---------- daftar layar ---------- */
 const LAYAR = [
+  { id: 'direksi', kode: '★', nama: 'Halaman direksi', pendek: 'Direksi', modul: 'A', direksi: true,
+    ikon: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>' },
+  { id: 'rantai', kode: '◆', nama: 'Pilih rantai', pendek: 'Rantai', modul: null, banyakRantai: true, bukanPelaksana: true,
+    ikon: '<path d="M4 7h16M4 12h10M4 17h6"/><circle cx="19" cy="15" r="3"/>' },
+  { id: 'lintas', kode: '≡', nama: 'Lintas rantai', modul: 'A', banyakRantai: true, bukanPelaksana: true,
+    ikon: '<path d="M3 5h18M3 12h18M3 19h18"/><circle cx="7" cy="5" r="1.6"/><circle cx="14" cy="12" r="1.6"/><circle cx="10" cy="19" r="1.6"/>' },
   { id: 'ringkasan', kode: '0', nama: 'Ringkasan', modul: null, ikon: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 7h8V3h-8z"/>' },
   { id: 'peta', kode: 'A', nama: 'Peta Ekosistem', modul: 'A', ikon: '<path d="M9 20l-6 2V6l6-2m0 16 6 2m-6-2V4m6 18 6-2V4l-6 2m0 14V6m0 0L9 4"/>' },
   { id: 'pipeline', kode: 'B', nama: 'Prioritas', modul: 'B', ikon: '<path d="M3 6h18M6 12h12M10 18h4"/>' },
@@ -174,7 +205,19 @@ const LAYAR = [
   { id: 'jejak', kode: '⎘', nama: 'Jejak akses', peran: ['ADMIN', 'RISK'], ikon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>' },
 ];
 
-const bolehLayar = (l) => l.peran ? l.peran.includes(S.saya.peran) : (!l.modul || S.saya.akses[l.modul] !== 'tidak');
+/* Layar lintas rantai dan pemilih rantai hanya muncul bila peran itu memang
+   memegang lebih dari satu rantai. Peran yang cuma punya satu tidak perlu memilih. */
+const PELAKSANA = ['MANTRI', 'KEPALA_UNIT'];
+const bolehLayar = (l) => {
+  if (l.direksi && !S.saya.bolehDireksi) return false;
+  /* Lintas rantai digantikan halaman direksi bagi peran yang boleh membukanya. */
+  if (l.id === 'lintas' && S.saya.bolehDireksi) return false;
+  if (l.banyakRantai && (S.saya.jumlahRantai || 1) < 2) return false;
+  /* Pelaksana lapangan tetap bisa berpindah rantai lewat tombol di kepala halaman,
+     tetapi layar perbandingan antar-rantai bukan pekerjaannya. */
+  if (l.bukanPelaksana && PELAKSANA.includes(S.saya.peran)) return false;
+  return l.peran ? l.peran.includes(S.saya.peran) : (!l.modul || S.saya.akses[l.modul] !== 'tidak');
+};
 
 function gambarMenu() {
   const boleh = LAYAR.filter(bolehLayar);
@@ -183,7 +226,7 @@ function gambarMenu() {
   const utama = boleh.length > 5 ? boleh.slice(0, 4) : boleh;
   const sisa = boleh.slice(utama.length);
   $('#menuBawah').innerHTML = utama.map(l => `<button class="${l.id === S.layar ? 'on' : ''}" data-l="${l.id}">
-    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg>${E(l.nama.split(' ')[0])}</button>`).join('')
+    <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg>${E(l.pendek || l.nama.split(' ')[0])}</button>`).join('')
     + (sisa.length ? `<button id="btnLainnya" class="${sisa.some(l => l.id === S.layar) ? 'on' : ''}">
       <svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Lainnya</button>` : '');
   for (const b of document.querySelectorAll('[data-l]')) b.onclick = () => buka(b.dataset.l);
@@ -210,6 +253,48 @@ async function buka(id) {
   window.scrollTo(0, 0);
 }
 
+/* Layar pertama setelah masuk. Pelaksana lapangan langsung ke daftar garapannya;
+   peran yang memegang banyak rantai memilih rantainya dulu. */
+const LAYAR_AWAL = { MANTRI: 'pipeline', KEPALA_UNIT: 'pipeline' };
+
+function layarAwal() {
+  const s = S.saya;
+  if (LAYAR_AWAL[s.peran]) return LAYAR_AWAL[s.peran];
+  if (s.bolehDireksi) return 'direksi';
+  if ((s.jumlahRantai || 1) > 1) return 'rantai';
+  return bolehLayar(LAYAR.find(l => l.id === 'ringkasan')) ? 'ringkasan' : LAYAR.find(bolehLayar).id;
+}
+
+/* Dipanggil setelah rantai dipindah: perbarui kepala halaman lalu gambar ulang layar. */
+async function segarkanRantai(idLayar) {
+  S.saya = await api('saya');
+  tulisKepalaRantai();
+  await buka(idLayar || S.layar);
+}
+
+function tulisKepalaRantai() {
+  const r = S.saya.rantai;
+  const el = $('#rantaiNama');
+  if (!el || !r) return;
+  el.textContent = r.nama;
+  $('#btnRantai').title = `${r.anchor} · ${r.label_status}`;
+  $('#btnRantai').classList.toggle('hidden', (S.saya.jumlahRantai || 1) < 2);
+}
+
+async function pilihRantaiSheet() {
+  const { isi } = sheet('Pilih rantai distribusi', '<div class="empty">Memuat…</div>');
+  const d = await api('daftarRantai');
+  isi.innerHTML = `<p class="sumber" style="margin-top:0">Satu rantai adalah satu nasabah korporasi beserta jaringan
+    distribusinya. Pola pengawalannya sama; yang berbeda hanya sebutan tiap lapisan dan ketersediaan daftarnya.</p>
+    <div class="grid-rantai" style="grid-template-columns:1fr">${d.kartu.map(kartuRantai).join('')}</div>`;
+  for (const b of isi.querySelectorAll('[data-r]')) b.onclick = async () => {
+    await api('pilihRantai', b.dataset.r);
+    $('#modalWadah').innerHTML = '';
+    await segarkanRantai(S.layar === 'rantai' ? 'ringkasan' : S.layar);
+    toast('Rantai dipindah');
+  };
+}
+
 function pasangApp() {
   const s = S.saya;
   $('#namaSaya').textContent = s.nama;
@@ -217,6 +302,8 @@ function pasangApp() {
   $('#avatar').textContent = inisial(s.nama);
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
+  tulisKepalaRantai();
+  $('#btnRantai').onclick = pilihRantaiSheet;
   $('#btnSegar').onclick = () => buka(S.layar);
   $('#btnProfil').onclick = profilSheet;
   if (localStorage.getItem('dpp_ciut') === '1') $('#app').classList.add('ciut');
@@ -225,13 +312,13 @@ function pasangApp() {
     localStorage.setItem('dpp_ciut', ciut ? '1' : '0');
     $('#btnCiut').title = ciut ? 'Lebarkan menu' : 'Perkecil menu';
   };
-  buka(bolehLayar(LAYAR[0]) ? 'ringkasan' : LAYAR.find(bolehLayar).id);
+  buka(layarAwal());
 }
 
 function profilSheet() {
   const s = S.saya;
   const baris = Object.entries(s.akses).map(([m, t]) => {
-    const nama = LAYAR.find(l => l.modul === m).nama;
+    const nama = LAYAR.find(l => l.modul === m && !l.banyakRantai && !l.direksi).nama;
     const w = t === 'penuh' ? 'g' : t === 'agregat' ? 'w' : 'n';
     return `<div class="kv"><span class="k">${E(m)}. ${E(nama)}</span><span class="v"><span class="bdg ${w}">${E(t)}</span></span></div>`;
   }).join('');
@@ -239,8 +326,10 @@ function profilSheet() {
     <div class="card"><div class="kv"><span class="k">Nama</span><span class="v">${E(s.nama)}</span></div>
       <div class="kv"><span class="k">Jabatan</span><span class="v">${E(s.jabatan)}</span></div>
       <div class="kv"><span class="k">Peran</span><span class="v"><b>${E(s.peran)}</b></span></div>
-      <div class="kv"><span class="k">Cakupan data</span><span class="v">${E(s.lingkup)}</span></div>
-      <div class="kv"><span class="k">Pelaku terlihat</span><span class="v">${angka(s.jumlahPelaku)} pelaku</span></div></div>
+      <div class="kv"><span class="k">Cakupan wilayah</span><span class="v">${E(s.lingkup)}</span></div>
+      <div class="kv"><span class="k">Rantai yang boleh dilihat</span><span class="v">${angka(s.jumlahRantai)} rantai</span></div>
+      <div class="kv"><span class="k">Rantai yang dibuka</span><span class="v">${E(s.rantai ? s.rantai.nama : '—')}</span></div>
+      <div class="kv"><span class="k">Pelaku terlihat</span><span class="v">${angka(s.jumlahPelaku)} pelaku di rantai ini</span></div></div>
     <h3>Hak lihat per modul</h3><div class="card">${baris}</div>
     <p class="sumber">Matriks ini usulan tim dan belum ditinjau unit kepatuhan maupun hukum. Pembatasan wilayah dipasang di lapisan kueri, bukan di tampilan.</p>
     <button class="btn sec" id="btnKeluar" style="width:100%">Keluar</button>`);

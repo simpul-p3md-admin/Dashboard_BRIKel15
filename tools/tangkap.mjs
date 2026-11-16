@@ -13,9 +13,13 @@ mkdirSync(KELUAR, { recursive: true });
 const PIN = { PRINCIPAL: '417203', RM_CB: '528614', RO: '630925', KEPALA_UNIT: '741836', MANTRI: '852947', RISK: '963158', ADMIN: '174269' };
 
 /* nama berkas, layar, peran, dan apakah seluruh halaman ikut diambil */
+/* tunggu: jeda tambahan untuk layar berpeta, supaya ubin citra satelit sempat termuat. */
 const DAFTAR = [
+  { berkas: 'app9_direksi', layar: 'direksi', peran: 'RM_CB', penuh: true, tunggu: 7000 },
+  { berkas: 'app7_rantai', layar: 'rantai', peran: 'RM_CB', penuh: true },
+  { berkas: 'app8_lintas', layar: 'lintas', peran: 'RM_CB' },
   { berkas: 'app0_ringkasan', layar: 'ringkasan', peran: 'RM_CB' },
-  { berkas: 'app1_peta', layar: 'peta', peran: 'RM_CB', penuh: true },
+  { berkas: 'app1_peta', layar: 'peta', peran: 'RM_CB', penuh: true, tunggu: 6000 },
   { berkas: 'app2_pipeline', layar: 'pipeline', peran: 'KEPALA_UNIT', penuh: true },
   { berkas: 'app3_validasi', layar: 'validasi', peran: 'RM_CB' },
   { berkas: 'app4_kebocoran', layar: 'kebocoran', peran: 'RISK', penuh: true },
@@ -35,10 +39,10 @@ async function masuk(page, peran) {
   await page.waitForSelector('#isi h1.hal', { timeout: 15000 });
 }
 
-async function bukaLayar(page, layar) {
+async function bukaLayar(page, layar, tunggu = 600) {
   await page.evaluate((l) => window.buka(l), layar);
   await page.waitForSelector('#isi h1.hal', { timeout: 15000 });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(tunggu);
 }
 
 const peramban = await chromium.launch();
@@ -48,7 +52,12 @@ const page = await konteks.newPage();
 let peranKini = null;
 for (const d of DAFTAR) {
   if (d.peran !== peranKini) { await masuk(page, d.peran); peranKini = d.peran; }
-  await bukaLayar(page, d.layar);
+  /* Peta Ekosistem diambil untuk rantai Pupuk Kujang supaya sama dengan cerita di deck. */
+  if (d.layar === 'peta') await page.evaluate(async () => {
+    /* global api, S, tulisKepalaRantai */
+    await api('pilihRantai', 'R-PUPUK'); S.saya = await api('saya'); tulisKepalaRantai();
+  });
+  await bukaLayar(page, d.layar, d.tunggu);
   await page.screenshot({ path: join(KELUAR, d.berkas + '.png') });
   console.log(`  ${d.berkas}.png  (${d.peran})`);
   if (d.penuh) {

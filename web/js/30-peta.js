@@ -1,8 +1,10 @@
-/* Layar A · Peta Ekosistem — sebaran pelaku, pohon rantai anchor→PUD→PPTS→petani, kartu pelaku. */
+/* Layar A · Peta Ekosistem — sebaran pelaku, bentuk rantai dari anchor sampai hilir, kartu pelaku.
+   Sebutan tiap lapisan diambil dari rantai yang sedang dibuka, bukan dipaku ke istilah pupuk. */
 'use strict';
 
 const WARNA_LAPISAN = { L0: '#14254d', L1: '#22408a', L2: '#2c50a8', L3: '#c9a227' };
-const KODE_LAPISAN = { L0: 'Anchor', L1: 'PUD', L2: 'PPTS', L3: 'Tani' };
+const kodeLapisan = (l) => (S.saya && S.saya.lapisan && S.saya.lapisan[l] ? S.saya.lapisan[l].kode : l);
+const KODE_LAPISAN = new Proxy({}, { get: (_, l) => kodeLapisan(l) });
 
 function gPeta(titik, bisaKlik) {
   if (!titik.length) return `<div class="gfk"><div class="empty">Belum ada pelaku berkoordinat dalam lingkup Anda.</div></div>`;
@@ -43,21 +45,21 @@ function gPohon(pohon) {
     return kepala + `<div class="ank">${ank.map(x => simpul(x, dalam + 1)).join('')}</div>`;
   };
   const akar = pohon.filter(p => !p.induk || !pohon.some(x => x.id === p.induk));
-  return `<div class="gfk pohon">${BADGE_CONTOH}<div class="jd">Struktur rantai — klik PUD untuk membuka jaringannya</div>${akar.map(p => simpul(p, 0)).join('')}</div>`;
+  return `<div class="gfk pohon">${BADGE_CONTOH}<div class="jd">Struktur rantai — klik ${E(kodeLapisan('L1'))} untuk membuka jaringannya</div>${akar.map(p => simpul(p, 0)).join('')}</div>`;
 }
 
 async function layar_peta() {
   const d = await api('peta');
   const agregat = d.tingkat !== 'penuh';
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal">Peta Ekosistem</h1>
+    <h1 class="hal">Peta ${E(d.rantai.nama)}</h1>
     <p class="ket">Siapa ada di lapisan mana, di bawah siapa, dan ditangani kantor BRI yang mana.
       ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>: tanpa identitas pelaku.' : ''}</p>
-    ${pita(d.pita)}
+
+    <div class="kepala"><p class="ins">${E(d.insight)}</p></div>
+
+    <div id="petaRantai"><div class="empty">Memuat peta…</div></div>
     ${gridMetrik(d.metrik)}
-    ${CATATAN_AMBANG}
-    ${gPeta(d.titik, !agregat)}
-    ${gBatang('Jumlah pelaku per lapisan', d.perLapisan.map(l => ({ label: l.kode, jumlah: l.jumlah })))}
     ${d.pohon ? gPohon(d.pohon) : ''}
     <h3>Sebaran wilayah</h3>
     <div class="tbl"><table><thead><tr><th>Kabupaten / kota</th><th class="r">Pelaku</th></tr></thead>
@@ -66,7 +68,31 @@ async function layar_peta() {
   </section>`;
 
   for (const el of document.querySelectorAll('[data-p]')) el.onclick = (ev) => { ev.stopPropagation(); kartuPelaku(el.dataset.p); };
+
+  /* Peta satelit, titik diwarnai menurut lapisan. Bila pustaka peta tidak bisa dimuat,
+     sebaran titik versi sederhana tetap ditampilkan. */
+  const lapisan = S.saya.lapisan || {};
+  try {
+    await PetaIndonesia.buat($('#petaRantai'), {
+      titik: d.titik.map(t => ({ ...t, keterangan: (lapisan[t.lapisan] ? lapisan[t.lapisan].kode : '') + ' · ' })),
+      tinggi: 440,
+      warnaTitik: (t) => WARNA_LAPISAN_PETA[t.lapisan],
+      legendaTitik: ['L1', 'L2', 'L3'].map(l => ({ warna: WARNA_LAPISAN_PETA[l], label: lapisan[l] ? lapisan[l].kode : l })),
+      ringkasTitik: (isi) => `<div class="pi-per">${['L1', 'L2', 'L3'].map(l => {
+        const n = isi.filter(t => t.lapisan === l).length;
+        return n ? `<span><i style="background:${WARNA_LAPISAN_PETA[l]}"></i>${E(lapisan[l] ? lapisan[l].kode : l)} <b>${n}</b></span>` : '';
+      }).join('')}</div>`,
+      bukaPelaku: agregat ? null : (id) => kartuPelaku(id),
+    });
+  } catch (e) {
+    $('#petaRantai').innerHTML = `<div class="info warn">Peta satelit tidak bisa dimuat (${E(e.message)}). Ditampilkan sebaran titiknya saja.</div>`
+      + gPeta(d.titik, !agregat);
+    for (const el of document.querySelectorAll('#petaRantai [data-p]')) el.onclick = (ev) => { ev.stopPropagation(); kartuPelaku(el.dataset.p); };
+  }
 }
+
+/* Warna lapisan di atas citra satelit: anchor putih, lalu kuning, biru muda, merah muda. */
+const WARNA_LAPISAN_PETA = { L0: '#ffffff', L1: '#f2c14e', L2: '#4cc9f0', L3: '#ff8fab' };
 
 async function kartuPelaku(id) {
   const { isi } = sheet('Kartu pelaku', '<div class="empty">Memuat…</div>');
@@ -80,7 +106,7 @@ async function kartuPelaku(id) {
         <div class="kv"><span class="k">Skor prioritas</span><span class="v"><span class="lampu ${E(p.lampu_skor)}"></span> <b>${p.skor ?? '—'}</b> dari 100</span></div>
         <div class="kv"><span class="k">Lama usaha</span><span class="v">${p.lama_usaha ?? '—'} tahun${p.tahun_berdiri ? ` (berdiri ${p.tahun_berdiri})` : ''}</span></div>
         <div class="kv"><span class="k">Frekuensi pembelian</span><span class="v">${angka(p.frekuensi_pembelian, 1)} kali per bulan</span></div>
-        <div class="kv"><span class="k">Volume pembelian</span><span class="v">${angka(p.volume_pembelian_ton, 1)} ton per bulan</span></div>
+        <div class="kv"><span class="k">Volume pembelian</span><span class="v">${angka(p.volume_pembelian_ton, 1)} ${E(satuanVol())} per bulan</span></div>
         <div class="kv"><span class="k">Nilai pembelian</span><span class="v">${rp(p.nilai_pembelian_rp)} per bulan</span></div>
         <div class="kv"><span class="k">Jaringan di bawahnya</span><span class="v"><b>${d.multiplier.seluruh}</b> pelaku (${d.multiplier.langsung} langsung)</span></div>
         <div class="kv"><span class="k">Ditangani</span><span class="v">${E(p.kantor_penanganan || '—')}</span></div>
@@ -97,7 +123,7 @@ async function kartuPelaku(id) {
       </div>
 
       ${d.anak.length ? `<h3>Jaringan langsung <span class="sisa">${d.anak.length} pelaku</span></h3>
-        <div class="tbl"><table><thead><tr><th>Pelaku</th><th class="r">Ton/bln</th><th class="r">Frek</th></tr></thead>
+        <div class="tbl"><table><thead><tr><th>Pelaku</th><th class="r">Volume/bln</th><th class="r">Frek</th></tr></thead>
         <tbody>${d.anak.slice(0, 20).map(x => `<tr class="klik" data-anak="${E(x.id_pelaku)}"><td>${E(x.nama_badan_usaha)}</td>
           <td class="r">${angka(x.volume_pembelian_ton, 1)}</td><td class="r">${angka(x.frekuensi_pembelian, 1)}</td></tr>`).join('')}</tbody></table></div>` : ''}
 

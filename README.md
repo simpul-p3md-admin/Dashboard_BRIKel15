@@ -3,8 +3,23 @@
 Prototipe dashboard ALP Kelompok 15 (P3MD Batch-1 · SBM ITB × PT BRI): memetakan jaringan distribusi anchor,
 memeringkat calon nasabah yang paling layak didatangi, dan membagikannya ke kantor BRI yang berwenang.
 
-Rantai mengikuti keterangan RO Jakarta (12 November 2026):
-**Pupuk Kujang (anchor) → PUD (Pelaku Usaha Distribusi) → PPTS (Penerima Pupuk pada Titik Serah) → petani**.
+**Lima rantai distribusi se-Indonesia** (K-022, K-026). Polanya sama untuk tiap nasabah korporasi yang
+punya jaringan distribusi; yang berbeda hanya sebutan lapisan dan dari mana daftar aslinya diambil.
+Nama anchor perusahaan sungguhan sebagai **ilustrasi**; seluruh jaringan di bawahnya angka contoh.
+
+| Rantai | Lapisan 1 → 2 → 3 | Wilayah edar (contoh) | Daftar asli diambil dari |
+|---|---|---|---|
+| Pupuk Kujang | distributor → kios → petani | Jawa Barat, Banten | sumber umum |
+| Semen Gresik | distributor → toko bangunan → pemborong | Jawa, Bali, NTB, Kalsel, Sulsel | anchor |
+| Wings | distributor → grosir → warung | 23 provinsi | anchor |
+| Astra Agro Lestari | koperasi → pengepul → petani plasma | Sumatera, Kalimantan, Sulawesi | anchor |
+| Bio Farma | PBF → apotek → klinik | 17 provinsi | sebagian umum, sebagian anchor |
+
+**Halaman direksi** (K-027) merangkum kelima rantai dalam satu halaman, dengan peta satelit yang bisa
+diperbesar dari provinsi sampai desa. Batas provinsi dan kabupaten seluruh Indonesia dari geoBoundaries;
+kecamatan dan desa hanya Pulau Jawa, dari data Kemendagri/BIG 2019–2020 yang disederhanakan (diolah dari
+repositori depfr/WEBGISATGAS). Berkasnya di `web/peta/`, dibuat ulang dengan
+`node tools/siapkan-peta.mjs <folder-unduhan>`. Alur lengkap: `../06_naskah/alur_aplikasi.md`.
 
 Tidak ada integrasi ke sistem bank mana pun dan tidak ada data nasabah. **Seluruh isi basis data adalah data
 contoh (seed).** Tampilannya mengikuti gaya Simpul P3MD: navy–emas, menu kiri di laptop, navigasi bawah di HP.
@@ -74,10 +89,11 @@ npx wrangler d1 execute dashboard-pipeline --remote --command "UPDATE pengguna S
 node test/uji.mjs
 ```
 
-51 pemeriksaan lewat HTTP, jadi bisa diarahkan ke mana saja: server lokal, `wrangler dev`, atau alamat
+106 pemeriksaan lewat HTTP, jadi bisa diarahkan ke mana saja: server lokal, `wrangler dev`, atau alamat
 yang sudah tayang (`$env:API = "https://.../api"`). Isinya: matriks hak akses tiap peran, pemisahan
-wilayah di lapisan kueri, tingkat agregat tanpa identitas, ambang yang tersimpan di basis data, jejak
-akses, dan aturan tahap pipeline.
+wilayah di lapisan kueri, **pemisahan rantai** (memanggil id pelaku dari rantai lain ditolak server),
+tingkat agregat tanpa identitas, ambang yang tersimpan di basis data, jejak akses, dan keharusan tiap
+layar memberi satu kalimat kesimpulan.
 
 ## Isi
 
@@ -95,11 +111,16 @@ akses, dan aturan tahap pipeline.
 Kontrak API: `POST /api` dengan `{ "fn": "...", "args": [...], "token": "..." }` →
 `{ "ok": true, "hasil": ... }` atau `{ "ok": false, "error": "..." }`.
 
-## Enam layar
+## Layar
+
+Tiap layar menjawab **satu** pertanyaan, diawali satu kalimat kesimpulan yang dihitung dari data,
+lalu paling banyak tiga angka (K-023, arahan coach 16 November 2026).
 
 | Layar | Isi | Keadaan data |
 |---|---|---|
-| 0 · Ringkasan | rantai L0–L3, rujukan aktif, lampu lima modul, indikator publik | contoh |
+| Pilih rantai | kartu tiap rantai: lapisan, cakupan, kesiapan daftar pelaku | contoh |
+| Lintas rantai | satu baris per rantai untuk pimpinan: rantai mana yang paling tertinggal | contoh |
+| 0 · Ringkasan | bentuk rantai L0–L3, tiga angka pokok, indikator publik | contoh |
 | A · Peta Ekosistem | sebaran titik, pohon rantai, cakupan pemetaan, kartu pelaku | contoh |
 | B · Prioritas Kunjungan | peringkat prospek dari lama usaha, frekuensi, dan volume pembelian; penyaring volume; pembagian ke kantor cabang/unit | contoh |
 | C · Validasi | donat hasil pencocokan, antrean peninjauan, putusan cocok/tidak cocok + alasan, status sudah/belum dikunjungi | contoh |
@@ -108,8 +129,13 @@ Kontrak API: `POST /api` dengan `{ "fn": "...", "args": [...], "token": "..." }`
 
 ## Aturan yang dipasang di kode
 
-- **Tiga keadaan tampilan.** Angka seed selalu bertanda `[contoh]`. Field yang belum punya sumber tampil
+- **Tiga keadaan tampilan.** Angka seed bertanda `SIMULASI`. Field yang belum punya sumber tampil
   berarsir dengan tulisan "menunggu akses data", tidak diisi angka dan tidak disembunyikan.
+- **Pemisahan rantai bersifat keras.** Sama seperti pembatasan wilayah: rantai yang sedang dibuka
+  tersimpan di sesi dan dipasang sebagai subkueri. Memanggil id pelaku dari rantai lain ditolak server,
+  dan peran yang `lingkup_rantai`-nya diisi tidak bisa berpindah ke rantai di luar daftarnya.
+- **Skor dinormalkan per lapisan dan per rantai.** Satu distributor tidak diadu dengan satu kios, dan
+  kios pupuk tidak diadu dengan toko bangunan.
 - **Indeks berantai tidak dihitung sebagian.** Tiga dari empat komponennya bersumber internal dan belum ada
   aksesnya, jadi meterannya kosong dan komponennya dirinci apa adanya.
 - **Pembatasan wilayah bersifat keras.** Lingkup peran dipasang sebagai subkueri di dalam SQL, bukan daftar id

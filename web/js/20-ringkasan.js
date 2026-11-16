@@ -1,4 +1,5 @@
-/* Layar 0 · Ringkasan — rantai anchor→PUD→PPTS→petani, prospek utama, lampu lima modul, indikator publik. */
+/* Layar 0 · Ringkasan satu rantai — satu kalimat kesimpulan, tiga angka, bentuk rantainya,
+   lalu indikator publik. Sebutan lapisan ikut rantai yang sedang dibuka. */
 'use strict';
 
 function blokRantai(perLapisan) {
@@ -13,9 +14,9 @@ function blokRantai(perLapisan) {
 }
 
 function blokIndikator(daftar) {
-  return daftar.map(i => `<div class="card">${i.keadaan === 'contoh' ? BADGE_CONTOH : ''}
+  return daftar.map(i => `<div class="card">${i.keadaan === 'contoh' ? BADGE_CONTOH : BADGE_PUBLIK}
     <div class="small">${E(i.nama)} · ${E(i.periode)}</div>
-    <div style="font-size:24px;font-weight:700;color:#111827;margin-top:4px">${angka(i.nilai, 1)}
+    <div style="font-size:24px;font-weight:700;color:#111827;margin-top:4px">${angkaPersis(i.nilai)}
       <small style="font-size:13px;color:#6b7280;font-weight:600">${E(i.satuan)}</small>
       ${i.arah ? `<span class="bdg ${i.arah === 'naik' ? 'g' : 'w'}" style="margin-left:6px">${i.arah === 'naik' ? '▲' : '▼'} ${E(i.arah)}</span>` : ''}</div>
     <div class="sumber" style="margin-bottom:0">Sumber: <a href="${E(i.sumber_url)}" target="_blank" rel="noopener">${E(i.sumber_judul)}</a> · diakses ${E(tanggalID(i.tanggal_akses))}</div>
@@ -25,34 +26,21 @@ function blokIndikator(daftar) {
 async function layar_ringkasan() {
   const d = await api('ringkasan');
   S.data.ringkasan = d;
-  const lampu = d.lampuModul.map(m => `<div class="card" style="margin-bottom:0">
-    ${m.keadaan === 'contoh' ? BADGE_CONTOH : ''}
-    <div class="small"><span class="lampu ${E(m.lampu)}"></span> Modul ${E(m.modul)} · ${E(m.nama)}</div>
-    <div style="font-size:22px;font-weight:700;margin-top:6px;color:${m.lampu === 'tunggu' ? '#9ca3af' : '#111827'}">
-      ${m.nilai === null ? '<span style="font-size:14px">menunggu data</span>' : angka(m.nilai, 1)}</div>
-    <div class="cat small" style="font-size:11.5px">${E(m.satuan)}${m.akses === 'agregat' ? ' · hanya agregat' : ''}</div>
-  </div>`).join('');
+  const r = d.rantai;
 
+  /* Lampu lima modul dihapus dari layar ini (arahan coach 16 Nov 2026): isinya
+     mengulang menu kiri dan membuat pembaca harus membaca keterangan dulu sebelum
+     sampai ke intinya. Kesiapan tiap modul tetap terlihat saat layarnya dibuka. */
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal">Ringkasan</h1>
-    <p class="ket">Posisi jaringan Pupuk Kujang dan prospeknya dalam lingkup peran Anda: <b>${E(S.saya.lingkup)}</b>.</p>
-    ${pita(d.pita)}
+    <h1 class="hal">${E(r.nama)}</h1>
+    <p class="ket">${E(r.anchor)} · wilayah yang Anda pegang: <b>${E(S.saya.lingkup)}</b></p>
 
-    <div class="kotak4">
-      <div><b>${angka(d.totalPelaku)}</b><span>pelaku terpetakan</span></div>
-      <div><b>${angka(d.prospekUtama)}</b><span>prospek utama</span></div>
-      <div><b>${angka(d.belumDikunjungi)}</b><span>belum dikunjungi</span></div>
-      <div><b>${d.cakupan === null ? '—' : angka(d.cakupan, 1) + '%'}</b><span>cakupan pemetaan</span></div>
-    </div>
+    ${kepala(d)}
 
-    <h3>Rantai distribusi <span class="sisa">dari ${angka(d.didaftarkan)} pelaku yang didaftarkan anchor</span></h3>
+    <h3>Rantai distribusi${d.didaftarkan ? ` <span class="sisa">dari ${angka(d.didaftarkan)} pelaku menurut anchor</span>` : ''}</h3>
     ${blokRantai(d.perLapisan)}
-    <p class="sumber">Rantai mengikuti keterangan RO Jakarta (12 November 2026): Pupuk Kujang → PUD → PPTS → petani.
-      Jumlah pelaku adalah <b>data contoh</b>.</p>
-
-    <h3>Lampu status lima modul</h3>
-    <div class="mtk">${lampu}</div>
-    ${CATATAN_AMBANG}
+    <p class="sumber">${E(r.label_status)}. Sumber daftar: ${E(r.sumber)}.
+      Jumlah pelaku di layar ini adalah <b>angka contoh</b>.</p>
 
     <h3>Tekanan dari luar <span class="sisa">indikator publik</span></h3>
     ${blokIndikator(d.indikator)}

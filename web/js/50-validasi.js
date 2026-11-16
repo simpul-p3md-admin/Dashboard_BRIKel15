@@ -13,26 +13,17 @@ async function layar_validasi() {
   const k = d.kunjungan;
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal">Validasi</h1>
+    <h1 class="hal">Validasi ${E(d.rantai.nama)}</h1>
     <p class="ket">Dua hal di satu layar: memastikan pelaku benar bagian jaringan anchor, dan menandai
-      siapa yang <b>sudah atau belum dikunjungi</b> unit kerja.
+      siapa yang <b>sudah atau belum didatangi</b> unit kerja.
       ${agregat ? 'Peran Anda melihat modul ini pada tingkat <b>agregat</b>.' : ''}</p>
-    ${pita(d.pita)}
 
-    ${gridMetrik([
-      { nama: 'Klaim cocok', nilai: d.total ? Math.round(d.hitung[0].jumlah / d.total * 1000) / 10 : null, satuan: '%',
-        lampu: 'netral', catatan: `${d.hitung[0].jumlah} dari ${d.total} klaim` },
-      { nama: 'Perlu ditinjau', nilai: d.hitung[1].jumlah, satuan: 'klaim', lampu: d.hitung[1].jumlah ? 'kuning' : 'hijau',
-        catatan: `skor ${d.ambang.tinjau}–${d.ambang.cocok - 1}` },
-      { nama: 'Sudah dikunjungi', nilai: k.total ? Math.round(k.sudah / k.total * 1000) / 10 : null, satuan: '%',
-        lampu: lampuKunjungan(k), catatan: `${k.sudah} dari ${k.total} pelaku` },
-      { nama: 'Umur daftar resmi', nilai: umur, satuan: 'hari', lampu: umur > 180 ? 'merah' : umur > 90 ? 'kuning' : 'hijau',
-        catatan: `${d.daftarResmi.jumlah} baris, berlaku sejak ${tanggalID(d.daftarResmi.berlaku_sejak)}` },
-    ])}
-    <p class="sumber">Ambang yang berlaku: skor ≥ ${d.ambang.cocok} cocok · ${d.ambang.tinjau}–${d.ambang.cocok - 1} perlu ditinjau · &lt; ${d.ambang.tinjau} tidak cocok.
-      <b>Usulan tim, belum disahkan</b> — admin dapat mengubahnya di Pengaturan.</p>
+    ${kepala(d)}
 
     ${gDonat('Hasil pencocokan', donat)}
+    <p class="sumber">Ambang yang berlaku: skor ≥ ${d.ambang.cocok} cocok · ${d.ambang.tinjau}–${d.ambang.cocok - 1} perlu ditinjau · &lt; ${d.ambang.tinjau} tidak cocok.
+      Daftar resmi anchor berumur ${umur === null ? '—' : umur + ' hari'} (${d.daftarResmi.jumlah} baris).
+      <b>Usulan tim, belum disahkan</b> — admin dapat mengubahnya di Pengaturan.</p>
 
     ${agregat ? '' : `
       <h3>Antrean peninjauan <span class="sisa">${d.antrean.length} menunggu putusan</span></h3>
@@ -56,7 +47,7 @@ async function layar_validasi() {
           <td>${E(v.alasan || '—')}</td><td>${E(v.oleh)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     `}
 
-    ${tunggu('Daftar resmi anchor yang sahih', 'daftar resmi dari Pupuk Kujang belum tersedia; prototipe memakai daftar contoh',
+    ${tunggu('Daftar resmi anchor yang sahih', `daftar resmi dari ${d.rantai.nama} belum tersedia; prototipe memakai daftar contoh`,
       ['daftar_resmi_principal — sumber: anchor, menunggu kesepakatan pertukaran data', 'bukti_pendukung — unggahan berkas belum diaktifkan di prototipe'])}
   </section>`;
 

@@ -17,18 +17,33 @@ export const AKSES = {
   ADMIN:       { A: 'penuh', B: 'penuh',   C: 'penuh',   D: 'penuh',   E: 'penuh' },
 };
 const DAFTAR_SINYAL_UNIT = ['KEPALA_UNIT', 'MANTRI'];
+/* Halaman direksi: peran yang memandang lebih dari satu kantor. Pelaksana lapangan dan
+   perwakilan anchor tidak, karena lingkupnya memang satu unit atau satu jaringan. */
+const PERAN_DIREKSI = ['RM_CB', 'RO', 'RISK', 'ADMIN'];
+const angkaID = (n) => (n === null || n === undefined ? '—' : String(n).replace('.', ','));
 
-/* ---------- istilah rantai (K-021) ---------- */
+/* ---------- istilah rantai (K-021, diperluas K-022) ----------
+   Nama lapisan tidak lagi dipaku ke pupuk: tiap rantai menyimpan sebutannya sendiri,
+   karena kios pupuk, toko bangunan, grosir, pengepul, dan apotek bukan hal yang sama. */
 export const LAPISAN = ['L0', 'L1', 'L2', 'L3'];
-export const INFO_LAPISAN = {
-  L0: { kode: 'Anchor', nama: 'Anchor · PT Pupuk Kujang', ket: 'nasabah Corporate Banking',
-        segmen: 'Corporate', kantor: 'Corporate Banking' },
-  L1: { kode: 'PUD', nama: 'PUD · Pelaku Usaha Distribusi', ket: 'distributor resmi anchor',
-        segmen: 'Komersial / menengah', kantor: 'RO pilot · Komersial' },
-  L2: { kode: 'PPTS', nama: 'PPTS · Penerima Pupuk pada Titik Serah', ket: 'menyalurkan ke petani',
-        segmen: 'Kecil', kantor: 'Kantor cabang' },
-  L3: { kode: 'Tani', nama: 'Petani dan kelompok tani', ket: 'jaringan hilir, potensi mikro dan BRILink',
-        segmen: 'Mikro', kantor: 'BRI Unit' },
+export function infoLapisan(c) {
+  return {
+    L0: { kode: 'Anchor', nama: `Anchor · ${c.anchor}`, ket: 'nasabah Corporate Banking',
+          segmen: 'Corporate', kantor: 'Corporate Banking' },
+    L1: { kode: c.kode_l1, nama: `${c.kode_l1} · ${c.nama_l1}`, ket: 'distributor resmi anchor',
+          segmen: 'Komersial / menengah', kantor: c.kantor_l1 },
+    L2: { kode: c.kode_l2, nama: `${c.kode_l2} · ${c.nama_l2}`, ket: 'lapisan tengah rantai',
+          segmen: 'Kecil', kantor: c.kantor_l2 },
+    L3: { kode: c.kode_l3, nama: c.nama_l3, ket: 'jaringan hilir, potensi mikro dan BRILink',
+          segmen: 'Mikro', kantor: c.kantor_l3 },
+  };
+}
+/* Menjelaskan DARI MANA daftar pelaku yang sungguhan akan diambil. Di purwarupa kelima rantai
+   sama-sama berisi angka contoh; yang berbeda adalah seberapa mudah daftar aslinya didapat. */
+const LABEL_STATUS_DATA = {
+  terbuka: 'Daftar pelakunya terbuka untuk umum',
+  sebagian: 'Sebagian dari sumber umum, sisanya dari anchor',
+  menunggu: 'Daftar pelakunya harus diminta ke anchor',
 };
 
 const TAHAP = ['dirujuk', 'diterima_unit', 'dikunjungi', 'rekening_dibuka', 'debitur'];
@@ -59,9 +74,40 @@ export function buatApi(q) {
   /* ---------- sesi ---------- */
   async function pengguna(token) {
     if (!token) throw new Error('Belum masuk');
-    const u = await q.get(`SELECT p.* FROM sesi s JOIN pengguna p ON p.id_pengguna=s.id_pengguna WHERE s.token=?`, token);
+    const u = await q.get(`SELECT p.*, s.rantai_aktif, s.token FROM sesi s
+      JOIN pengguna p ON p.id_pengguna=s.id_pengguna WHERE s.token=?`, token);
     if (!u) throw new Error('Sesi berakhir, silakan masuk lagi');
     return u;
+  }
+
+  /* ---------- rantai yang boleh dilihat, dan rantai yang sedang dibuka ---------- */
+  const rantaiDiizinkan = (u) => (u.lingkup_rantai || '').split('|').filter(Boolean);
+
+  async function daftarRantaiPeran(u) {
+    const izin = rantaiDiizinkan(u);
+    return izin.length
+      ? q.all(`SELECT * FROM rantai WHERE id_rantai IN (${izin.map(() => '?').join(',')}) ORDER BY urutan`, ...izin)
+      : q.all('SELECT * FROM rantai ORDER BY urutan');
+  }
+
+  /* Rantai aktif tersimpan di sesi, bukan dikirim tiap permintaan, supaya setiap layar
+     pasti memakai rantai yang sama dengan yang tertulis di kepala halaman. */
+  async function rantaiAktif(u) {
+    const izin = rantaiDiizinkan(u);
+    if (u.rantai_aktif) {
+      if (izin.length && !izin.includes(u.rantai_aktif)) throw new Error('Rantai di luar lingkup peran Anda');
+      const c = await q.get('SELECT * FROM rantai WHERE id_rantai=?', u.rantai_aktif);
+      if (c) return c;
+    }
+    const semua = await daftarRantaiPeran(u);
+    if (!semua.length) throw new Error('Tidak ada rantai yang boleh dilihat peran Anda');
+    return semua[0];
+  }
+
+  /* Konteks satu layar: rantai yang dibuka, sebutan lapisannya, dan batas barisnya. */
+  async function konteks(u) {
+    const rantai = await rantaiAktif(u);
+    return { rantai, IL: infoLapisan(rantai), L: lingkup(u, rantai.id_rantai) };
   }
   const bisa = (u, modul) => AKSES[u.peran]?.[modul] || 'tidak';
   function wajib(u, modul, tingkat = 'agregat') {
@@ -71,8 +117,19 @@ export function buatApi(q) {
     return p;
   }
 
-  /* ---------- pembatasan baris: subkueri, bukan daftar id ---------- */
-  function lingkup(u) {
+  /* ---------- pembatasan baris: subkueri, bukan daftar id ----------
+     Dua batas dipasang berlapis: lingkup peran (wilayah, unit, jaringan sendiri) dan
+     rantai yang sedang dibuka. Keduanya di dalam SQL, bukan disaring setelah data keluar. */
+  function lingkup(u, idRantai) {
+    const dasar = lingkupPeran(u);
+    if (!idRantai) return dasar;
+    return {
+      sql: `SELECT id_pelaku FROM pelaku WHERE id_pelaku IN (${dasar.sql}) AND id_rantai = ?`,
+      params: [...dasar.params, idRantai],
+    };
+  }
+
+  function lingkupPeran(u) {
     switch (u.peran) {
       case 'RM_CB': case 'RISK': case 'ADMIN':
         return { sql: 'SELECT id_pelaku FROM pelaku', params: [] };
@@ -154,9 +211,9 @@ export function buatApi(q) {
   }
 
   const indikator = () => q.all('SELECT * FROM indikator_publik ORDER BY kode');
-  const ringkasPelaku = (p) => ({
-    id: p.id_pelaku, nama: p.nama_badan_usaha, lapisan: p.lapisan, kode_lapisan: INFO_LAPISAN[p.lapisan].kode,
-    segmen: INFO_LAPISAN[p.lapisan].segmen, wilayah: p.kabupaten_kota, kantor: p.kantor_penanganan,
+  const ringkasPelaku = (IL) => (p) => ({
+    id: p.id_pelaku, nama: p.nama_badan_usaha, lapisan: p.lapisan, kode_lapisan: IL[p.lapisan].kode,
+    segmen: IL[p.lapisan].segmen, wilayah: p.kabupaten_kota, kantor: p.kantor_penanganan,
     tahun_berdiri: p.tahun_berdiri, lama_usaha: p.lama_usaha,
     frekuensi: p.frekuensi_pembelian, volume_ton: p.volume_pembelian_ton, nilai_rp: p.nilai_pembelian_rp,
     skor: p.skor, lampu: p.lampu_skor, sudah_dikunjungi: !!p.sudah_dikunjungi,
@@ -166,7 +223,7 @@ export function buatApi(q) {
   const fn = {};
 
   fn.versi = async () => ({ versi: '2.0.0', nama: 'Dashboard Pengawalan Pipeline', mode: 'prototipe' });
-  fn.istilah = async () => ({ lapisan: INFO_LAPISAN, alasanTidakCocok: ALASAN_TIDAK_COCOK });
+  fn.istilah = async () => ({ alasanTidakCocok: ALASAN_TIDAK_COCOK, statusData: LABEL_STATUS_DATA });
   fn.istilah.tanpaToken = true;
 
   fn.masuk = async (_u, pin) => {
@@ -187,27 +244,215 @@ export function buatApi(q) {
   fn.keluar = async (u, token) => { await q.run('DELETE FROM sesi WHERE token = ?', token); return true; };
 
   fn.saya = async (u) => {
-    const L = lingkup(u);
+    const semua = await daftarRantaiPeran(u);
+    const rantai = await rantaiAktif(u);
+    const L = lingkup(u, rantai.id_rantai);
     const n = await q.get(`SELECT COUNT(*) n FROM pelaku WHERE id_pelaku IN (${L.sql})`, ...L.params);
     return {
       nama: u.nama, jabatan: u.jabatan, peran: u.peran,
       lingkup: u.peran === 'RO' ? (u.lingkup_wilayah || '').split('|').join(', ')
         : u.peran === 'KEPALA_UNIT' || u.peran === 'MANTRI' ? u.lingkup_unit
-        : u.peran === 'PRINCIPAL' ? 'Jaringan sendiri' : 'Seluruh rantai',
-      akses: AKSES[u.peran], jumlahPelaku: n?.n ?? 0, lapisan: INFO_LAPISAN,
+        : u.peran === 'PRINCIPAL' ? 'Jaringan sendiri' : 'Seluruh wilayah',
+      akses: AKSES[u.peran], jumlahPelaku: n?.n ?? 0, lapisan: infoLapisan(rantai),
+      rantai: { id: rantai.id_rantai, nama: rantai.nama, anchor: rantai.anchor, sektor: rantai.sektor,
+                status_data: rantai.status_data, label_status: LABEL_STATUS_DATA[rantai.status_data],
+                satuan: rantai.satuan_volume || 'ton' },
+      jumlahRantai: semua.length,
+      bolehDireksi: PERAN_DIREKSI.includes(u.peran) && AKSES[u.peran]?.A !== 'tidak',
+    };
+  };
+
+  /* ---------- Layar pemilih rantai ----------
+     Pola pengawalan ini berlaku untuk tiap nasabah korporasi yang punya jaringan
+     distribusi. Pupuk Kujang dikerjakan lebih dulu karena daftarnya terbuka. */
+  fn.daftarRantai = async (u) => {
+    const semua = await daftarRantaiPeran(u);
+    const aktif = await rantaiAktif(u);
+    const kartu = [];
+    for (const c of semua) {
+      const L = lingkup(u, c.id_rantai);
+      /* Anchor tidak dihitung: dia sudah jadi nasabah, bukan calon. */
+      const h = await q.get(`SELECT COUNT(*) n, SUM(sudah_dikunjungi) k FROM pelaku
+        WHERE id_pelaku IN (${L.sql}) AND lapisan <> 'L0'`, ...L.params);
+      const terpetakan = h?.n ?? 0;
+      kartu.push({
+        id: c.id_rantai, nama: c.nama, anchor: c.anchor, sektor: c.sektor,
+        lapisan: [c.nama_l1, c.nama_l2, c.nama_l3],
+        status_data: c.status_data, label_status: LABEL_STATUS_DATA[c.status_data],
+        sumber: c.sumber_data, catatan: c.catatan,
+        terpetakan, didaftarkan: c.pelaku_didaftarkan,
+        cakupan: pst(terpetakan + 1, c.pelaku_didaftarkan),
+        didatangi: h?.k ?? 0, aktif: c.id_rantai === aktif.id_rantai,
+      });
+    }
+    return { kartu, aktif: aktif.id_rantai };
+  };
+
+  fn.pilihRantai = async (u, idRantai) => {
+    const izin = rantaiDiizinkan(u);
+    if (izin.length && !izin.includes(idRantai)) throw new Error('Rantai di luar lingkup peran Anda');
+    const c = await q.get('SELECT * FROM rantai WHERE id_rantai=?', idRantai);
+    if (!c) throw new Error('Rantai tidak dikenali');
+    await q.run('UPDATE sesi SET rantai_aktif=? WHERE token=?', idRantai, u.token);
+    return fn.saya({ ...u, rantai_aktif: idRantai });
+  };
+
+  /* ---------- Layar lintas rantai (pimpinan) ----------
+     Satu baris per rantai, tanpa daftar nama. Pertanyaannya cuma satu:
+     rantai mana yang paling tertinggal. */
+  fn.lintasRantai = async (u) => {
+    wajib(u, 'A');
+    const a = await atur();
+    const semua = await daftarRantaiPeran(u);
+    const baris = [];
+    for (const c of semua) {
+      const L = lingkup(u, c.id_rantai);
+      const rows = hitungSkor(await q.all(
+        `SELECT * FROM pelaku WHERE id_pelaku IN (${L.sql}) AND lapisan <> 'L0'`, ...L.params), a);
+      const belum = rows.filter(p => !p.sudah_dikunjungi).length;
+      const utama = rows.filter(p => p.skor !== null && p.skor >= a.prioritas_hijau).length;
+      baris.push({
+        id: c.id_rantai, nama: c.nama, sektor: c.sektor, anchor: c.anchor,
+        status_data: c.status_data, label_status: LABEL_STATUS_DATA[c.status_data],
+        terpetakan: rows.length, didaftarkan: c.pelaku_didaftarkan,
+        cakupan: pst(rows.length + 1, c.pelaku_didaftarkan),
+        prospek_utama: utama, belum_didatangi: belum,
+        porsi_belum: pst(belum, rows.length),
+      });
+    }
+    const dipetakan = baris.filter(b => b.terpetakan > 0);
+    const tertinggal = [...dipetakan].sort((x, y) => (y.porsi_belum ?? -1) - (x.porsi_belum ?? -1))[0];
+    return {
+      baris,
+      insight: tertinggal
+        ? `${dipetakan.length} dari ${baris.length} rantai sudah dipetakan. `
+          + `Yang paling tertinggal: ${tertinggal.nama}, ${tertinggal.belum_didatangi} dari `
+          + `${tertinggal.terpetakan} calon nasabah belum pernah didatangi.`
+        : 'Belum ada rantai yang dipetakan.',
+      angka: [
+        { nama: 'Rantai dipetakan', nilai: dipetakan.length, satuan: `dari ${baris.length}` },
+        { nama: 'Calon nasabah', nilai: baris.reduce((s, b) => s + b.terpetakan, 0), satuan: 'pelaku' },
+        { nama: 'Belum didatangi', nilai: baris.reduce((s, b) => s + b.belum_didatangi, 0), satuan: 'pelaku' },
+      ],
+    };
+  };
+
+  /* ---------- Halaman direksi ----------
+     Satu halaman untuk pimpinan puncak: semua rantai sekaligus, tanpa daftar nama di permukaan.
+     Empat pertanyaan, empat bagian: seberapa besar pekerjaannya (angka), berapa yang benar-benar
+     jadi nasabah (corong), rantai mana yang diam (per rantai), daerah mana yang tertinggal (per
+     kabupaten), ditambah peta sebarannya. Dua tahap terakhir corong (rekening dan debitur) sengaja
+     dibiarkan kosong: datanya ada di sistem bank dan belum ada izin aksesnya. */
+  fn.direksi = async (u) => {
+    if (!PERAN_DIREKSI.includes(u.peran)) throw new Error(`Peran ${u.peran} tidak berhak membuka halaman direksi`);
+    const tingkat = wajib(u, 'A');
+    const a = await atur();
+    const semua = await daftarRantaiPeran(u);
+    const ids = semua.map(c => c.id_rantai);
+    const D = lingkupPeran(u);
+    const syarat = `id_pelaku IN (${D.sql}) AND id_rantai IN (${ids.map(() => '?').join(',')})`;
+    const prm = [...D.params, ...ids];
+
+    const mentah = await q.all(`SELECT * FROM pelaku WHERE ${syarat}`, ...prm);
+    /* Skor dihitung per rantai: kios pupuk tidak diadu dengan toko bangunan. */
+    const kelompok = new Map(ids.map(id => [id, []]));
+    for (const p of mentah) if (p.lapisan !== 'L0') kelompok.get(p.id_rantai)?.push(p);
+    const rows = [];
+    for (const d of kelompok.values()) rows.push(...hitungSkor(d, a));
+
+    const cocok = new Set((await q.all(`SELECT id_pelaku, MAX(skor_kemiripan_nama) s,
+        MAX(CASE WHEN diputuskan_oleh IS NOT NULL AND hasil_cocok = 'cocok' THEN 1 ELSE 0 END) sah
+      FROM validasi WHERE id_pelaku IN (SELECT id_pelaku FROM pelaku WHERE ${syarat})
+      GROUP BY id_pelaku`, ...prm))
+      .filter(v => v.s >= a.ambang_cocok || v.sah).map(v => v.id_pelaku));
+
+    /* Lewat tenggat: sudah diterima kantor penggarap, belum didatangi, dan umurnya
+       melewati tenggat kunjungan di tabel pengaturan (usulan tim, belum dikalibrasi). */
+    const lewat = new Set((await q.all(`SELECT DISTINCT id_pelaku FROM rujukan
+      WHERE id_pelaku IN (SELECT id_pelaku FROM pelaku WHERE ${syarat} AND sudah_dikunjungi = 0)
+        AND tanggal_diterima_unit IS NOT NULL AND alasan_keluar IS NULL
+        AND julianday('now') - julianday(tanggal_diterima_unit) > ?`, ...prm, a.tenggat_kunjungan))
+      .map(x => x.id_pelaku));
+
+    const sudah = rows.filter(p => p.sudah_dikunjungi);
+    const utama = rows.filter(p => p.skor !== null && p.skor >= a.prioritas_hijau);
+
+    const perRantai = semua.map(c => {
+      const d = rows.filter(p => p.id_rantai === c.id_rantai);
+      const k = d.filter(p => p.sudah_dikunjungi).length;
+      return {
+        id: c.id_rantai, nama: c.nama, sektor: c.sektor, anchor: c.anchor,
+        status_data: c.status_data, label_status: LABEL_STATUS_DATA[c.status_data],
+        terpetakan: d.length, didatangi: k, belum: d.length - k, porsi_belum: pst(d.length - k, d.length),
+        lewat: d.filter(p => lewat.has(p.id_pelaku)).length,
+        utama: d.filter(p => p.skor !== null && p.skor >= a.prioritas_hijau).length,
+        provinsi: new Set(d.map(p => p.provinsi)).size,
+      };
+    });
+
+    const daerahMap = new Map();
+    for (const p of rows) {
+      const kunci = p.kabupaten_kota + '|' + p.provinsi;
+      const m = daerahMap.get(kunci) || { kabupaten: p.kabupaten_kota, provinsi: p.provinsi, n: 0, k: 0, lewat: 0, rantai: new Set() };
+      m.n++; if (p.sudah_dikunjungi) m.k++; if (lewat.has(p.id_pelaku)) m.lewat++; m.rantai.add(p.id_rantai);
+      daerahMap.set(kunci, m);
+    }
+    /* Daerah dengan kurang dari delapan calon nasabah tidak diperingkat: satu atau dua
+       pelaku belum didatangi sudah cukup membuatnya tampak paling buruk. */
+    const perDaerah = [...daerahMap.values()]
+      .map(m => ({ kabupaten: m.kabupaten, provinsi: m.provinsi, terpetakan: m.n, didatangi: m.k,
+                   belum: m.n - m.k, porsi_belum: pst(m.n - m.k, m.n), lewat: m.lewat, rantai: m.rantai.size }))
+      .filter(m => m.terpetakan >= 8)
+      .sort((x, y) => y.porsi_belum - x.porsi_belum || y.belum - x.belum);
+
+    const jumlahProvinsi = new Set(rows.map(p => p.provinsi)).size;
+    const terburukR = [...perRantai].filter(r => r.terpetakan).sort((x, y) => y.porsi_belum - x.porsi_belum)[0];
+    const terburukD = perDaerah[0];
+    const penuh = tingkat === 'penuh';
+    if (penuh) await catatJejak(u, 'Halaman direksi', rows.map(p => p.id_pelaku));
+
+    return {
+      tingkat,
+      insight: rows.length === 0 ? 'Belum ada calon nasabah dalam lingkup peran Anda.'
+        : `${rows.length} calon nasabah terpetakan di ${perRantai.filter(r => r.terpetakan).length} rantai dan `
+          + `${jumlahProvinsi} provinsi; ${rows.length - sudah.length} belum pernah didatangi`
+          + (lewat.size ? `, ${lewat.size} di antaranya sudah lewat tenggat. ` : '. ')
+          + (terburukR ? `Paling tertinggal: ${terburukR.nama} (${angkaID(terburukR.porsi_belum)}% belum)` : '')
+          + (terburukD ? ` dan ${terburukD.kabupaten.replace(/^Kabupaten /, 'Kab. ')}.` : '.'),
+      angka: [
+        { nama: 'Calon nasabah terpetakan', nilai: rows.length, satuan: `${jumlahProvinsi} provinsi` },
+        { nama: 'Belum pernah didatangi', nilai: rows.length - sudah.length, satuan: `${angkaID(pst(rows.length - sudah.length, rows.length))}% dari seluruhnya` },
+        { nama: 'Layak didahulukan', nilai: utama.length, satuan: `skor ≥ ${a.prioritas_hijau}` },
+        { nama: 'Lewat tenggat', nilai: lewat.size, satuan: `lebih dari ${a.tenggat_kunjungan} hari` },
+      ],
+      corong: [
+        { tahap: 'Terpetakan', nilai: rows.length, keadaan: 'contoh' },
+        { tahap: 'Didatangi', nilai: sudah.length, keadaan: 'contoh' },
+        { tahap: 'Cocok dengan daftar anchor', nilai: sudah.filter(p => cocok.has(p.id_pelaku)).length, keadaan: 'contoh' },
+        { tahap: 'Buka rekening', nilai: null, keadaan: 'tunggu', alasan: 'status rekening ada di sistem bank' },
+        { tahap: 'Jadi debitur', nilai: null, keadaan: 'tunggu', alasan: 'status kredit ada di sistem bank' },
+      ],
+      perRantai, perDaerah: perDaerah.slice(0, 8), jumlahDaerah: perDaerah.length,
+      tenggat: a.tenggat_kunjungan,
+      titik: [...mentah.filter(p => p.lapisan === 'L0'), ...rows].filter(p => p.lat).map(p => ({
+        ...(penuh ? { id: p.id_pelaku, nama: p.nama_badan_usaha } : {}),
+        rantai: p.id_rantai, lapisan: p.lapisan, lat: p.lat, lng: p.lng,
+        sudah: !!p.sudah_dikunjungi, lewat: lewat.has(p.id_pelaku),
+        wilayah: p.kabupaten_kota, provinsi: p.provinsi,
+      })),
     };
   };
 
   /* ---------- Layar 0 · Ringkasan ---------- */
   fn.ringkasan = async (u) => {
     const a = await atur();
-    const L = lingkup(u);
+    const { rantai, IL, L } = await konteks(u);
     const hitung = await q.all(`SELECT lapisan, COUNT(*) n, SUM(volume_pembelian_ton) ton, SUM(sudah_dikunjungi) kunjung
       FROM pelaku WHERE id_pelaku IN (${L.sql}) GROUP BY lapisan`, ...L.params);
     const perLapisan = LAPISAN.map(l => {
       const h = hitung.find(x => x.lapisan === l);
       return {
-        lapisan: l, ...INFO_LAPISAN[l], jumlah: h?.n ?? 0,
+        lapisan: l, ...IL[l], jumlah: h?.n ?? 0,
         volume_ton: h?.ton ?? null, dikunjungi: h?.kunjung ?? 0,
       };
     });
@@ -218,7 +463,7 @@ export function buatApi(q) {
       `SELECT * FROM pelaku WHERE id_pelaku IN (${L.sql}) AND lapisan <> 'L0'`, ...L.params), a);
     const utama = rows.filter(p => p.skor !== null && p.skor >= a.prioritas_hijau).length;
 
-    const cakupan = pst(total, a.pelaku_didaftarkan_principal);
+    const cakupan = pst(total, rantai.pelaku_didaftarkan);
     const v = await q.all(`SELECT skor_kemiripan_nama FROM validasi WHERE id_pelaku IN (${L.sql})`, ...L.params);
     const cocok = v.filter(x => hasilCocok(x.skor_kemiripan_nama, a) === 'cocok').length;
     const porsiCocok = v.length ? pst(cocok, v.length) : null;
@@ -234,10 +479,36 @@ export function buatApi(q) {
       { modul: 'E', nama: 'Risiko', akses: bisa(u, 'E'), nilai: null, satuan: 'indeks berantai', lampu: 'tunggu', keadaan: 'tunggu' },
     ].filter(x => x.akses !== 'tidak');
 
+    /* Satu kalimat kesimpulan di atas layar (arahan coach 16 Nov: dashboard yang
+       sedikit tapi memberi gambaran). Daerah tertinggal dihitung dari porsi yang
+       belum didatangi, bukan dari jumlah mentahnya, supaya daerah kecil tidak kalah. */
+    const perWilayah = await q.all(`SELECT kabupaten_kota w, COUNT(*) n, SUM(sudah_dikunjungi) k
+      FROM pelaku WHERE id_pelaku IN (${L.sql}) AND lapisan <> 'L0'
+      GROUP BY kabupaten_kota HAVING n >= 3`, ...L.params);
+    const tertinggal = perWilayah
+      .map(x => ({ ...x, porsi: pst(x.n - (x.k || 0), x.n) }))
+      .sort((x, y) => y.porsi - x.porsi)[0];
+
+    /* Anchor tidak dihitung sebagai calon nasabah: dia sudah jadi nasabah korporasi. */
+    const calon = total - perLapisan[0].jumlah;
+    const belumCalon = belumDikunjungi - (perLapisan[0].jumlah - perLapisan[0].dikunjungi);
+
     return {
+      rantai: { id: rantai.id_rantai, nama: rantai.nama, anchor: rantai.anchor,
+                status_data: rantai.status_data, label_status: LABEL_STATUS_DATA[rantai.status_data],
+                sumber: rantai.sumber_data, catatan: rantai.catatan },
+      insight: calon === 0
+        ? `Rantai ${rantai.nama} baru berisi anchornya. ${LABEL_STATUS_DATA[rantai.status_data]}: ${rantai.sumber_data}.`
+        : `${belumCalon} dari ${calon} calon nasabah belum pernah didatangi`
+          + (tertinggal ? `; ${tertinggal.w.replace('Kabupaten ', '')} paling tertinggal (${angkaID(tertinggal.porsi)}% belum).` : '.'),
+      angka: [
+        { nama: 'Sudah dipetakan', nilai: calon, satuan: cakupan === null ? 'calon nasabah' : `dari ${rantai.pelaku_didaftarkan} menurut anchor` },
+        { nama: 'Layak didatangi lebih dulu', nilai: utama, satuan: 'pelaku' },
+        { nama: 'Belum pernah didatangi', nilai: belumCalon, satuan: 'pelaku' },
+      ],
       perLapisan, kedalaman: perLapisan.filter(x => x.jumlah > 0).length,
       totalPelaku: total, belumDikunjungi, prospekUtama: utama,
-      didaftarkan: a.pelaku_didaftarkan_principal, cakupan, lampuModul,
+      didaftarkan: rantai.pelaku_didaftarkan, cakupan, lampuModul,
       volumeTotal: rows.reduce((s, p) => s + (p.volume_pembelian_ton || 0), 0),
       indikator: (await indikator()).slice(0, 3),
       pita: await pita({ rantai: 'contoh', mutu_prospek: 'contoh', validasi: 'contoh', kebocoran: 'tunggu', indikator: 'contoh' }, L),
@@ -248,40 +519,50 @@ export function buatApi(q) {
   fn.peta = async (u) => {
     const tingkat = wajib(u, 'A');
     const a = await atur();
-    const L = lingkup(u);
+    const { rantai, IL, L } = await konteks(u);
     const semua = await q.all(`SELECT * FROM pelaku WHERE id_pelaku IN (${L.sql}) ORDER BY lapisan, nama_badan_usaha`, ...L.params);
     const rows = hitungSkor(semua, a);
     if (tingkat === 'penuh') await catatJejak(u, 'A · Peta Ekosistem', rows.map(p => p.id_pelaku));
 
-    const titik = rows.filter(p => p.lat).map(p => tingkat === 'penuh'
-      ? { id: p.id_pelaku, lapisan: p.lapisan, nama: p.nama_badan_usaha, wilayah: p.kabupaten_kota,
-          lat: p.lat, lng: p.lng, skor: p.skor }
-      : { lapisan: p.lapisan, wilayah: p.kabupaten_kota, lat: p.lat, lng: p.lng });
+    const titik = rows.filter(p => p.lat).map(p => ({
+      ...(tingkat === 'penuh' ? { id: p.id_pelaku, nama: p.nama_badan_usaha, skor: p.skor } : {}),
+      rantai: p.id_rantai, lapisan: p.lapisan, wilayah: p.kabupaten_kota, provinsi: p.provinsi,
+      lat: p.lat, lng: p.lng, sudah: !!p.sudah_dikunjungi,
+    }));
 
     const perLapisan = LAPISAN.map(l => ({
-      lapisan: l, ...INFO_LAPISAN[l], jumlah: rows.filter(p => p.lapisan === l).length,
+      lapisan: l, ...IL[l], jumlah: rows.filter(p => p.lapisan === l).length,
     }));
     const l1 = perLapisan[1].jumlah, l2 = perLapisan[2].jumlah, l3 = perLapisan[3].jumlah;
-    const cakupan = pst(rows.length, a.pelaku_didaftarkan_principal);
+    const cakupan = pst(rows.length, rantai.pelaku_didaftarkan);
     const segar = rows.length ? Math.round(rows.reduce((s, p) => s + selisihHari(p.tanggal_pembaruan_data), 0) / rows.length) : null;
     const perWilayah = Object.entries(rows.reduce((m, p) => (m[p.kabupaten_kota] = (m[p.kabupaten_kota] || 0) + 1, m), {}))
       .map(([wilayah, jumlah]) => ({ wilayah, jumlah })).sort((x, y) => y.jumlah - x.jumlah);
 
+    const kedalaman = perLapisan.filter(x => x.jumlah > 0).length;
     return {
       tingkat, titik, perLapisan, perWilayah,
+      rantai: { id: rantai.id_rantai, nama: rantai.nama, anchor: rantai.anchor,
+                status_data: rantai.status_data, label_status: LABEL_STATUS_DATA[rantai.status_data],
+                sumber: rantai.sumber_data },
+      insight: rows.length <= 1
+        ? `Rantai ${rantai.nama} baru berisi anchornya. ${LABEL_STATUS_DATA[rantai.status_data]}: ${rantai.sumber_data}.`
+        : `${rows.length - 1} calon nasabah terpetakan di ${kedalaman - 1} lapisan, tersebar di ${perWilayah.length} kabupaten `
+          + `dan ${new Set(rows.map(p => p.provinsi)).size} provinsi. `
+          + (l2 + l3 > 0
+              ? `Satu ${IL.L1.kode} rata-rata menaungi ${angkaID(Math.round(((l2 + l3) / l1) * 10) / 10)} pelaku di bawahnya.`
+              : `Lapisan ${rantai.nama_l2.toLowerCase()} belum punya daftar: ${rantai.sumber_data}.`),
       pohon: tingkat === 'penuh'
         ? rows.map(p => ({ id: p.id_pelaku, induk: p.induk_pelaku, lapisan: p.lapisan,
             nama: p.nama_badan_usaha, wilayah: p.kabupaten_kota, skor: p.skor }))
         : null,
       metrik: [
         { nama: 'Cakupan pemetaan', nilai: cakupan, satuan: '%', lampu: lampu(cakupan, a.cakupan_hijau, a.cakupan_kuning),
-          catatan: `${rows.length} terpetakan dari ${a.pelaku_didaftarkan_principal} didaftarkan anchor` },
-        { nama: 'Kedalaman rantai', nilai: perLapisan.filter(x => x.jumlah > 0).length, satuan: 'lapisan',
-          lampu: lampu(perLapisan.filter(x => x.jumlah > 0).length, 4, 3), catatan: 'anchor sampai petani' },
+          catatan: `${rows.length} dari ${rantai.pelaku_didaftarkan ?? '—'} menurut anchor` },
+        { nama: 'Kedalaman rantai', nilai: kedalaman, satuan: 'lapisan',
+          lampu: lampu(kedalaman, 4, 3), catatan: `anchor sampai ${IL.L3.kode.toLowerCase()}` },
         { nama: 'Kesegaran data', nilai: segar, satuan: 'hari',
           lampu: lampu(segar, a.kesegaran_hijau, a.kesegaran_kuning, 'turun'), catatan: 'rata-rata hari sejak pembaruan' },
-        { nama: 'Multiplier rata-rata PUD', nilai: l1 ? Math.round(((l2 + l3) / l1) * 10) / 10 : null, satuan: 'pelaku',
-          lampu: 'netral', catatan: `${l2} PPTS dan ${l3} kelompok tani di bawah ${l1} PUD` },
       ],
       pita: await pita({ identitas: tingkat === 'penuh' ? 'contoh' : 'agregat', lokasi: 'contoh', hubungan: 'contoh', status_nasabah: 'tunggu' }, L),
     };
@@ -290,13 +571,13 @@ export function buatApi(q) {
   fn.pelaku = async (u, id) => {
     wajib(u, 'A', 'penuh');
     const a = await atur();
-    const L = lingkup(u);
+    const { rantai, IL, L } = await konteks(u);
     const baris = await q.get(`SELECT * FROM pelaku WHERE id_pelaku = ? AND id_pelaku IN (${L.sql})`, id, ...L.params);
     if (!baris) throw new Error('Pelaku di luar lingkup peran Anda');
     await catatJejak(u, 'A · Kartu pelaku', [id]);
 
     /* multiplier: jumlah seluruh keturunan, bukan hanya anak langsung */
-    const semua = await q.all('SELECT id_pelaku, induk_pelaku, lapisan FROM pelaku');
+    const semua = await q.all('SELECT id_pelaku, induk_pelaku, lapisan FROM pelaku WHERE id_rantai = ?', rantai.id_rantai);
     const anakDari = new Map();
     for (const x of semua) {
       if (!x.induk_pelaku) continue;
@@ -309,7 +590,7 @@ export function buatApi(q) {
     const [p] = hitungSkor([baris], a);
     const r = await q.get('SELECT * FROM rujukan WHERE id_pelaku=?', id);
     return {
-      pelaku: { ...p, umur_data: selisihHari(p.tanggal_pembaruan_data), info: INFO_LAPISAN[p.lapisan] },
+      pelaku: { ...p, umur_data: selisihHari(p.tanggal_pembaruan_data), info: IL[p.lapisan] },
       multiplier: { langsung: (anakDari.get(id) || []).length, seluruh: turunan },
       induk: p.induk_pelaku ? await q.get('SELECT id_pelaku,nama_badan_usaha,lapisan FROM pelaku WHERE id_pelaku=?', p.induk_pelaku) : null,
       anak: await q.all(`SELECT id_pelaku,nama_badan_usaha,lapisan,volume_pembelian_ton,frekuensi_pembelian
@@ -331,7 +612,7 @@ export function buatApi(q) {
   fn.pipeline = async (u, saring = {}) => {
     const tingkat = wajib(u, 'B');
     const a = await atur();
-    const L = lingkup(u);
+    const { rantai, IL, L } = await konteks(u);
     let rows = hitungSkor(await q.all(
       `SELECT * FROM pelaku WHERE id_pelaku IN (${L.sql}) AND lapisan <> 'L0'`, ...L.params), a);
 
@@ -367,15 +648,38 @@ export function buatApi(q) {
     const perLapisan = LAPISAN.filter(l => l !== 'L0').map(l => {
       const d = rows.filter(p => p.lapisan === l);
       return {
-        lapisan: l, ...INFO_LAPISAN[l], jumlah: d.length,
+        lapisan: l, ...IL[l], jumlah: d.length,
         volume_ton: d.reduce((s, p) => s + (p.volume_pembelian_ton || 0), 0),
         belum_dikunjungi: d.filter(p => !p.sudah_dikunjungi).length,
       };
     });
 
+    const kantorTerbanyakBelum = [...perKantor].sort((x, y) => y.belum_dikunjungi - x.belum_dikunjungi)[0];
+    /* Pelaksana lapangan tidak butuh tahu pembagian antarkantor; yang dia butuhkan
+       adalah berapa yang harus didatangi dan mulai dari siapa (arahan coach 16 Nov 2026). */
+    const pelaksana = ['MANTRI', 'KEPALA_UNIT'].includes(u.peran);
     const hasil = {
       tingkat, perKantor, perLapisan,
-      pilihan: { wilayah: semuaWilayah, kantor: semuaKantor, lapisan: LAPISAN.filter(l => l !== 'L0').map(l => ({ kode: l, ...INFO_LAPISAN[l] })) },
+      rantai: { id: rantai.id_rantai, nama: rantai.nama, anchor: rantai.anchor },
+      satuan: rantai.satuan_volume || 'ton',
+      insight: rows.length === 0
+        ? `Belum ada calon nasabah pada rantai ${rantai.nama} dengan saringan ini.`
+        : pelaksana
+          ? `${belum.length} dari ${rows.length} calon nasabah di wilayah Anda belum pernah didatangi. `
+            + `Mulai dari ${Math.min(belum.length, 5)} nama teratas di bawah.`
+          : `${utama.length} dari ${rows.length} calon nasabah layak didatangi lebih dulu`
+            + (kantorTerbanyakBelum && kantorTerbanyakBelum.belum_dikunjungi
+                ? `; beban terbesar di ${kantorTerbanyakBelum.kantor} (${kantorTerbanyakBelum.belum_dikunjungi} belum didatangi).`
+                : '.'),
+      angka: pelaksana ? [
+        { nama: 'Belum pernah didatangi', nilai: belum.length, satuan: `dari ${rows.length} pelaku` },
+        { nama: 'Layak didahulukan', nilai: utama.length, satuan: 'pelaku' },
+      ] : [
+        { nama: 'Layak didatangi lebih dulu', nilai: utama.length, satuan: `dari ${rows.length} pelaku` },
+        { nama: 'Belum pernah didatangi', nilai: belum.length, satuan: 'pelaku' },
+        { nama: 'Kantor yang kebagian', nilai: perKantor.length, satuan: 'kantor' },
+      ],
+      pilihan: { wilayah: semuaWilayah, kantor: semuaKantor, lapisan: LAPISAN.filter(l => l !== 'L0').map(l => ({ kode: l, ...IL[l] })) },
       saring,
       bobot: { lama_usaha: a.bobot_lama_usaha, frekuensi: a.bobot_frekuensi, volume: a.bobot_volume, acuan_lama: a.acuan_lama_usaha },
       ambang: { hijau: a.prioritas_hijau, kuning: a.prioritas_kuning },
@@ -386,24 +690,25 @@ export function buatApi(q) {
           catatan: `skor ≥ ${a.prioritas_hijau}` },
         { nama: 'Belum dikunjungi', nilai: belum.length, satuan: 'pelaku',
           lampu: lampu(pst(belum.length, rows.length), 30, 60, 'turun'), catatan: 'menurut tanda unit kerja' },
-        { nama: 'Volume dalam saringan', nilai: Math.round(totalTon), satuan: 'ton/bulan', lampu: 'netral',
+        { nama: 'Volume dalam saringan', nilai: Math.round(totalTon), satuan: `${rantai.satuan_volume || 'ton'}/bulan`, lampu: 'netral',
           catatan: `setara Rp${Math.round(totalRp / 1e9)} miliar per bulan` },
       ],
       pita: await pita({ lama_usaha: 'contoh', frekuensi: 'contoh', volume: 'contoh', nilai_transaksi_bri: 'tunggu' }, L),
     };
 
     if (tingkat === 'penuh') {
+      const ringkas = ringkasPelaku(IL);
       await catatJejak(u, 'B · Prioritas Kunjungan', rows.map(p => p.id_pelaku));
-      hasil.prospek = rows.map(ringkasPelaku);
+      hasil.prospek = rows.map(ringkas);
       const belumRows = rows.filter(p => !p.sudah_dikunjungi);
-      hasil.teratas = belumRows.slice(0, 10).map(ringkasPelaku);
+      hasil.teratas = belumRows.slice(0, 10).map(ringkas);
       /* Skor dinormalkan per lapisan, jadi satu PUD tidak boleh diadu dengan satu kelompok tani
          dalam satu daftar. Tanpa penyaring lapisan, daftar teratas dipecah per lapisan:
          RO menggarap PUD, kantor cabang menggarap PPTS, unit menggarap jaringan hilir. */
       hasil.teratasPerLapisan = saring.lapisan ? null
         : LAPISAN.filter(l => l !== 'L0').map(l => ({
-            lapisan: l, ...INFO_LAPISAN[l],
-            daftar: belumRows.filter(p => p.lapisan === l).slice(0, 5).map(ringkasPelaku),
+            lapisan: l, ...IL[l],
+            daftar: belumRows.filter(p => p.lapisan === l).slice(0, 5).map(ringkas),
           })).filter(x => x.daftar.length);
     }
     return hasil;
@@ -413,17 +718,28 @@ export function buatApi(q) {
   fn.validasi = async (u) => {
     const tingkat = wajib(u, 'C');
     const a = await atur();
-    const L = lingkup(u);
+    const { rantai, IL, L } = await konteks(u);
     const rows = await q.all(`SELECT v.*, p.nama_badan_usaha, p.lapisan, p.kabupaten_kota, p.kantor_penanganan, p.sudah_dikunjungi
       FROM validasi v JOIN pelaku p ON p.id_pelaku = v.id_pelaku
       WHERE v.id_pelaku IN (${L.sql}) ORDER BY v.skor_kemiripan_nama`, ...L.params);
     const dengan = rows.map(v => ({ ...v, hasil: hasilCocok(v.skor_kemiripan_nama, a) }));
-    const daftar = await q.get('SELECT MAX(berlaku_sejak) t, COUNT(*) n FROM daftar_resmi_principal');
+    const daftar = await q.get('SELECT MAX(berlaku_sejak) t, COUNT(*) n FROM daftar_resmi_principal WHERE id_rantai = ?', rantai.id_rantai);
     const kunjungan = await q.get(`SELECT COUNT(*) n, SUM(sudah_dikunjungi) k FROM pelaku
       WHERE id_pelaku IN (${L.sql}) AND lapisan <> 'L0'`, ...L.params);
 
+    const perluTinjau = dengan.filter(v => v.hasil === 'perlu_ditinjau' && !v.diputuskan_oleh).length;
     const hasil = {
       tingkat, total: dengan.length,
+      rantai: { id: rantai.id_rantai, nama: rantai.nama },
+      insight: dengan.length === 0
+        ? `Belum ada klaim yang perlu dicocokkan pada rantai ${rantai.nama}.`
+        : `${(kunjungan?.n ?? 0) - (kunjungan?.k ?? 0)} calon nasabah belum didatangi`
+          + (perluTinjau ? `, dan ${perluTinjau} klaim menunggu diputuskan.` : '; tidak ada klaim yang menggantung.'),
+      angka: [
+        { nama: 'Sudah didatangi', nilai: kunjungan?.k ?? 0, satuan: `dari ${kunjungan?.n ?? 0} pelaku` },
+        { nama: 'Menunggu diputuskan', nilai: perluTinjau, satuan: 'klaim' },
+        { nama: 'Klaim tidak cocok', nilai: dengan.filter(v => v.hasil === 'tidak_cocok').length, satuan: 'pelaku' },
+      ],
       hitung: ['cocok', 'perlu_ditinjau', 'tidak_cocok'].map(h => ({ hasil: h, jumlah: dengan.filter(v => v.hasil === h).length })),
       ambang: { cocok: a.ambang_cocok, tinjau: a.ambang_tinjau },
       daftarResmi: { jumlah: daftar.n, berlaku_sejak: daftar.t, umur_hari: daftar.t ? selisihHari(daftar.t) : null },
@@ -435,7 +751,7 @@ export function buatApi(q) {
       await catatJejak(u, 'C · Validasi', dengan.map(v => v.id_pelaku));
       hasil.antrean = dengan.filter(v => v.hasil === 'perlu_ditinjau' && !v.diputuskan_oleh).map(v => ({
         id_validasi: v.id_validasi, id_pelaku: v.id_pelaku, nama: v.nama_badan_usaha, lapisan: v.lapisan,
-        kode_lapisan: INFO_LAPISAN[v.lapisan].kode, wilayah: v.kabupaten_kota, kantor: v.kantor_penanganan,
+        kode_lapisan: IL[v.lapisan].kode, wilayah: v.kabupaten_kota, kantor: v.kantor_penanganan,
         klaim: v.klaim_pelaku, skor: v.skor_kemiripan_nama, bukti: v.bukti_pendukung,
         sudah_dikunjungi: !!v.sudah_dikunjungi, tanggal: v.tanggal_validasi.slice(0, 10),
       }));
@@ -454,7 +770,7 @@ export function buatApi(q) {
     wajib(u, 'C', 'penuh');
     if (!['cocok', 'tidak_cocok'].includes(putusan)) throw new Error('Putusan harus cocok atau tidak_cocok');
     if (putusan === 'tidak_cocok' && !alasan) throw new Error('Putusan tidak cocok wajib disertai alasan');
-    const L = lingkup(u);
+    const { L } = await konteks(u);
     const v = await q.get(`SELECT * FROM validasi WHERE id_validasi = ? AND id_pelaku IN (${L.sql})`, id, ...L.params);
     if (!v) throw new Error('Data validasi di luar lingkup peran Anda');
     await q.run('UPDATE validasi SET hasil_cocok=?, diputuskan_oleh=?, tanggal_validasi=?, alasan_tidak_cocok=? WHERE id_validasi=?',
@@ -465,7 +781,7 @@ export function buatApi(q) {
   /* Tanda "sudah / belum dikunjungi" oleh unit kerja — pindah ke modul C atas masukan RO. */
   fn.tandaiKunjungan = async (u, idPelaku, sudah) => {
     wajib(u, 'B', 'penuh');
-    const L = lingkup(u);
+    const { L } = await konteks(u);
     const p = await q.get(`SELECT id_pelaku FROM pelaku WHERE id_pelaku = ? AND id_pelaku IN (${L.sql})`, idPelaku, ...L.params);
     if (!p) throw new Error('Pelaku di luar lingkup peran Anda');
     await q.run('UPDATE pelaku SET sudah_dikunjungi=? WHERE id_pelaku=?', sudah ? 1 : 0, idPelaku);
@@ -476,17 +792,21 @@ export function buatApi(q) {
   /* ---------- Layar D · Kebocoran ---------- */
   fn.kebocoran = async (u) => {
     const tingkat = wajib(u, 'D');
-    const L = lingkup(u);
+    const { rantai, IL, L } = await konteks(u);
     const hitung = await q.all(`SELECT lapisan, COUNT(*) n FROM pelaku WHERE id_pelaku IN (${L.sql}) GROUP BY lapisan`, ...L.params);
     const ada = await q.get('SELECT COUNT(*) n FROM transaksi_bulanan');
     const alat = { L0: ['Qlola'], L1: ['Qlola', 'BritAma Bisnis'], L2: ['BRImo Bisnis', 'BritAma Bisnis'], L3: ['BRImo', 'BRILink'] };
     const tangga = LAPISAN.map(l => ({
-      lapisan: l, ...INFO_LAPISAN[l], alat: alat[l],
+      lapisan: l, ...IL[l], alat: alat[l],
       jumlah_pelaku: hitung.find(x => x.lapisan === l)?.n ?? 0,
     }));
     return {
       tingkat, tangga, adaData: (ada?.n ?? 0) > 0,
-      porsiPerLapisan: LAPISAN.map(l => ({ lapisan: l, ...INFO_LAPISAN[l], porsi: null, keadaan: 'tunggu' })),
+      rantai: { id: rantai.id_rantai, nama: rantai.nama },
+      /* Arahan coach 16 Nov: satu kalimat jujur lebih kuat daripada kotak-kotak kosong. */
+      insight: 'Belum bisa dihitung. Butuh dua data yang keduanya ada di luar jangkauan kelompok: '
+        + 'nilai transaksi yang lewat BRI, dan nilai penjualan seluruh rantai menurut anchor.',
+      porsiPerLapisan: LAPISAN.map(l => ({ lapisan: l, ...IL[l], porsi: null, keadaan: 'tunggu' })),
       tren: { periode: [], nilai: [], keadaan: 'tunggu' },
       danaMurah: { saldo_mengendap: null, keadaan: 'tunggu' },
       alasanTunggu: [
@@ -502,7 +822,7 @@ export function buatApi(q) {
   fn.risiko = async (u) => {
     const tingkat = wajib(u, 'E');
     const a = await atur();
-    const L = lingkup(u);
+    const { rantai, IL, L } = await konteks(u);
     const sinyal = await q.all(`SELECT s.*, p.lapisan, p.nama_badan_usaha, p.kabupaten_kota, p.unit_bri_terdekat, p.kantor_penanganan
       FROM sinyal_risiko s LEFT JOIN pelaku p ON p.id_pelaku = s.id_pelaku
       WHERE s.id_pelaku IS NULL OR s.id_pelaku IN (${L.sql})`, ...L.params);
@@ -512,21 +832,25 @@ export function buatApi(q) {
       const total = hitung.find(x => x.lapisan === l)?.n ?? 0;
       const kena = new Set(sinyal.filter(s => s.lapisan === l).map(s => s.id_pelaku)).size;
       const p = pst(kena, total);
-      return { lapisan: l, ...INFO_LAPISAN[l], total, bersinyal: kena, persen: p,
+      return { lapisan: l, ...IL[l], total, bersinyal: kena, persen: p,
         lampu: lampu(p, a.sinyal_hijau, a.sinyal_kuning, 'turun') };
     });
 
     const komponen = [
-      { nama: 'Tunggakan petani / kelompok tani', bobot: a.bobot_tunggakan_l3, nilai: null, keadaan: 'tunggu', sumber: 'sistem bank' },
-      { nama: 'Tunggakan PPTS', bobot: a.bobot_tunggakan_l2, nilai: null, keadaan: 'tunggu', sumber: 'sistem bank' },
-      { nama: 'Penurunan transaksi PUD', bobot: a.bobot_transaksi_l1, nilai: null, keadaan: 'tunggu', sumber: 'Modul D' },
+      { nama: `Tunggakan ${IL.L3.kode.toLowerCase()}`, bobot: a.bobot_tunggakan_l3, nilai: null, keadaan: 'tunggu', sumber: 'sistem bank' },
+      { nama: `Tunggakan ${IL.L2.kode}`, bobot: a.bobot_tunggakan_l2, nilai: null, keadaan: 'tunggu', sumber: 'sistem bank' },
+      { nama: `Penurunan transaksi ${IL.L1.kode}`, bobot: a.bobot_transaksi_l1, nilai: null, keadaan: 'tunggu', sumber: 'Modul D' },
       { nama: 'Tekanan sektor', bobot: a.bobot_tekanan_sektor,
         nilai: sinyal.filter(s => s.jenis === 'tekanan_sektor').reduce((m, s) => Math.max(m, s.nilai || 0), 0) || null,
         keadaan: 'contoh', sumber: 'indikator publik' },
     ];
 
+    const bersinyal = new Set(sinyal.filter(s => s.id_pelaku).map(s => s.id_pelaku)).size;
     const hasil = {
       tingkat, perLapisan, komponen,
+      rantai: { id: rantai.id_rantai, nama: rantai.nama },
+      insight: `Indeks berantai belum bisa dihitung: tiga dari empat komponennya bersumber dari sistem bank. `
+        + `Yang sudah terlihat dari lapangan: ${bersinyal} pelaku bersinyal pada rantai ${rantai.nama}.`,
       indeks: { nilai: null, keadaan: 'tunggu', lampu: 'tunggu', ambang: { hijau: a.berantai_hijau, kuning: a.berantai_kuning } },
       tekananLuar: await indikator(),
       konsentrasi: { nilai: null, keadaan: 'tunggu', alasan: 'butuh eksposur kredit per PUD — sumber sistem bank' },
@@ -536,7 +860,7 @@ export function buatApi(q) {
     if (tingkat === 'penuh' || DAFTAR_SINYAL_UNIT.includes(u.peran)) {
       hasil.daftarPantau = sinyal.filter(s => s.id_pelaku).map(s => ({
         id_pelaku: s.id_pelaku, nama: s.nama_badan_usaha, lapisan: s.lapisan,
-        kode_lapisan: INFO_LAPISAN[s.lapisan]?.kode, wilayah: s.kabupaten_kota,
+        kode_lapisan: IL[s.lapisan]?.kode, wilayah: s.kabupaten_kota,
         kantor: s.kantor_penanganan, jenis: s.jenis, sejak: s.aktif_sejak,
         keterangan: s.keterangan, sumber: s.sumber,
       }));

@@ -64,7 +64,7 @@
     </div>
     <div class="nlbl">Layar</div>
     <div id="menuSide"></div>
-    <div class="sidefoot">Angka bertanda <b style="color:#c9a227">SIMULASI</b> adalah data contoh.<br>Blok berarsir belum punya sumber data.</div>
+    <div class="sidefoot">Angka bertanda <b style="color:#c9a227">ANGKA CONTOH</b> adalah karangan.<br>Blok berarsir belum punya sumber data.</div>
   </aside>
 
   <div class="kolom">
@@ -73,6 +73,11 @@
         <svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
       </button>
       <span id="judulTab">Ringkasan</span>
+      <button class="rantai-tombol hidden" id="btnRantai" aria-label="Pindah rantai">
+        <svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="19" cy="15" r="3"/></svg>
+        <span id="rantaiNama">—</span>
+        <svg class="i kcl" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
       <span class="sp"></span>
       <button class="iconbtn" id="btnSegar" title="Muat ulang data">
         <svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>
@@ -90,6 +95,9 @@
 <div id="modalWadah"></div>
 
 <script src="/js/00-inti.js"></script>
+<script src="/js/03-direksi.js"></script>
+<script src="/js/05-rantai.js"></script>
+<script src="/js/07-peta-indonesia.js"></script>
 <script src="/js/10-masuk.js"></script>
 <script src="/js/20-ringkasan.js"></script>
 <script src="/js/30-peta.js"></script>
