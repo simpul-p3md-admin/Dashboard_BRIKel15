@@ -7,13 +7,17 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const NASKAH = resolve(process.cwd(), '..', '06_naskah', 'panduan', 'panduan_jari.html');
-const KELUAR = resolve(process.cwd(), '..', '07_output', 'Panduan_JARI_Dashboard.pdf');
+/* Bawaan: panduan pengguna. Dokumen lain, misalnya bank pertanyaan:
+     node tools/cetak-panduan.mjs ../06_naskah/panduan/bank_pertanyaan.html ../07_output/Bank_Pertanyaan_JARI_Dashboard.pdf */
+const NASKAH = resolve(process.argv[2] || resolve(process.cwd(), '..', '06_naskah', 'panduan', 'panduan_jari.html'));
+const KELUAR = resolve(process.argv[3] || resolve(process.cwd(), '..', '07_output', 'Panduan_JARI_Dashboard.pdf'));
 
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 794, height: 1123 } });
 await p.goto(pathToFileURL(NASKAH).href, { waitUntil: 'networkidle' });
 await p.evaluate(() => document.fonts.ready);
+/* Dokumen yang menyusun halamannya sendiri (bank pertanyaan) disusun setelah huruf termuat. */
+await p.evaluate(() => window.susun && window.susun());
 
 const hilang = await p.evaluate(() => [...document.images].filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute('src')));
 if (hilang.length) { console.log('GAMBAR HILANG:\n  ' + hilang.join('\n  ')); }
@@ -24,8 +28,9 @@ await p.evaluate(() => {
   const nomorBab = (kode) => hal.findIndex(h => (h.querySelector('.bab .no')?.textContent || '').trim() === kode) + 1;
   for (const tr of document.querySelectorAll('.isi-daftar tr:not(.bagian)')) {
     const kode = tr.cells[0].textContent.trim();
+    if (!kode || tr.cells[0].tagName === 'TH') continue;   // baris judul tabel
     const n = nomorBab(kode);
-    if (n > 0) tr.cells[2].textContent = String(n);
+    if (n > 0) tr.cells[tr.cells.length - 1].textContent = String(n);
   }
 });
 

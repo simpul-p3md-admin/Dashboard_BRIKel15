@@ -11,7 +11,9 @@ const KELUAR = resolve(process.cwd(), '..', '06_naskah', 'grafik', 'panduan');
 mkdirSync(KELUAR, { recursive: true });
 
 const PIN = { PRINCIPAL: '417203', RM_CB: '528614', RO: '630925', KEPALA_UNIT: '741836', MANTRI: '852947', RISK: '963158', ADMIN: '174269' };
-const HP = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+/* GPS tiruan di dekat Unit Cilamaya, untuk tangkapan "Tandai lokasi di sini". */
+const HP = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+  geolocation: { latitude: -6.2552, longitude: 107.5013, accuracy: 9 }, permissions: ['geolocation'] };
 const LAPTOP = { viewport: { width: 1366, height: 820 }, deviceScaleFactor: 1.5 };
 
 const peramban = await chromium.launch();
@@ -99,6 +101,34 @@ async function foto(p, nama, opsi = {}) {
   await tutupLembar(p);
   await p.evaluate(() => document.querySelector('[data-sk="belum"]')?.click());
   await p.waitForTimeout(600);
+  /* Tandai lokasi dengan GPS dari lembar kunjungan */
+  await p.click('.kj');
+  await p.waitForSelector('.lk-lokasi button');
+  await p.evaluate(() => document.querySelector('#lkLokasi')?.scrollIntoView({ block: 'center' }));
+  await p.waitForTimeout(300);
+  await foto(p, '18a-mantri-lokasi-perkiraan');
+  await p.click('.lk-lokasi button');
+  await p.waitForSelector('.lk-lokasi .ok');
+  await p.waitForTimeout(400);
+  await foto(p, '18-mantri-lokasi-gps');
+  await tutupLembar(p);
+  await p.waitForTimeout(3000);   // tunggu pemberitahuan "Lokasi usaha tersimpan" hilang
+  /* Usaha temuan lapangan */
+  await p.click('#kjTemuan');
+  await p.waitForSelector('#tmRantai');
+  await p.fill('#tmNama', 'Poktan Sri Mulya');
+  await p.fill('#tmAlamat', 'Dusun Sukaraja RT 02, Desa Sukamulya');
+  await p.click('#tmGps');
+  await p.waitForSelector('.tm-gps .ok');
+  await p.setInputFiles('#tmBerkas', join(process.cwd(), 'tools', 'foto-contoh.png'));
+  await p.waitForSelector('.hk-foto img');
+  await p.evaluate(() => document.querySelector('#sheetIsi')?.scrollTo(0, 0));
+  await p.waitForTimeout(400);
+  await foto(p, '17-mantri-temuan');
+  await p.evaluate(() => document.querySelector('#tmSimpan')?.scrollIntoView({ block: 'end' }));
+  await p.waitForTimeout(300);
+  await foto(p, '17b-mantri-temuan-bawah');
+  await tutupLembar(p);
   await buka(p, 'peta', 6000);
   await foto(p, '14-mantri-peta');
   await p.evaluate(() => document.querySelector('.pi-legenda')?.scrollIntoView({ block: 'end' }));
@@ -145,7 +175,7 @@ async function foto(p, nama, opsi = {}) {
   const p = await sesi('RO', LAPTOP);
   await p.waitForTimeout(7000);
   await foto(p, '30-ro-semua-rantai');
-  await p.evaluate(() => document.querySelector('.dx-grid3')?.scrollIntoView({ block: 'start' }));
+  await p.evaluate(() => document.querySelector('.dx-peta')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(500);
   await foto(p, '30b-ro-semua-rantai-bawah');
   await buka(p, 'pipeline');
@@ -174,10 +204,9 @@ async function foto(p, nama, opsi = {}) {
   await p.waitForTimeout(7000);
   await foto(p, '40-rmcb-direksi');
   await foto(p, '40a-kepala-halaman', { clip: { x: 0, y: 0, width: 1366, height: 120 } });
-  await p.evaluate(() => document.querySelector('.dx-grid3')?.scrollIntoView({ block: 'start' }));
+  await p.evaluate(() => document.querySelector('.dx-peta')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(500);
   await foto(p, '40b-rmcb-direksi-bawah');
-  await p.evaluate(() => window.scrollTo(0, 0));
   const semen = await p.$('.pi-saring [data-sr="R-SEMEN"]');
   if (semen) { await semen.click(); await p.waitForTimeout(5000); }
   await p.evaluate(() => document.querySelector('.dx-peta')?.scrollIntoView({ block: 'start' }));
@@ -226,6 +255,9 @@ async function foto(p, nama, opsi = {}) {
   await tutupLembar(p);
   await buka(p, 'risiko');
   await foto(p, '50-risk-risiko');
+  await p.evaluate(() => [...document.querySelectorAll('h3')].find(h => /SLIK/.test(h.innerText))?.scrollIntoView({ block: 'start' }));
+  await p.waitForTimeout(400);
+  await foto(p, '56-risk-slik');
   await p.evaluate(() => document.querySelector('.grid-indikator')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(400);
   await foto(p, '50b-risk-indikator');
@@ -262,6 +294,49 @@ async function foto(p, nama, opsi = {}) {
   await p.evaluate(() => { const el = document.querySelector('[data-p]'); el && el.click(); });
   await p.waitForTimeout(1500);
   await foto(p, '74-anchor-kartu');
+  await p.context().close();
+}
+
+/* Tambah data: diambil paling akhir karena menambah isi basis data. */
+{
+  const p = await sesi('RM_CB', LAPTOP);
+  await buka(p, 'tambah');
+  await foto(p, '48-rmcb-tambah');
+  /* Berkas contoh gaya Excel Indonesia: titik koma dan koma desimal. Dua baris sengaja salah
+     supaya pratinjau memperlihatkan "perlu diperbaiki". */
+  const { writeFileSync } = await import('node:fs');
+  const csv = '﻿' + [
+    'jenis;nama_usaha;ambil_dari;alamat;desa;kecamatan;kabupaten_kota;provinsi;belanja_per_bulan;kali_belanja_per_bulan;tahun_berdiri',
+    'Distributor;PT Agro Cilamaya Lestari;;Jl. Raya Cilamaya 10;Cilamaya;Cilamaya Wetan;Karawang;Jawa Barat;1.250;4;2009',
+    'Kios;Kios Berkah Tani;PT Agro Cilamaya Lestari;Jl. Pasar 2;Sukamulya;Cilamaya Kulon;Karawang;Jawa Barat;8,5;6;2016',
+    'Kios;Kios Maju Jaya;PT Agro Cilamaya Lestari;Jl. Pasar 9;Mekarmaya;Cilamaya Wetan;Karawang;Jawa Barat;5;5;2018',
+    'Petani;Poktan Sri Rejeki;Kios Berkah Tani;Dusun Krajan;Sukamulya;Cilamaya Kulon;Karawang;Jawa Barat;0,4;2;2020',
+    'Petani;Poktan Mekar Sari;Kios Sumber Tani;Dusun Babakan;Sukamulya;Cilamaya Kulon;Karawang;Jawa Barat;0,3;2;2021',
+    'Petani;Poktan Harapan;Kios Maju Jaya;Dusun Kaler;;;Karawangg;Jawa Barat;;;',
+  ].join('\r\n');
+  const berkas = join(process.cwd(), 'tmp', 'daftar-anchor-contoh.csv');
+  writeFileSync(berkas, csv);
+  await p.setInputFiles('#tbBerkas', berkas);
+  await p.waitForSelector('.tb-pratinjau');
+  await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('.tb-pratinjau')?.scrollIntoView({ block: 'start' }));
+  await p.waitForTimeout(300);
+  await foto(p, '48b-rmcb-pratinjau');
+  await p.evaluate(() => { const d = document.querySelector('#tbBaru'); d.open = true; d.scrollIntoView({ block: 'start' }); });
+  await p.waitForTimeout(300);
+  await foto(p, '48c-rmcb-rantai-baru');
+  await p.context().close();
+}
+{
+  const p = await sesi('ADMIN', LAPTOP);
+  await buka(p, 'tambah');
+  await p.fill('#ptNama', 'Siti Rahma');
+  await p.selectOption('#ptUnit', 'Unit Cilamaya');
+  await p.click('#ptSimpan');
+  await p.waitForSelector('#ptHasil .info');
+  await p.evaluate(() => { const el = document.querySelector('#tbAdmin'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 70); });
+  await p.waitForTimeout(400);
+  await foto(p, '63-admin-unit-petugas');
   await p.context().close();
 }
 
