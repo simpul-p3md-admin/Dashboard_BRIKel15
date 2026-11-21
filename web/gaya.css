@@ -581,6 +581,55 @@ details>summary{list-style:none}
 .lng .it{padding:3px 0;font-size:12px}
 .lng .it b{color:var(--ink);font-weight:500} .lng .it span{color:var(--samar)}
 
+/* ---------- Revisi mentoring 17 Nov 2026 ---------- */
+.btn.merah{color:var(--bad);border-color:#efb4ae;background:#fff}
+.btn.merah:hover{background:var(--badbg)}
+/* tiga nama: mengerjakan, mengawasi, memutus */
+.tj{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;padding:10px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+.tj small{display:block;font-size:11px;color:var(--samar);text-transform:uppercase;letter-spacing:.04em}
+.tj b{font-size:13px;font-weight:600;color:var(--ink);line-height:1.3}
+.tj b.kosong{color:var(--bad)}
+/* resume per sudut pandang */
+.resume{margin:12px 0;border:1px solid var(--garis);border-radius:10px;background:#fff;padding:12px 14px}
+.resume-jd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.resume-jd b{font-size:14px;color:var(--ink)} .resume-jd span{font-size:12px;color:var(--samar);flex:1}
+.resume-isi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.resume-isi>div{border-left:3px solid var(--garis);padding-left:10px}
+.resume-isi>div.bahaya{border-left-color:var(--bad)} .resume-isi>div.perhatian{border-left-color:#e08a1e}
+.resume-isi small{display:block;font-size:12px;color:var(--samar)}
+.resume-isi b{display:block;font-size:16px;font-weight:650;color:var(--ink)}
+.resume-isi span{display:block;font-size:12px;color:var(--teks);line-height:1.35}
+/* daftar dan lembar kunjungan */
+.kj-cek{display:block;margin:3px 0;font-size:12.5px;color:#7a5c12;background:var(--warnbg);border-radius:6px;padding:3px 7px}
+.hk-lain{margin:-2px 0 12px}
+/* kinerja petugas */
+.tabel-kinerja tr.janggal td:first-child{box-shadow:inset 3px 0 0 #e08a1e}
+.tabel-kinerja td:first-child{white-space:normal;min-width:240px;max-width:420px}
+.tabel-kinerja .tanda{white-space:normal}
+.tanda{display:inline-block;margin-top:4px;font-size:12px;color:#7a5c12;background:var(--warnbg);border-radius:5px;padding:2px 7px}
+/* lembar periksa */
+.lp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.lp-sumber{border:1px solid var(--garis);border-radius:9px;padding:9px 11px;background:#fff;font-size:13px;line-height:1.45}
+.lp-sumber small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--samar);margin-bottom:3px}
+.lp-sumber .sub{font-size:12px;color:var(--samar)}
+.lp-sumber.perhatian{border-color:#ecd28e;background:#fffaf0} .lp-sumber.bahaya{border-color:#efb4ae;background:#fff7f6}
+.lp-aksi{margin-top:12px;padding-top:12px;border-top:1px solid var(--garis2)}
+.lp-aksi textarea{width:100%;padding:8px 10px;border:1px solid var(--garis);border-radius:8px;font:inherit;font-size:14px}
+/* Ringkasan Eksekutif: periode potensi */
+.dx-periode{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 0;font-size:12.5px;color:var(--samar)}
+.dx-periode .chip{height:28px;font-size:12.5px}
+.dx-klaim{font-size:12px;color:var(--samar)}
+/* Prioritas: unit di dalam cabang */
+.tabel-kantor tr.sub-unit td{background:#fafbfd}
+.tabel-kantor tr.sub-unit td:first-child{padding-left:26px}
+.sub-nama{font-size:13.5px;color:var(--ink)}
+@media (max-width:640px){
+  .tj{grid-template-columns:1fr;gap:6px}
+  .tj>div{display:flex;justify-content:space-between;gap:8px} .tj small{align-self:center}
+  .resume-isi{grid-template-columns:1fr 1fr}
+  .lp-grid{grid-template-columns:1fr}
+}
+
 /* ---------- SLIK OJK di layar Risiko (17 Nov 2026) ---------- */
 .slik-kol{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--garis);border-radius:10px;background:#fff}
 .slik-baris{display:grid;grid-template-columns:200px 1fr 48px;align-items:center;gap:10px;font-size:13px}

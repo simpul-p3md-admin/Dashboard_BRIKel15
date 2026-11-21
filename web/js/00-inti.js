@@ -77,11 +77,17 @@ function caraBaca(id, kalimat) {
 const ISTILAH = [
   ['Anchor', 'Perusahaan besar di puncak rantai, misalnya Pupuk Kujang atau Wings. Di prototype ini nama anchor hanya ilustrasi, bukan pernyataan bahwa perusahaan itu nasabah BRI.'],
   ['Rantai', 'Satu anchor beserta seluruh jaringan penjualnya sampai ke usaha kecil paling bawah.'],
-  ['Distributor, kios, warung, apotek', 'Tingkatan di dalam rantai. Sebutannya ikut sektornya: pupuk punya kios, semen punya toko bangunan, farmasi punya apotek.'],
+  ['Distributor, kios, warung, apotek', 'Tingkatan di dalam rantai. Sebutannya ikut sektornya: semen punya toko bangunan, farmasi punya apotek.'],
+  ['PUD dan PPTS', 'Sebutan resmi di rantai pupuk: PUD adalah distributor resmi pupuk, PPTS adalah kios resmi tempat petani menebus pupuk.'],
   ['Calon nasabah', 'Usaha di dalam rantai yang belum tentu sudah menjadi nasabah BRI. Merekalah yang didatangi.'],
+  ['Mengerjakan, mengawasi, memutus', 'Tiga nama di setiap calon nasabah. Usaha paling bawah dikerjakan Mantri, diawasi dan diputus Kepala Unit. Kios dan toko dikerjakan RM cabang, diawasi dan diputus Pimpinan Cabang. Distributor dikerjakan RM kantor wilayah.'],
+  ['Belum ada petugas', 'Calon nasabah yang belum ditugaskan ke nama orang. Harus dibagi supaya tidak ada yang menggantung.'],
+  ['Potensi', 'Nilai belanja usaha itu ke anchor per bulan. Klaim dari lapangan baru dihitung sesudah diverifikasi tim di atas.'],
   ['Layak didahulukan', 'Calon nasabah yang belanjanya besar, rutin, dan usahanya sudah lama, dibandingkan usaha sejenis.'],
   ['Terlambat dikunjungi', 'Sudah diterima kantor yang menangani tetapi belum didatangi lebih dari batas hari kunjungan (sekarang 10 hari, usulan tim).'],
   ['Cocok / tidak cocok', 'Hasil pengecekan di lapangan: apakah usaha itu benar bagian jaringan resmi anchor yang disebutkan.'],
+  ['Layak / tidak layak', 'Penilaian petugas sesudah berkunjung: apakah usaha itu layak dibiayai. Pemutus memeriksa silang, lalu mengesahkan, meminta cek ulang, atau mengubahnya.'],
+  ['Telat bayar', 'Berapa hari usaha itu terlambat membayar pinjamannya, dari laporan berkala yang diunggah pengelola risiko.'],
   ['Angka contoh', 'Angka buatan untuk memperlihatkan cara kerja aplikasi. Angka aslinya baru ada bila aplikasi dipakai sungguhan.'],
   ['Sumber umum', 'Angka dari lembaga resmi yang terbuka untuk umum, misalnya Bank Indonesia dan BPS, lengkap dengan tanggalnya.'],
 ];
@@ -131,7 +137,7 @@ const CATATAN_AMBANG = '<p class="sumber">Ambang warna di layar ini adalah <b>us
 /* Kepala layar: satu kalimat kesimpulan, lalu paling banyak tiga angka.
    Arahan coach 16 Nov 2026: dashboard yang sedikit tampilannya tetapi memberi gambaran.
    Kalimatnya dihitung di server, bukan ditulis di sini, supaya ikut berubah bila datanya berubah. */
-function kepala(d, maks = 3) {
+function kepala(d, maks = 5) {
   if (!d || !d.insight) return '';
   /* Kartu angka (masukan Rafi 16 Nov): label di atas, angka besar, keterangan kecil.
      nada 'perhatian' / 'bahaya' memberi warna pada angka yang perlu ditindaklanjuti.
@@ -144,6 +150,46 @@ function kepala(d, maks = 3) {
     <p class="ins">${E(d.insight)}</p>
     ${angkaHtml ? `<div class="angka3">${angkaHtml}</div>` : ''}
   </div>`;
+}
+
+/* Rupiah singkat: Rp12 jt, Rp3,4 M. */
+const rpS = (n) => !n ? 'Rp0' : n >= 1e12 ? 'Rp' + angka(n / 1e12, 1) + ' T' : n >= 1e9 ? 'Rp' + angka(n / 1e9, 1) + ' M'
+  : n >= 1e6 ? 'Rp' + angka(n / 1e6, 0) + ' jt' : 'Rp' + angka(n, 0);
+const nm = (s) => String(s ?? '').replace(' (contoh)', '');
+
+/* Siapa mengerjakan, mengawasi, memutus (mentoring 17 Nov 2026). Kosong tampil merah. */
+const tigaNama = (t) => !t ? '' : `<div class="tj">
+  <div><small>Dikerjakan</small>${t.pengerja ? `<b>${E(nm(t.pengerja))}</b>` : '<b class="kosong">belum ada petugas</b>'}</div>
+  <div><small>Diawasi</small>${t.pengawas ? `<b>${E(nm(t.pengawas))}</b>` : '<b class="kosong">belum ada</b>'}</div>
+  <div><small>Diputus</small>${t.pemutus ? `<b>${E(nm(t.pemutus))}</b>` : '<b class="kosong">belum ada pemutus</b>'}</div></div>`;
+
+/* Resume per sudut pandang (usul Pak Teguh, mentoring 17 Nov 2026): empat baris, bisa dicetak. */
+async function blokResume(wadah) {
+  if (!wadah) return;
+  try {
+    const r = await api('resume');
+    wadah.innerHTML = `<div class="resume">
+      <div class="resume-jd"><b>${E(r.judul)}</b><span>${r.dataPer ? 'data per ' + E(tanggalID(r.dataPer)) : ''}</span>
+        <button class="btn sec sm" type="button" data-cetak>Cetak resume</button></div>
+      <div class="resume-isi">${r.baris.map(b => `<div class="${E(b.nada || '')}"><small>${E(b.label)}</small><b>${E(b.nilai)}</b><span>${E(b.ket)}</span></div>`).join('')}</div>
+    </div>`;
+    wadah.querySelector('[data-cetak]').onclick = () => cetakResume(r);
+  } catch { wadah.innerHTML = ''; }
+}
+function cetakResume(r) {
+  const w = window.open('', '_blank');
+  if (!w) return toast('Izinkan jendela baru untuk mencetak', true);
+  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Resume JARI Dashboard</title>
+    <style>body{font-family:Inter,Arial,sans-serif;color:#1f2937;margin:32px}h1{font-size:20px;color:#13223f;margin:0 0 4px}
+    p{color:#6b7280;margin:0 0 20px;font-size:13px}table{width:100%;border-collapse:collapse;font-size:14px}
+    td{padding:10px 12px;border-bottom:1px solid #e5e7eb}td:first-child{color:#6b7280;width:30%}td b{font-size:16px;color:#13223f}
+    .kaki{margin-top:24px;font-size:11px;color:#9ca3af}</style></head><body>
+    <h1>${E(r.judul)} · ${E(S.saya.nama.replace(' (contoh)', ''))}</h1>
+    <p>${E(S.saya.namaPeran)} · ${E(S.saya.lingkup || '')} · ${r.dataPer ? 'data per ' + E(tanggalID(r.dataPer)) : ''}</p>
+    <table>${r.baris.map(b => `<tr><td>${E(b.label)}</td><td><b>${E(b.nilai)}</b><br>${E(b.ket)}</td></tr>`).join('')}</table>
+    <div class="kaki">JARI Dashboard · Prototype · seluruh angka adalah angka contoh</div>
+    <script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
 }
 
 /* Lencana kesiapan data satu rantai. */
@@ -234,8 +280,17 @@ function sheet(judul, isiHtml) {
 const LAYAR = [
   { id: 'kunjungan', kode: '✓', nama: 'Kunjungan saya', pendek: 'Kunjungan', modul: 'B', pelaksanaSaja: true,
     ikon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>' },
+  { id: 'cabang', kode: '▤', nama: 'Rekap cabang', pendek: 'Rekap', peran: ['CABANG'],
+    ikon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>' },
   { id: 'rekap', kode: '≡', nama: 'Rekap unit', pendek: 'Rekap', peran: ['KEPALA_UNIT'],
     ikon: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 4a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4.2-4-4.8"/>' },
+  /* Mentoring 17 Nov 2026: pemeriksaan silang untuk pemutus, kinerja per petugas, akun terkendali. */
+  { id: 'pemeriksaan', kode: '✓', nama: 'Pemeriksaan', pendek: 'Periksa', periksa: true,
+    ikon: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>' },
+  { id: 'kinerja', kode: '◔', nama: 'Kinerja petugas', pendek: 'Kinerja', peran: ['KEPALA_UNIT', 'CABANG', 'RO', 'RM_CB', 'ADMIN'],
+    ikon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+  { id: 'akun', kode: '⚿', nama: 'Akun petugas', pendek: 'Akun', peran: ['CABANG', 'ADMIN'],
+    ikon: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M19 8v6M16 11h6"/>' },
   { id: 'direksi', kode: '★', nama: 'Ringkasan Eksekutif', pendek: 'Eksekutif', modul: 'A', direksi: true,
     ikon: '<path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/>' },
   { id: 'rantai', kode: '◆', nama: 'Pilih rantai', pendek: 'Rantai', modul: null, banyakRantai: true, bukanPelaksana: true,
@@ -258,17 +313,20 @@ const LAYAR = [
 
 /* Layar lintas rantai dan pemilih rantai hanya muncul bila peran itu memang
    memegang lebih dari satu rantai. Peran yang cuma punya satu tidak perlu memilih. */
-const PELAKSANA = ['MANTRI', 'KEPALA_UNIT'];
+const PELAKSANA = ['MANTRI', 'KEPALA_UNIT', 'RM_CABANG', 'CABANG'];
 /* Menu pelaksana sengaja pendek (audit 16 Nov 2026). Layar lain tetap ada untuk peran lain;
    hak akses di server tidak berubah karena menu ini. */
 const MENU_PERAN = {
   MANTRI: ['kunjungan', 'peta'],
-  KEPALA_UNIT: ['kunjungan', 'rekap', 'peta'],
+  RM_CABANG: ['kunjungan', 'peta'],
+  KEPALA_UNIT: ['kunjungan', 'rekap', 'pemeriksaan', 'kinerja', 'peta'],
+  CABANG: ['cabang', 'kunjungan', 'pemeriksaan', 'kinerja', 'akun', 'peta'],
 };
 const bolehLayar = (l) => {
   const menu = MENU_PERAN[S.saya.peran];
   if (menu) return menu.includes(l.id);
   if (l.pelaksanaSaja || l.sembunyi) return false;
+  if (l.periksa) return !!S.saya.bolehPeriksa;
   if (l.direksi && !S.saya.bolehDireksi) return false;
   /* Lintas rantai digantikan halaman direksi bagi peran yang boleh membukanya. */
   if (l.id === 'lintas' && S.saya.bolehDireksi) return false;
@@ -284,6 +342,7 @@ function namaLayar(l) {
   if (S.saya && S.saya.pelaksana) {
     if (l.id === 'peta') return 'Peta wilayah';
     if (l.id === 'kunjungan' && S.saya.peran === 'KEPALA_UNIT') return 'Kunjungan unit';
+    if (l.id === 'kunjungan' && S.saya.peran === 'CABANG') return 'Kunjungan cabang';
   }
   /* Kantor wilayah bukan direksi; isinya sama, namanya disesuaikan (audit putaran 2). */
   return l.nama;
@@ -327,7 +386,7 @@ async function buka(id) {
 
 /* Layar pertama setelah masuk. Pelaksana lapangan langsung ke daftar garapannya;
    peran yang memegang banyak rantai memilih rantainya dulu. */
-const LAYAR_AWAL = { MANTRI: 'kunjungan', KEPALA_UNIT: 'kunjungan' };
+const LAYAR_AWAL = { MANTRI: 'kunjungan', KEPALA_UNIT: 'kunjungan', RM_CABANG: 'kunjungan', CABANG: 'cabang' };
 
 function layarAwal() {
   const s = S.saya;

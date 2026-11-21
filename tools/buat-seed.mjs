@@ -129,7 +129,32 @@ const KANTOR_RO = 'Kantor Wilayah';
 const KOLOM_PELAKU = ['id_pelaku', 'id_rantai', 'lapisan', 'nama_badan_usaha', 'nib_atau_npwp', 'alamat', 'lat', 'lng',
   'kode_wilayah', 'kabupaten_kota', 'provinsi', 'induk_pelaku', 'unit_bri_terdekat', 'status_nasabah_bri',
   'dasar_pemrosesan', 'tanggal_pembaruan_data', 'tahun_berdiri', 'frekuensi_pembelian',
-  'volume_pembelian_ton', 'nilai_pembelian_rp', 'kantor_penanganan', 'sudah_dikunjungi'];
+  'volume_pembelian_ton', 'nilai_pembelian_rp', 'kantor_penanganan', 'sudah_dikunjungi', 'kecamatan'];
+
+/* Kecamatan tiap titik (Pulau Jawa saja; di luar Jawa batas kecamatannya belum ada), dipakai
+   untuk wilayah kerja: satu kecamatan dimiliki satu unit (mentoring 17 Nov 2026). */
+const KEC = {};
+function kecDi(kodeKab) {
+  const prov = kodeKab.slice(0, 2);
+  if (!['31', '32', '33', '34', '35', '36'].includes(prov)) return null;
+  KEC[prov] ??= JSON.parse(readFileSync(join(AKAR, 'web', 'peta', 'kec', prov + '.json'), 'utf8'))
+    .map(([kode, nama, , g]) => ({ kode: String(kode), nama, cincin: g.map(urai).filter(c => c.length > 2) }));
+  return KEC[prov].filter(k => k.kode.startsWith(kodeKab));
+}
+function kecamatanTitik(lat, lng, kodeKab) {
+  const ks = kecDi(kodeKab);
+  if (!ks || !ks.length) return null;
+  const isi = ks.find(k => didalam(lng, lat, k.cincin));
+  if (isi) return isi.nama;
+  let terdekat = null, jarak = Infinity;
+  for (const k of ks) {
+    const c = k.cincin[0];
+    const x = c.reduce((s, p) => s + p[0], 0) / c.length, y = c.reduce((s, p) => s + p[1], 0) / c.length;
+    const d = (x - lng) ** 2 + (y - lat) ** 2;
+    if (d < jarak) { jarak = d; terdekat = k.nama; }
+  }
+  return terdekat;
+}
 
 /* Sebaran titik di dalam batas kabupatennya (audit 16 Nov 2026). Dulu titik hanya digeser ±4 km
    dari satu koordinat, sehingga di peta tampak menggumpal di satu tempat per kabupaten. Sekarang
@@ -163,6 +188,7 @@ function baruPelaku(o) {
   const volume = o.volume === null ? null : Math.round(o.volume * 10) / 10;
   r(); r();   // dua angka acak yang dulu dipakai menggeser titik; tetap diambil supaya data lain tidak berubah
   const [lat, lng] = o.lapisan === 'L0' ? [o.w[3], o.w[4]] : sebar(o.w);
+  const kec = kecamatanTitik(lat, lng, o.w[0]);
   ins('pelaku', KOLOM_PELAKU, [
     o.id, o.rantai, o.lapisan, o.nama,
     o.lapisan === 'L3' ? null : `NIB ${8100000000 + bulat(0, 8999999)}`,
@@ -171,8 +197,9 @@ function baruPelaku(o) {
     o.w[0], o.w[1], o.w[6], o.induk, o.w[2], o.status, o.dasar, hariLalu(o.umurData),
     o.tahun, o.frekuensi === null ? null : Math.round(o.frekuensi * 10) / 10,
     volume, volume === null || o.harga === null ? null : Math.round(volume * o.harga),
-    o.kantor, o.dikunjungi ? 1 : 0,
+    o.kantor, o.dikunjungi ? 1 : 0, kec,
   ]);
+  return { kec, nilai: volume === null || o.harga === null ? null : Math.round(volume * o.harga) };
 }
 
 /* Bobot sebaran nasional, kira-kira mengikuti jumlah penduduk per provinsi. Dipakai rantai yang
@@ -212,9 +239,9 @@ const RANTAI = [
     lokasiAnchor: ['3215', 'Kabupaten Karawang', 'Unit Cikampek', -6.418, 107.458, 'KC Karawang', 'Jawa Barat'],
     /* Wilayah tanggung jawab penyaluran pupuk bersubsidi Pupuk Kujang: Jawa Barat dan Banten. */
     bobot: { 'Jawa Barat': 85, 'Banten': 15 }, minimal: 0,
-    /* Istilah resmi Kementan (PUD, PPTS) diganti sebutan sehari-hari (masukan Rafi 16 Nov). */
-    l1: ['Distributor', 'Distributor resmi pupuk', KANTOR_RO],
-    l2: ['Kios', 'Kios pupuk resmi', 'Kantor cabang'],
+    /* Istilah resmi pupuk (K-021, ditegaskan Rafi 18 Nov 2026): PUD dan PPTS hanya untuk rantai ini. */
+    l1: ['PUD', 'PUD · distributor resmi pupuk', KANTOR_RO],
+    l2: ['PPTS', 'PPTS · kios resmi', 'Kantor cabang'],
     l3: ['Petani', 'Petani dan kelompok tani', 'BRI Unit'],
     status: 'terbuka',
     sumber: 'Pupuk Indonesia, Kementan (e-Alokasi, e-RDKK), SK Alokasi per kabupaten',
@@ -382,13 +409,13 @@ RANTAI.forEach((c, urut) => {
     const w = tempatL1[i];
     const nama = `${c.awalanL1}${c.namaL1[i % c.namaL1.length]}`;
     const k = r() < .45;
-    baruPelaku({
+    const t1 = baruPelaku({
       id, rantai: c.id, lapisan: 'L1', nama, w, induk: `${c.id}-A0`,
       status: r() < .7 ? 'simpanan' : 'belum', umurData: bulat(3, 70), dasar: 'kontrak_kerja_sama',
       tahun: bulat(1994, 2019), frekuensi: antara(...c.frekL1), volume: antara(...c.volL1),
       harga: c.harga, kantor: c.l1[2], dikunjungi: k,
     });
-    L1.push({ id, w, nama, k });
+    L1.push({ id, w, nama, k, ...t1 });
   }
 
   /* L2 · jumlah pengecer per provinsi juga mengikuti bobot (dengan jatah minimal untuk rantai
@@ -412,14 +439,14 @@ RANTAI.forEach((c, urut) => {
       const p = indukTerdekat(w);
       const id = `${c.id}-L2-${String(++n2).padStart(3, '0')}`;
       const k = r() < .3;
-      baruPelaku({
+      const t2 = baruPelaku({
         id, rantai: c.id, lapisan: 'L2', nama: `${pilih(c.namaL2)} ${n2}`, w, induk: p.id,
         status: r() < .4 ? 'simpanan' : r() < .12 ? 'pinjaman' : 'belum',
         umurData: bulat(5, 110), dasar: 'persetujuan_pemilik_usaha',
         tahun: bulat(2004, 2024), frekuensi: antara(...c.frekL2), volume: antara(...c.volL2),
         harga: c.harga, kantor: w[5], dikunjungi: k,
       });
-      L2.push({ id, w, k });
+      L2.push({ id, w, k, ...t2 });
     }
   }
 
@@ -429,14 +456,14 @@ RANTAI.forEach((c, urut) => {
     for (let i = 0, jml = bulat(...c.rentangL3); i < jml; i++) {
       const id = `${c.id}-L3-${String(++n3).padStart(3, '0')}`;
       const k = r() < .18;
-      baruPelaku({
+      const t3 = baruPelaku({
         id, rantai: c.id, lapisan: 'L3', nama: `${pilih(c.namaL3)} ${n3}`, w: p.w, induk: p.id,
         status: r() < .3 ? 'simpanan' : r() < .1 ? 'pinjaman' : 'belum',
         umurData: bulat(5, 130), dasar: 'persetujuan_pemilik_usaha',
         tahun: bulat(2008, 2025), frekuensi: antara(...c.frekL3), volume: antara(...c.volL3),
         harga: c.harga, kantor: p.w[2], dikunjungi: k,
       });
-      L3.push({ id, w: p.w, k });
+      L3.push({ id, w: p.w, k, ...t3 });
     }
   }
 
@@ -465,16 +492,51 @@ const KOLOM_RUJUKAN = ['id_rujukan', 'id_pelaku', 'unit_penerima', 'nama_mantri_
 const KOLOM_TAHAP = ['id_rujukan', 'dari', 'ke', 'waktu', 'oleh', 'catatan'];
 const KOLOM_KUNJUNGAN = ['id_rujukan', 'tanggal', 'oleh', 'hasil_kunjungan', 'catatan', 'catatan_lapangan_risiko'];
 
+/* ---------- wilayah kerja (mentoring 17 Nov 2026) ----------
+   Dulu tiap usaha diserahkan ke unit di baris wilayahnya, sehingga satu kecamatan bisa dipegang dua
+   unit. Sekarang tiap kecamatan (di luar Jawa: tiap kabupaten) dimiliki SATU unit, yaitu unit yang
+   paling banyak usahanya di situ; semua usaha di kecamatan itu ikut unit tersebut. */
+const kunciWilayah = (p) => p.w[1] + '|' + (p.kec || '');
+const pemilik = new Map();
+{
+  const hitung = new Map();
+  for (const p of semuaPelaku) {
+    const m = hitung.get(kunciWilayah(p)) || new Map();
+    m.set(p.w[2], (m.get(p.w[2]) || 0) + 1);
+    hitung.set(kunciWilayah(p), m);
+  }
+  for (const [k, m] of hitung) pemilik.set(k, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+}
+const unitKC = Object.fromEntries(W.map(w => [w[2], w[5]]));
+const unitDari = (p) => pemilik.get(kunciWilayah(p)) || p.w[2];
+for (const [k, unit] of pemilik) {
+  const [kab, kec] = k.split('|');
+  baris.push(`UPDATE pelaku SET unit_bri_terdekat = ${v(unit)}, kantor_penanganan = CASE lapisan WHEN 'L3' THEN ${v(unit)} WHEN 'L2' THEN ${v(unitKC[unit])} ELSE kantor_penanganan END
+    WHERE kabupaten_kota = ${v(kab)} AND IFNULL(kecamatan, '') = ${v(kec)} AND lapisan <> 'L0';`);
+}
+
+/* Petugas per tingkat (mentoring 17 Nov 2026): usaha paling bawah dikerjakan Mantri unit, kios/toko
+   dikerjakan RM atau AO cabang, distributor dikerjakan RM kantor wilayah. */
+const RM_CABANG_UTAMA = 'Pengguna RM Cabang (contoh)';
+const petugasKios = (kc) => kc === 'KC Karawang'
+  ? pilih([RM_CABANG_UTAMA, RM_CABANG_UTAMA, 'AO Karawang 2 (contoh)'])
+  : `AO ${kc.replace(/^KC /, '')} (contoh)`;
+const pengerjaDari = new Map();
+
 const kandidat = semuaPelaku.filter(p => p.lapisan === 'L2' || p.lapisan === 'L3');
 let nr = 0;
 for (const p of kandidat) {
   if (r() < .55) continue;
   const id = `R-${String(++nr).padStart(4, '0')}`;
   const umur = bulat(1, 70);
+  const unit = unitDari(p);
   /* Di Unit Cilamaya ada tiga petugas, supaya rekap Kepala Unit berisi perbandingan. */
-  const mantri = p.w[2] === 'Unit Cilamaya'
+  const mantriUnit = unit === 'Unit Cilamaya'
     ? pilih([MANTRI_UTAMA, MANTRI_UTAMA, PETUGAS_LAIN[0], PETUGAS_LAIN[1]])
     : pilih(PETUGAS_LAIN);
+  const mantri = p.lapisan === 'L2' ? petugasKios(unitKC[unit]) : mantriUnit;
+  p.w = [p.w[0], p.w[1], p.lapisan === 'L2' ? unitKC[unit] : unit, ...p.w.slice(3)];
+  pengerjaDari.set(p.id, mantri);
   const tgl = hariLalu(umur);
   const maju = r();
   let diterima = null, dikunjungi = null, rekening = null, debitur = null, plafon = null, keluar = null;
@@ -497,9 +559,22 @@ for (const p of kandidat) {
   if (keluar) ins('riwayat_tahap', KOLOM_TAHAP, [id, 'dirujuk', 'keluar', hariLalu(Math.max(0, umur - 5)) + 'T11:00:00', p.w[2], keluar]);
 }
 
+/* Distributor: dikerjakan RM kantor wilayah. Pengacak tersendiri supaya data lain tidak bergeser. */
+{
+  const rd = acak(5150);
+  for (const p of semuaPelaku.filter(x => x.lapisan === 'L1')) {
+    if (rd() < .3) continue;
+    const id = `R-K${String(++nr).padStart(4, '0')}`;
+    const rm = rd() < .5 ? 'RM Kanwil 1 (contoh)' : 'RM Kanwil 2 (contoh)';
+    const umur = 5 + Math.floor(rd() * 50);
+    ins('rujukan', KOLOM_RUJUKAN, [id, p.id, 'Kantor Wilayah', rm, hariLalu(umur), hariLalu(umur - 2),
+      p.k ? hariLalu(Math.max(0, umur - 8)) : null, null, null, null, null]);
+    pengerjaDari.set(p.id, rm);
+  }
+}
+
 /* ---------- validasi ---------- */
-const ALASAN = ['bukan jaringan resmi anchor', 'usaha tidak aktif lagi', 'alamat tidak ditemukan',
-  'skala usaha tidak sesuai segmen', 'pemilik menolak didata'];
+const ALASAN = ['bukan jaringan resmi anchor', 'usaha tidak aktif lagi', 'alamat tidak ditemukan', 'pemilik menolak didata'];
 const KOLOM_VALIDASI = ['id_validasi', 'id_pelaku', 'klaim_pelaku', 'skor_kemiripan_nama', 'hasil_cocok',
   'bukti_pendukung', 'status_izin_publik', 'tanggal_validasi', 'diputuskan_oleh', 'alasan_tidak_cocok'];
 /* Pelaku yang sudah didatangi hampir selalu sudah dicocokkan, dan kebanyakan memang cocok:
@@ -532,21 +607,92 @@ ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 24, hariLalu(5), 'pu
 ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 31, hariLalu(11), 'publik',
   'PDB pertanian hanya tumbuh 0,46% yoy pada triwulan III, jauh di bawah ekonomi nasional 5,47%']);
 
-/* ---------- riwayat kredit SLIK OJK: ANGKA CONTOH (17 Nov 2026) ----------
-   Tidak semua usaha punya pinjaman: distributor paling sering, petani paling jarang. Sebagian
-   besar lancar; yang bermasalah sengaja sedikit, kira-kira seperti kredit UMKM pada umumnya.
-   Memakai pengacak tersendiri supaya angka contoh lain tidak ikut berubah. */
+/* ---------- riwayat telat bayar: ANGKA CONTOH (keputusan Rafi 18 Nov 2026) ----------
+   Pengganti kolektibilitas: berapa hari telat bayar, dari laporan berkala yang diunggah pengelola
+   risiko. Dua periode supaya yang memburuk terlihat. Sebagian besar tepat waktu. */
+const BULAN_INI = new Date().toISOString().slice(0, 7);
+const bulanLalu = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - n); return d.toISOString().slice(0, 7); };
 {
   const rs = acak(3001);
   const porsiPunya = { L1: .6, L2: .42, L3: .22 };
-  const baki = { L1: [400e6, 4e9], L2: [20e6, 350e6], L3: [3e6, 30e6] };
-  const kol = () => { const x = rs(); return x < .8 ? 1 : x < .91 ? 2 : x < .95 ? 3 : x < .97 ? 4 : 5; };
+  const sisa = { L1: [400e6, 4e9], L2: [20e6, 350e6], L3: [3e6, 30e6] };
+  const telatAwal = () => { const x = rs(); return x < .78 ? 0 : x < .9 ? 1 + Math.floor(rs() * 30) : x < .94 ? 31 + Math.floor(rs() * 30)
+    : x < .96 ? 61 + Math.floor(rs() * 30) : 91 + Math.floor(rs() * 120); };
+  const KOLOM_BAYAR = ['id_pelaku', 'periode', 'hari_telat', 'sisa_pinjaman_rp', 'diunggah', 'diunggah_oleh'];
   for (const p of semuaPelaku) {
     if (rs() > porsiPunya[p.lapisan]) continue;
-    const [lo, hi] = baki[p.lapisan];
-    ins('slik_contoh', ['id_pelaku', 'kolektibilitas', 'jumlah_fasilitas', 'baki_debet_rp', 'periode'],
-      [p.id, kol(), 1 + Math.floor(rs() * (p.lapisan === 'L3' ? 2 : 4)), Math.round((lo + rs() * (hi - lo)) / 1e5) * 1e5, 'Okt 2026']);
+    const [lo, hi] = sisa[p.lapisan];
+    const pinjaman = Math.round((lo + rs() * (hi - lo)) / 1e5) * 1e5;
+    const lalu = telatAwal();
+    const x = rs();
+    const kini = lalu === 0 ? (x < .9 ? 0 : 1 + Math.floor(rs() * 25)) : x < .45 ? lalu + 30 : x < .75 ? lalu : 0;
+    ins('riwayat_bayar', KOLOM_BAYAR, [p.id, bulanLalu(2), lalu, pinjaman, hariLalu(35), 'Pengguna Risk (contoh)']);
+    ins('riwayat_bayar', KOLOM_BAYAR, [p.id, bulanLalu(1), kini, Math.round(pinjaman * .95), hariLalu(5), 'Pengguna Risk (contoh)']);
   }
+}
+
+/* ---------- penilaian layak (mentoring 17 Nov 2026) dan titik GPS kunjungan ----------
+   Petugas menilai layak atau tidak sesudah kunjungan; pemutus memeriksa silang. Satu petugas di
+   Unit Cilamaya sengaja hampir selalu menilai tidak layak, supaya tanda janggal di Kinerja petugas
+   bisa diperlihatkan. */
+const ALASAN_LAYAK = ['pernah telat bayar di tempat lain', 'masih ada tunggakan pinjaman', 'pinjaman di tempat lain sudah tinggi',
+  'kapasitas bayar tidak cukup', 'usaha belum cukup lama', 'dokumen usaha tidak lengkap', 'skala usaha tidak sesuai segmen',
+  'pemilik tidak berminat'];
+const PETUGAS_JANGGAL = PETUGAS_LAIN[1];
+/* Tugas petugas janggal di Unit Cilamaya dibuat sudah didatangi, supaya polanya terlihat di Kinerja. */
+for (const p of semuaPelaku) {
+  if (pengerjaDari.get(p.id) === PETUGAS_JANGGAL && unitDari(p) === 'Unit Cilamaya' && p.lapisan === 'L3' && !p.k) {
+    p.k = true;
+    baris.push(`UPDATE pelaku SET sudah_dikunjungi = 1 WHERE id_pelaku = ${v(p.id)};`);
+  }
+}
+const pemutusDari = (p) => {
+  if (p.lapisan === 'L1') return 'Pengguna RO (contoh)';
+  const unit = unitDari(p);
+  if (p.lapisan === 'L2') return unitKC[unit] === 'KC Karawang' ? 'Pengguna Pimpinan Cabang (contoh)' : `Pimpinan ${unitKC[unit]} (contoh)`;
+  return unit === 'Unit Cilamaya' ? 'Pengguna Kepala Unit (contoh)' : `Kepala ${unit} (contoh)`;
+};
+{
+  const rp = acak(4242);
+  const KOLOM_NILAI = ['id_pelaku', 'layak', 'alasan', 'oleh', 'waktu', 'status', 'pemutus', 'waktu_putus', 'catatan_pemutus', 'layak_awal'];
+  const PERTANYAAN = ['Mohon dicek lagi: menurut daftar anchor belanjanya rutin tiap bulan.', 'Foto belum memperlihatkan papan usaha, mohon dilengkapi.',
+    'Alasannya belum jelas, mohon dijelaskan saat kunjungan ulang.'];
+  const gps = [];
+  for (const p of semuaPelaku) {
+    if (!p.k || p.lapisan === 'L1') continue;
+    const oleh = pengerjaDari.get(p.id) || 'Petugas unit (contoh)';
+    if (rp() < (oleh === PETUGAS_JANGGAL ? .2 : .62)) gps.push(p.id);
+    if (rp() > .88) continue;
+    const layak = rp() < (oleh === PETUGAS_JANGGAL ? .1 : .68) ? 1 : 0;
+    const x = rp();
+    const status = x < .62 ? 'disahkan' : x < .87 ? 'menunggu' : x < .94 ? 'cek_ulang' : 'diubah';
+    const akhir = status === 'diubah' ? 1 - layak : layak;
+    const waktu = hariLalu(1 + Math.floor(rp() * 40)) + 'T10:00:00';
+    ins('penilaian', KOLOM_NILAI, [p.id, akhir, akhir ? null : ALASAN_LAYAK[Math.floor(rp() * ALASAN_LAYAK.length)], oleh, waktu, status,
+      status === 'menunggu' ? null : pemutusDari(p), status === 'menunggu' ? null : hariLalu(Math.floor(rp() * 3)) + 'T15:00:00',
+      status === 'cek_ulang' ? PERTANYAAN[Math.floor(rp() * PERTANYAAN.length)] : status === 'diubah' ? 'Sesudah dicek ulang ke anchor dan riwayat bayarnya, penilaian diubah.' : null,
+      status === 'diubah' ? layak : null]);
+  }
+  for (let i = 0; i < gps.length; i += 200)
+    baris.push(`UPDATE pelaku SET lokasi = 'gps' WHERE id_pelaku IN (${gps.slice(i, i + 200).map(v).join(',')});`);
+
+  /* Klaim potensi dari lapangan (usulan RM atau Mantri): belum diverifikasi, jadi nilai resminya
+     kosong. Tiga di antaranya jauh di atas usaha sejenis, supaya antrean verifikasi berisi contoh. */
+  /* Usulan lapangan berarti pengusulnya sudah datang: kios oleh RM Cabang, usaha paling bawah oleh Mantri Cilamaya. */
+  const calonKlaim = semuaPelaku.filter(p => !p.k && p.nilai && unitKC[unitDari(p)] === 'KC Karawang'
+    && (p.lapisan === 'L2' || (p.lapisan === 'L3' && unitDari(p) === 'Unit Cilamaya'))).slice(0, 9);
+  /* Diukur dari nilai tengah usaha sejenis (rantai dan tingkat yang sama), sama seperti di aplikasi. */
+  const tengah = (p) => { const d = semuaPelaku.filter(x => x.cfg.id === p.cfg.id && x.lapisan === p.lapisan && x.nilai).map(x => x.nilai).sort((a, b) => a - b);
+    return d[Math.floor(d.length / 2)]; };
+  calonKlaim.forEach((p, i) => {
+    const faktor = i < 3 ? 4.5 + i * 1.5 : .6 + rp() * .8;
+    const pengusul = p.lapisan === 'L2' ? RM_CABANG_UTAMA : MANTRI_UTAMA, tgl = hariLalu(2 + i);
+    baris.push(`UPDATE pelaku SET asal_nilai = 'klaim', nilai_klaim_rp = ${Math.round(tengah(p) * faktor / 1e5) * 1e5}, nilai_pembelian_rp = NULL,
+      sumber_masuk = 'usulan_lapangan', dimasukkan_oleh = ${v(pengusul)}, dimasukkan = ${v(tgl + 'T09:00:00')}, sudah_dikunjungi = 1, lokasi = 'gps'
+      WHERE id_pelaku = ${v(p.id)};`);
+    ins('rujukan', KOLOM_RUJUKAN, ['RJ-KLAIM-' + (i + 1), p.id, p.lapisan === 'L2' ? 'KC Karawang' : unitDari(p), pengusul, tgl, tgl, tgl, null, null, null, null]);
+    ins('riwayat_tahap', KOLOM_TAHAP, ['RJ-KLAIM-' + (i + 1), null, 'dikunjungi', tgl + 'T09:00:00', pengusul, 'diusulkan dari lapangan']);
+  });
 }
 
 /* ---------- indikator publik ----------
@@ -580,17 +726,38 @@ ins('indikator_publik', KOLOM_IND, ['nilai_tukar_petani', 'Nilai Tukar Petani', 
   }
 }
 
+/* ---------- wilayah kerja: disisipkan sesudah unit_bri karena menunjuk ke sana ---------- */
+for (const [k, unit] of pemilik) {
+  const [kab, kec] = k.split('|');
+  ins('wilayah_kerja', ['kabupaten_kota', 'kecamatan', 'nama_unit', 'diubah', 'diubah_oleh'], [kab, kec, unit, hariLalu(30), 'data contoh']);
+}
+
 /* ---------- pengguna contoh ---------- */
-const KOLOM_USER = ['id_pengguna', 'nama', 'jabatan', 'peran', 'pin', 'lingkup_wilayah', 'lingkup_unit', 'lingkup_principal', 'lingkup_rantai'];
-/* Nama pengguna sengaja jelas-jelas fiktif. lingkup_rantai kosong berarti semua rantai. */
+const KOLOM_USER = ['id_pengguna', 'nama', 'jabatan', 'peran', 'pin', 'lingkup_wilayah', 'lingkup_unit', 'lingkup_principal', 'lingkup_rantai',
+  'lingkup_cabang', 'aktif', 'berlaku_sampai', 'alasan_nonaktif', 'dibuat', 'tampil_masuk'];
+/* Nama pengguna sengaja jelas-jelas fiktif. lingkup_rantai kosong berarti semua rantai.
+   Akun contoh utama berlaku setahun supaya prototype tidak terkunci sendiri saat dipresentasikan. */
+const hariDepan = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const wilayahRo = [...new Set(W.map(w => w[1]))].slice(0, 5).join('|');
-ins('pengguna', KOLOM_USER, ['u-principal', 'Pengguna Anchor (contoh)', 'Perwakilan anchor', 'PRINCIPAL', '417203', null, null, 'R-PUPUK-A0', 'R-PUPUK']);
-ins('pengguna', KOLOM_USER, ['u-rmcb', 'Pengguna RM CB (contoh)', 'RM Corporate Banking', 'RM_CB', '528614', null, null, null, null]);
-ins('pengguna', KOLOM_USER, ['u-ro', 'Pengguna RO (contoh)', 'Kantor Wilayah Jawa Barat', 'RO', '630925', wilayahRo, null, null, null]);
-ins('pengguna', KOLOM_USER, ['u-kaunit', 'Pengguna Kepala Unit (contoh)', 'Kepala Unit Cilamaya', 'KEPALA_UNIT', '741836', null, 'Unit Cilamaya', null, null]);
-ins('pengguna', KOLOM_USER, ['u-mantri', 'Pengguna Mantri (contoh)', 'Mantri Unit Cilamaya', 'MANTRI', '852947', null, 'Unit Cilamaya', null, null]);
-ins('pengguna', KOLOM_USER, ['u-risk', 'Pengguna Risk (contoh)', 'Pengelola risiko', 'RISK', '963158', null, null, null, null]);
-ins('pengguna', KOLOM_USER, ['u-admin', 'Admin Dashboard (contoh)', 'Pengelola dashboard', 'ADMIN', '174269', null, null, null, null]);
+const akun = (id, nama, jabatan, peran, pin, lw, lu, lp, lr, lc, opsi = {}) => ins('pengguna', KOLOM_USER,
+  [id, nama, jabatan, peran, pin, lw, lu, lp, lr, lc, opsi.aktif ?? 1, opsi.berlaku ?? hariDepan(365), opsi.alasan ?? null,
+    hariLalu(opsi.umur ?? 60), opsi.tampil ?? 1]);
+akun('u-principal', 'Pengguna Anchor (contoh)', 'Perwakilan anchor', 'PRINCIPAL', '417203', null, null, 'R-PUPUK-A0', 'R-PUPUK', null);
+akun('u-rmcb', 'Pengguna RM CB (contoh)', 'RM Corporate Banking', 'RM_CB', '528614', null, null, null, null, null);
+akun('u-ro', 'Pengguna RO (contoh)', 'Kantor Wilayah Jawa Barat', 'RO', '630925', wilayahRo, null, null, null, null);
+akun('u-cabang', 'Pengguna Pimpinan Cabang (contoh)', 'Pimpinan Cabang Karawang', 'CABANG', '385160', null, null, null, null, 'KC Karawang');
+akun('u-rmcabang', RM_CABANG_UTAMA, 'RM Cabang Karawang', 'RM_CABANG', '296481', null, null, null, null, 'KC Karawang');
+akun('u-kaunit', 'Pengguna Kepala Unit (contoh)', 'Kepala Unit Cilamaya', 'KEPALA_UNIT', '741836', null, 'Unit Cilamaya', null, null, null);
+akun('u-mantri', 'Pengguna Mantri (contoh)', 'Mantri Unit Cilamaya', 'MANTRI', '852947', null, 'Unit Cilamaya', null, null, null);
+akun('u-risk', 'Pengguna Risk (contoh)', 'Pengelola risiko', 'RISK', '963158', null, null, null, null, null);
+akun('u-admin', 'Admin Dashboard (contoh)', 'Pengelola dashboard', 'ADMIN', '174269', null, null, null, null, null);
+/* Petugas lain (tidak tampil di halaman masuk): masa berlaku beragam, satu sudah dinonaktifkan,
+   supaya layar Akun petugas punya contoh "akan habis" dan "nonaktif". */
+akun('u-pl2', PETUGAS_LAIN[0], 'Mantri Unit Cilamaya', 'MANTRI', '517742', null, 'Unit Cilamaya', null, null, null, { berlaku: hariDepan(9), tampil: 0, umur: 81 });
+akun('u-pl3', PETUGAS_LAIN[1], 'Mantri Unit Cilamaya', 'MANTRI', '628153', null, 'Unit Cilamaya', null, null, null, { berlaku: hariDepan(52), tampil: 0, umur: 38 });
+akun('u-ao2', 'AO Karawang 2 (contoh)', 'AO Cabang Karawang', 'RM_CABANG', '739264', null, null, null, null, 'KC Karawang', { berlaku: hariDepan(23), tampil: 0, umur: 67 });
+akun('u-lama', 'Petugas Lama (contoh)', 'Mantri Unit Cilamaya', 'MANTRI', '840375', null, 'Unit Cilamaya', null, null, null,
+  { aktif: 0, berlaku: hariLalu(12), alasan: 'pindah tugas ke unit lain', tampil: 0, umur: 200 });
 
 /* ---------- ambang & bobot: USULAN TIM, BELUM DIKALIBRASI ---------- */
 const PENGATURAN = [
@@ -604,6 +771,8 @@ const PENGATURAN = [
   ['ambang_tinjau', '70', 'Kemiripan nama yang masih perlu dicek orang', 'validasi', 'nilai 0–100'],
   ['tenggat_kunjungan', '10', 'Batas waktu kunjungan sejak calon nasabah diterima kantor', 'pipeline', 'hari'],
   ['batas_mangkrak', '30', 'Lama tanpa kemajuan sebelum disebut macet', 'pipeline', 'hari'],
+  ['ambang_klaim', '3', 'Klaim potensi dari lapangan perlu diverifikasi bila lebih dari ... kali nilai tengah usaha sejenis', 'potensi', 'kali'],
+  ['masa_berlaku_akun', '90', 'Masa berlaku akun petugas sebelum harus dikonfirmasi atasannya', 'akun', 'hari'],
   ['tampilkan_pin_masuk', '1', 'Tampilkan daftar PIN contoh di halaman masuk (1 = ya, 0 = tidak)', 'masuk', '1 atau 0'],
   ['cakupan_hijau', '80', 'Data dianggap lengkap (hijau) mulai', 'peta', '%'],
   ['cakupan_kuning', '50', 'Data dianggap cukup (kuning) mulai', 'peta', '%'],

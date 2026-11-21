@@ -12,9 +12,16 @@ let saringKunjungan = 'belum';
 let tampilSemuaKunjungan = false;
 
 async function daftarAlasan() {
-  if (!S.alasanTidakCocok) S.alasanTidakCocok = (await api('istilah')).alasanTidakCocok;
+  if (!S.alasanTidakCocok) { const i = await api('istilah'); S.alasanTidakCocok = i.alasanTidakCocok; S.alasanTidakLayak = i.alasanTidakLayak; }
   return S.alasanTidakCocok;
 }
+/* Pilihan alasan beserta "Lainnya" yang membuka isian bebas (mentoring 17 Nov 2026). */
+const LAINNYA = 'Lainnya';
+const pilihanAlasan = (daftar, kini, atribut, teksLain) => `<div class="hk-alasan">${[...daftar, LAINNYA].map(a =>
+  `<button type="button" class="chip${kini === a ? ' on' : ''}" ${atribut}="${E(a)}">${E(a)}</button>`).join('')}</div>
+  ${kini === LAINNYA ? `<input type="text" class="hk-lain" ${atribut}-lain placeholder="Tulis alasannya, minimal satu kalimat pendek" value="${E(teksLain || '')}">` : ''}`;
+const alasanKirim = (pilih, lain) => pilih === LAINNYA ? 'Lainnya: ' + String(lain || '').trim() : pilih;
+const alasanAwal = (a) => a && /^Lainnya: /.test(a) ? [LAINNYA, a.replace(/^Lainnya: /, '')] : [a || null, ''];
 
 const chipHasil = (x) => x.hasil === 'cocok' ? '<span class="bdg g">cocok</span>'
   : x.hasil === 'tidak_cocok' ? '<span class="bdg b">tidak cocok</span>'
@@ -26,8 +33,21 @@ const chipHasil = (x) => x.hasil === 'cocok' ? '<span class="bdg g">cocok</span>
    bolehHasil: peran boleh mencatat cocok / tidak cocok (hak akses Validasi penuh). */
 async function blokHasil(wadah, x, { bolehHasil = true, setelah } = {}) {
   const alasan = await daftarAlasan();
+  const [aCocok, lainCocok] = alasanAwal(x.alasanTidakCocok);
+  const [aLayak, lainLayak] = alasanAwal(x.penilaian && !x.penilaian.layak ? x.penilaian.alasan : null);
   const st = { sudah: !!x.sudah, hasil: x.hasil === 'cocok' || x.hasil === 'tidak_cocok' ? x.hasil : null,
-    alasan: x.alasanTidakCocok || null, foto: null, memproses: false };
+    alasan: aCocok, lainCocok, foto: null, memproses: false,
+    layak: x.penilaian ? x.penilaian.layak : null, alasanLayak: aLayak, lainLayak };
+  /* Penilaian layak atau tidak sesudah kunjungan, lalu diperiksa silang pemutus (mentoring 17 Nov 2026). */
+  const blokLayak = (no) => !st.sudah || !bolehHasil ? '' : `
+    <div class="hk-jd"><i>${no}</i> Layak dibiayai?</div>
+    <div class="hk-pil">
+      <button type="button" data-l="1" class="${st.layak === true ? 'on ok' : ''}">Layak</button>
+      <button type="button" data-l="0" class="${st.layak === false ? 'on bad' : ''}">Tidak layak</button></div>
+    ${st.layak === false ? `<div class="hk-jd"><i>${no + 1}</i> Alasan tidak layak</div>${pilihanAlasan(S.alasanTidakLayak || [], st.alasanLayak, 'data-al', st.lainLayak)}` : ''}
+    ${x.penilaian ? `<p class="hk-catatan">${x.penilaian.status === 'menunggu' ? 'Menunggu diperiksa ' + E(nm(x.pemutus || 'pemutus'))
+      : x.penilaian.status === 'disahkan' ? 'Sudah disahkan ' + E(nm(x.penilaian.pemutus || 'pemutus'))
+      : x.penilaian.status === 'diubah' ? 'Diubah oleh ' + E(nm(x.penilaian.pemutus || 'pemutus')) : 'Diminta cek ulang'}. Menyimpan ulang mengirimnya lagi ke pemutus.</p>` : ''}`;
   /* Foto bukti wajib untuk setiap kunjungan baru (keputusan Rafi, 16 Nov 2026). Kunjungan lama di
      data contoh yang sudah "sudah" tanpa foto tetap bisa diubah, dengan ajakan menambah foto. */
   const wajibFoto = () => st.sudah && !x.sudah && !x.adaFoto && !st.foto;
@@ -60,16 +80,23 @@ async function blokHasil(wadah, x, { bolehHasil = true, setelah } = {}) {
         <button type="button" data-h="cocok" class="${st.hasil === 'cocok' ? 'on ok' : ''}" ${st.sudah ? '' : 'disabled'}>Ya, cocok</button>
         <button type="button" data-h="tidak_cocok" class="${st.hasil === 'tidak_cocok' ? 'on bad' : ''}" ${st.sudah ? '' : 'disabled'}>Tidak cocok</button></div>
       ${st.hasil === 'tidak_cocok' ? `<div class="hk-jd"><i>${noCocok + 1}</i> Alasannya</div>
-        <div class="hk-alasan">${alasan.map(a => `<button type="button" class="chip${st.alasan === a ? ' on' : ''}" data-a="${E(a)}">${E(a)}</button>`).join('')}</div>` : ''}` : ''}
+        ${pilihanAlasan(alasan, st.alasan, 'data-a', st.lainCocok)}` : ''}` : ''}
+      ${blokLayak(noCocok + (st.hasil === 'tidak_cocok' ? 2 : 1))}
       <button type="button" class="btn pri hk-simpan">Simpan</button>
     </div>`;
+    const ketik = () => {
+      const a = wadah.querySelector('[data-a-lain]'), l = wadah.querySelector('[data-al-lain]');
+      if (a) st.lainCocok = a.value; if (l) st.lainLayak = l.value;
+    };
     for (const b of wadah.querySelectorAll('[data-s]')) b.onclick = () => {
-      st.sudah = b.dataset.s === '1'; if (!st.sudah) { st.hasil = null; st.alasan = null; st.foto = null; } gambar();
+      ketik(); st.sudah = b.dataset.s === '1'; if (!st.sudah) { st.hasil = null; st.alasan = null; st.foto = null; st.layak = null; } gambar();
     };
     for (const b of wadah.querySelectorAll('[data-h]')) b.onclick = () => {
-      st.hasil = b.dataset.h; if (st.hasil === 'cocok') st.alasan = null; gambar();
+      ketik(); st.hasil = b.dataset.h; if (st.hasil === 'cocok') st.alasan = null; gambar();
     };
-    for (const b of wadah.querySelectorAll('[data-a]')) b.onclick = () => { st.alasan = b.dataset.a; gambar(); };
+    for (const b of wadah.querySelectorAll('[data-a]')) b.onclick = () => { ketik(); st.alasan = b.dataset.a; gambar(); };
+    for (const b of wadah.querySelectorAll('[data-l]')) b.onclick = () => { ketik(); st.layak = b.dataset.l === '1'; if (st.layak) st.alasanLayak = null; gambar(); };
+    for (const b of wadah.querySelectorAll('[data-al]')) b.onclick = () => { ketik(); st.alasanLayak = b.dataset.al; gambar(); };
     const berkas = wadah.querySelector('[data-berkas]');
     for (const b of wadah.querySelectorAll('[data-foto]')) b.onclick = () => berkas && berkas.click();
     const lihat = wadah.querySelector('[data-lihat]');
@@ -83,12 +110,18 @@ async function blokHasil(wadah, x, { bolehHasil = true, setelah } = {}) {
       st.memproses = false; gambar();
     };
     wadah.querySelector('.hk-simpan').onclick = async (ev) => {
+      ketik();
       if (wajibFoto()) return toast('Ambil foto bukti dulu', true);
       if (st.hasil === 'tidak_cocok' && !st.alasan) return toast('Pilih alasannya dulu', true);
+      if (st.layak === false && !st.alasanLayak) return toast('Pilih alasan tidak layak dulu', true);
+      if ((st.alasan === LAINNYA && st.hasil === 'tidak_cocok' && String(st.lainCocok || '').trim().length < 10)
+        || (st.layak === false && st.alasanLayak === LAINNYA && String(st.lainLayak || '').trim().length < 10))
+        return toast('Tulis alasan lainnya minimal satu kalimat pendek', true);
       ev.target.disabled = true;
       try {
         await api('isiHasilKunjungan', x.id, { sudah: st.sudah, ...(st.foto ? { foto: st.foto } : {}),
-          ...(st.hasil ? { hasil: st.hasil, alasan: st.alasan } : {}) });
+          ...(st.hasil ? { hasil: st.hasil, alasan: alasanKirim(st.alasan, st.lainCocok) } : {}),
+          ...(st.sudah && st.layak !== null ? { layak: st.layak, alasanLayak: st.layak ? null : alasanKirim(st.alasanLayak, st.lainLayak) } : {}) });
         toast('Tersimpan');
         if (setelah) await setelah();
       } catch (e) { toast(e.message, true); ev.target.disabled = false; }
@@ -133,7 +166,8 @@ function barisKunjungan(x, i) {
     <span class="kj-isi">
       <b>${E(x.nama)}</b>
       <span class="kj-sub">${E(x.jenis)} · <em style="color:${warnaRantai(x.rantai)}">●</em> ${E(x.rantaiNama)} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span>
-      <span class="kj-alasan">${E(x.alasan)}${x.temuan ? ' · temuan lapangan' : ''}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${S.saya.peran === 'KEPALA_UNIT' && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}${x.sudah ? (x.adaFoto ? ' · ada foto bukti' : ' · <span style="color:var(--warn)">tanpa foto</span>') : ''}</span>
+      ${x.cekUlang ? `<span class="kj-cek">Diminta cek ulang: ${E(x.cekUlang)}</span>` : ''}
+      <span class="kj-alasan">${E(x.alasan)}${x.temuan ? ' · temuan lapangan' : ''}${x.penilaian ? (x.penilaian.layak ? ' · dinilai layak' : ' · dinilai tidak layak') : ''}${x.asalNilai === 'klaim' ? ' · potensi belum diverifikasi' : ''}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${['KEPALA_UNIT', 'CABANG'].includes(S.saya.peran) && !x.petugas ? ' · <b class="waspada">belum ada petugas</b>' : ''}${x.sudah ? (x.adaFoto ? ' · ada foto bukti' : ' · <span style="color:var(--warn)">tanpa foto</span>') : ''}</span>
     </span>
     <span class="kj-st">${chipHasil(x)}</span>
   </button>`;
@@ -142,9 +176,12 @@ function barisKunjungan(x, i) {
 function lembarKunjungan(x, setelah) {
   const { isi, tutup } = sheet(x.nama, '');
   const rp = (n) => n ? 'Rp' + angka(n) : '—';
-  const kaunitBoleh = S.saya.peran === 'KEPALA_UNIT' && (S.petugasUnit || []).length > 0;
+  /* Yang membagi tugas: Kepala Unit untuk usaha paling bawah, Pimpinan Cabang untuk kios/toko. */
+  const kaunitBoleh = (S.petugasUnit || []).length > 0 && S.lapisanDibagi === x.lapisan;
   isi.innerHTML = `
     <div class="lk-sub">${E(x.jenis)} · ${E(x.rantaiNama)} · ${E(x.alamat || x.wilayah)}</div>
+    ${x.cekUlang ? `<div class="info warn" style="margin:8px 0">${E(nm(x.pemutus || 'Pemutus'))} meminta cek ulang: <b>${E(x.cekUlang)}</b></div>` : ''}
+    ${tigaNama({ pengerja: x.petugas, pengawas: x.pengawas, pemutus: x.pemutus })}
     <div id="lkHasil"></div>
     ${x.lat ? tombolArah(x.lat, x.lng) : ''}
     <div id="lkLokasi"></div>
@@ -154,7 +191,7 @@ function lembarKunjungan(x, setelah) {
     <details class="lk-rinci"><summary>Rincian usaha</summary>
       <div class="kv"><span class="k">Lama usaha</span><span class="v">${x.lamaUsaha ?? '—'} tahun</span></div>
       <div class="kv"><span class="k">Belanja ke ${E(x.rantaiNama)}</span><span class="v">${angka(x.frekuensi, 0)} kali sebulan · ${angka(x.volume, 1)} ${E(x.satuan || '')}</span></div>
-      <div class="kv"><span class="k">Nilai belanja</span><span class="v">${rp(x.nilaiRp)} per bulan</span></div>
+      <div class="kv"><span class="k">Nilai belanja</span><span class="v">${x.asalNilai === 'klaim' ? `klaim ${rp(x.nilaiKlaimRp)} per bulan, belum diverifikasi` : rp(x.nilaiRp) + ' per bulan'}</span></div>
       <div class="kv"><span class="k">Petugas</span><span class="v">${E(x.petugas ? x.petugas.replace(' (contoh)', '') : 'belum ditugaskan')}</span></div>
       <button class="btn sec sm" id="lkKartu" style="margin-top:8px">Buka kartu lengkap</button>
     </details>`;
@@ -195,8 +232,11 @@ function lembarKunjungan(x, setelah) {
 async function layar_kunjungan() {
   const d = await api('kunjunganSaya');
   S.petugasUnit = d.petugasUnit || null;
+  S.lapisanDibagi = d.lapisanDibagi || null;
   const kaunit = S.saya.peran === 'KEPALA_UNIT';
+  const cabang = S.saya.peran === 'CABANG';
   const kelompok = {
+    cek: d.item.filter(x => x.cekUlang),
     belum: d.item.filter(x => !x.sudah),
     lewat: d.item.filter(x => x.lewat),
     sudah: d.item.filter(x => x.sudah),
@@ -205,18 +245,19 @@ async function layar_kunjungan() {
   const tampil = tampilSemuaKunjungan ? daftar : daftar.slice(0, 10);
 
   $('#isi').innerHTML = `<section class="tab">
-    <h1 class="hal">${kaunit ? 'Kunjungan unit' : 'Kunjungan saya'}</h1>
+    <h1 class="hal">${kaunit ? 'Kunjungan unit' : cabang ? 'Kunjungan cabang' : 'Kunjungan saya'}</h1>
     ${caraBaca('kunjungan', [
-      'Ini daftar calon nasabah di wilayah unit Anda, dari semua perusahaan induk: kios pupuk, toko, warung, apotek.',
-      'Yang paling atas paling perlu didatangi lebih dulu. Yang sudah terlambat dikunjungi selalu di atas.',
-      'Ketuk satu nama untuk mencatat: sudah didatangi atau belum, lalu benar bagian jaringan perusahaan induknya atau tidak.',
+      'Ini daftar calon nasabah di wilayah Anda, dari semua perusahaan induk.',
+      'Yang paling atas paling perlu didatangi lebih dulu: yang diminta cek ulang pemutus, lalu yang sudah terlambat dikunjungi.',
+      'Ketuk satu nama untuk mencatat: sudah didatangi, foto, benar jaringan anchor atau tidak, lalu layak dibiayai atau tidak.',
     ])}
+    ${kaunit || cabang ? '<div id="kjResume"></div>' : ''}
     ${kepala(d)}
     <button class="btn sec tm-tombol" id="kjTemuan">
       <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tambah usaha temuan lapangan</button>
 
     <div class="seg-tab">
-      ${[['belum', 'Belum didatangi'], ['lewat', 'Terlambat dikunjungi'], ['sudah', 'Sudah']].map(([k, l]) =>
+      ${[...(kelompok.cek.length ? [['cek', 'Diminta cek ulang']] : []), ['belum', 'Belum didatangi'], ['lewat', 'Terlambat dikunjungi'], ['sudah', 'Sudah']].map(([k, l]) =>
         `<button data-sk="${k}" class="${saringKunjungan === k ? 'on' : ''}">${l} <b>${kelompok[k].length}</b></button>`).join('')}
     </div>
 
@@ -228,6 +269,7 @@ async function layar_kunjungan() {
 
   for (const b of document.querySelectorAll('[data-sk]')) b.onclick = () => { saringKunjungan = b.dataset.sk; tampilSemuaKunjungan = false; layar_kunjungan(); };
   $('#kjTemuan').onclick = () => lembarTemuan(layar_kunjungan);
+  blokResume($('#kjResume'));
   const bs = $('#kjSemua');
   if (bs) bs.onclick = () => { tampilSemuaKunjungan = !tampilSemuaKunjungan; layar_kunjungan(); };
   for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => {
@@ -253,8 +295,11 @@ async function layar_rekap() {
           ? ` · <span style="color:var(--warn)">${angka(b.tanpaFoto)} tanpa foto</span>` : ''}</span></td>
         <td class="r">${angka(b.ditugaskan)}</td><td class="r">${angka(b.sudah)}</td>
         <td class="r">${b.lewat ? `<b style="color:var(--bad)">${angka(b.lewat)}</b>` : '0'}</td></tr>`).join('')}
-        ${d.belumDitugaskan ? `<tr class="redup"><td>Belum ditugaskan</td><td class="r">${angka(d.belumDitugaskan)}</td><td></td><td></td></tr>` : ''}
+        ${d.belumDitugaskan ? `<tr class="redup"><td><b style="color:var(--bad)">Belum ada petugas</b></td><td class="r">${angka(d.belumDitugaskan)}</td><td></td>
+          <td class="r">${d.lewatTanpaPetugas ? `<b style="color:var(--bad)">${angka(d.lewatTanpaPetugas)}</b>` : '0'}</td></tr>` : ''}
       </tbody></table></div>
+    <h3>Penilaian per petugas <span class="sisa">dibanding rekan seunit</span></h3>
+    ${tabelKinerja(d.kinerja || [])}
     <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
   </section>`;
 }

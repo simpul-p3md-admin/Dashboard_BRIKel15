@@ -201,7 +201,7 @@ async function layar_tambah() {
       <button class="btn sec" id="rbSimpan" style="margin-top:12px">Buat rantai</button>
     </details>
 
-    ${admin ? '<div class="tb-blok" id="tbAdmin"><div class="empty">Memuat unit…</div></div>' : ''}
+    ${admin ? '<div class="tb-blok" id="tbAdmin"><div class="empty">Memuat unit…</div></div><div class="tb-blok" id="tbWilayah"><div class="empty">Memuat wilayah kerja…</div></div>' : ''}
     ${Wilayah.datalist('dlKab')}
   </section>`;
 
@@ -235,7 +235,7 @@ async function layar_tambah() {
     } catch (e) { toast(e.message, true); ev.target.disabled = false; }
   };
 
-  if (admin) await gambarAdminUnit();
+  if (admin) { await gambarAdminUnit(); await gambarWilayahKerja($('#tbWilayah')); }
 }
 
 /* Baris CSV menjadi bentuk yang dikirim ke server: kabupaten dicocokkan di sini. */
@@ -312,7 +312,8 @@ async function gambarAdminUnit() {
         <h3>Tambah petugas</h3>
         <label class="lb" for="ptNama">Nama</label><input type="text" id="ptNama" placeholder="Nama lengkap">
         <label class="lb" for="ptPeran">Peran</label>
-        <select id="ptPeran"><option value="MANTRI">Mantri</option><option value="KEPALA_UNIT">Kepala Unit</option></select>
+        <select id="ptPeran"><option value="MANTRI">Mantri</option><option value="KEPALA_UNIT">Kepala Unit</option>
+          <option value="RM_CABANG">RM Cabang (kantor cabang dari unit yang dipilih)</option><option value="CABANG">Pimpinan Cabang (kantor cabang dari unit yang dipilih)</option></select>
         <label class="lb" for="ptUnit">Unit</label>
         <select id="ptUnit">${d.unit.map(u => `<option value="${E(u.nama_unit)}">${E(u.nama_unit)} · ${E(u.kabupaten_kota.replace(/^Kabupaten /, 'Kab. '))}</option>`).join('')}</select>
         <button class="btn sec" id="ptSimpan" style="margin-top:12px">Tambah petugas</button>
@@ -353,25 +354,29 @@ async function lembarTemuan(setelah) {
   const { isi, tutup } = sheet('Tambah usaha temuan lapangan', '<div class="empty">Memuat…</div>');
   const p = await api('pilihanTemuan');
   if (!p.rantai.length) { isi.innerHTML = '<div class="empty">Belum ada perusahaan induk di unit Anda.</div>'; return; }
-  const st = { rantai: p.rantai[0].id, lapisan: 'L3', induk: '', foto: null, gps: null, memproses: false };
-  const isian = { nama: '', alamat: '' };
+  /* RM cabang boleh mengusulkan usaha seukuran distributor (mentoring 17 Nov 2026). */
+  const boleh = p.lapisanBoleh || ['L2', 'L3'];
+  const st = { rantai: p.rantai[0].id, lapisan: boleh[boleh.length - 1], induk: '', foto: null, gps: null, memproses: false };
+  const isian = { nama: '', alamat: '', nilai: '' };
 
   const gambar = () => {
     const r = p.rantai.find(x => x.id === st.rantai);
-    const pilihInduk = st.lapisan === 'L2' ? r.indukL2 : r.indukL3;
+    const pilihInduk = st.lapisan === 'L1' ? [] : st.lapisan === 'L2' ? r.indukL2 : r.indukL3;
     const sebutAtas = st.lapisan === 'L2' ? r.l1 : r.l2;
+    const sebut = { L1: r.l1, L2: r.l2, L3: r.l3 };
     isi.innerHTML = `<p class="sumber" style="margin-top:0">Untuk usaha yang Anda datangi tetapi belum ada di daftar anchor.
-      Setelah disimpan, usaha ini menunggu dicek di Pencocokan.</p>
+      Setelah disimpan, usaha ini menunggu dicek di Pencocokan, dan klaim nilainya menunggu diverifikasi tim di atas.</p>
       <label class="lb" for="tmRantai">Perusahaan induk</label>
       <select id="tmRantai">${p.rantai.map(x => `<option value="${E(x.id)}"${x.id === st.rantai ? ' selected' : ''}>${E(x.nama)}</option>`).join('')}</select>
       <label class="lb">Jenis usaha</label>
-      <div class="hk-pil">
-        <button type="button" data-lp="L2" class="${st.lapisan === 'L2' ? 'on' : ''}">${E(r.l2)}</button>
-        <button type="button" data-lp="L3" class="${st.lapisan === 'L3' ? 'on' : ''}">${E(r.l3)}</button></div>
-      <label class="lb" for="tmInduk">Mengambil barang dari ${E(sebutAtas.toLowerCase())}</label>
-      <select id="tmInduk"><option value="">Belum tahu</option>${pilihInduk.map(x => `<option value="${E(x.id)}"${x.id === st.induk ? ' selected' : ''}>${E(x.nama)}</option>`).join('')}</select>
+      <div class="hk-pil">${boleh.map(l => `<button type="button" data-lp="${l}" class="${st.lapisan === l ? 'on' : ''}">${E(sebut[l])}</button>`).join('')}</div>
+      ${st.lapisan === 'L1' ? '' : `<label class="lb" for="tmInduk">Mengambil barang dari ${E(sebutAtas.toLowerCase())}</label>
+      <select id="tmInduk"><option value="">Belum tahu</option>${pilihInduk.map(x => `<option value="${E(x.id)}"${x.id === st.induk ? ' selected' : ''}>${E(x.nama)}</option>`).join('')}</select>`}
       <label class="lb" for="tmNama">Nama usaha</label><input type="text" id="tmNama" value="${E(isian.nama)}" placeholder="Nama di papan usaha">
       <label class="lb" for="tmAlamat">Alamat</label><input type="text" id="tmAlamat" value="${E(isian.alamat)}" placeholder="Jalan, dusun, desa">
+      <label class="lb" for="tmNilai">Perkiraan belanja ke ${E(r.nama)} per bulan (Rp, boleh kosong)</label>
+      <input type="text" id="tmNilai" inputmode="numeric" value="${E(isian.nilai)}" placeholder="mis. 15.000.000">
+      <p class="hk-catatan">Dicatat sebagai klaim. Tim di atas memverifikasinya sebelum ikut dijumlahkan.</p>
       <label class="lb">Lokasi</label>
       <div class="tm-gps">${st.gps ? `<span class="ok">✓ Titik GPS didapat (±${Math.round(st.gps.akurasi)} m)</span>`
         : `<span>Belum ditandai. Tanpa GPS, titiknya memakai lokasi unit.</span>`}
@@ -384,7 +389,8 @@ async function lembarTemuan(setelah) {
       <input type="file" accept="image/*" capture="environment" hidden id="tmBerkas">
       <button type="button" class="btn pri hk-simpan" id="tmSimpan">Simpan temuan</button>`;
 
-    const simpanKetikan = () => { isian.nama = $('#tmNama').value; isian.alamat = $('#tmAlamat').value; st.induk = $('#tmInduk').value; };
+    const simpanKetikan = () => { isian.nama = $('#tmNama').value; isian.alamat = $('#tmAlamat').value; isian.nilai = $('#tmNilai').value;
+      st.induk = $('#tmInduk') ? $('#tmInduk').value : ''; };
     $('#tmRantai').onchange = (e) => { simpanKetikan(); st.rantai = e.target.value; st.induk = ''; gambar(); };
     for (const b of isi.querySelectorAll('[data-lp]')) b.onclick = () => { simpanKetikan(); st.lapisan = b.dataset.lp; st.induk = ''; gambar(); };
     $('#tmGps').onclick = async (ev) => {
@@ -409,7 +415,7 @@ async function lembarTemuan(setelah) {
       ev.target.disabled = true;
       try {
         await api('tambahTemuan', { rantai: st.rantai, lapisan: st.lapisan, induk: st.induk || null, nama: isian.nama, alamat: isian.alamat,
-          foto: st.foto, ...(st.gps ? { gps: st.gps } : {}) });
+          foto: st.foto, ...(st.gps ? { gps: st.gps } : {}), ...(isian.nilai.trim() ? { nilaiRp: isian.nilai } : {}) });
         toast('Temuan tersimpan');
         tutup(); if (setelah) await setelah();
       } catch (e) { toast(e.message, true); ev.target.disabled = false; }

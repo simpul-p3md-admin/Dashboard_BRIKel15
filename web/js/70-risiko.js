@@ -37,28 +37,34 @@ async function layar_risiko() {
       ${d.daftarPantau.length > 10 ? `<button class="btn sec" id="pSemua" style="margin-top:8px">${pantauSemua ? 'Tampilkan 10 saja' : `Tampilkan semua (${d.daftarPantau.length})`}</button>` : ''}`
     : '<div class="info ok">Tidak ada usaha dengan catatan lapangan dalam wilayah Anda.</div>') : '';
 
-  /* Riwayat kredit di SLIK OJK (masukan Rafi, 17 Nov 2026): sebaran kolektibilitas, lalu
-     usaha yang perlu perhatian. Nama hanya tampil untuk peran yang boleh. */
-  const s = d.slik;
-  const maksKol = Math.max(1, ...s.perKol.map(k => k.jumlah));
-  const nadaKol = (k) => k === 1 ? 'ok' : k === 2 ? 'warn' : 'bad';
+  /* Riwayat telat bayar (keputusan Rafi 18 Nov 2026, pengganti kolektibilitas): kelompok hari telat,
+     lalu usaha yang telat dengan tanda bila memburuk dari bulan lalu. JARI tidak tersambung ke sistem
+     inti; datanya dari berkas yang diunggah pengelola risiko. */
+  const s = d.telat;
+  const maksT = Math.max(1, ...s.perKelompok.map(k => k.jumlah));
+  const nadaT = (i) => i === 0 ? 'ok' : i === 1 ? 'warn' : 'bad';
   const tampilSlik = s.daftar ? (slikSemua ? s.daftar : s.daftar.slice(0, 10)) : [];
-  const rp = (n) => n >= 1e9 ? 'Rp' + angka(n / 1e9, 1) + ' M' : 'Rp' + angka(n / 1e6, 0) + ' jt';
-  const blokSlik = `<p class="sumber" style="margin-top:-4px">SLIK OJK mencatat semua pinjaman sebuah usaha di bank dan lembaga keuangan mana pun,
-      beserta kelancaran bayarnya: kolektibilitas 1 (lancar) sampai 5 (macet).
-      ${angka(s.punyaPinjaman)} dari ${angka(s.totalUsaha)} usaha di rantai ini punya pinjaman tercatat.</p>
-    <div class="slik-kol">${s.perKol.map(k => `<div class="slik-baris">
-      <span class="slik-lb"><b>Kol ${k.kol}</b> ${E(k.label)}</span>
-      <span class="slik-bt"><i class="${nadaKol(k.kol)}" style="width:${k.jumlah ? Math.max(2, k.jumlah / maksKol * 100) : 0}%"></i></span>
+  const bulanID = (p) => p ? new Date(p + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }) : '—';
+  const blokSlik = `<p class="sumber" style="margin-top:-4px">Berapa hari tiap usaha terlambat membayar pinjamannya, periode ${E(bulanID(s.periode))}.
+      ${angka(s.punyaPinjaman)} dari ${angka(s.totalUsaha)} usaha di rantai ini punya pinjaman tercatat${s.memburuk ? `; ${angka(s.memburuk)} memburuk dari ${E(bulanID(s.periodeLalu))}` : ''}.</p>
+    <div class="slik-kol">${s.perKelompok.map((k, i) => `<div class="slik-baris">
+      <span class="slik-lb"><b>${E(k.label)}</b></span>
+      <span class="slik-bt"><i class="${nadaT(i)}" style="width:${k.jumlah ? Math.max(2, k.jumlah / maksT * 100) : 0}%"></i></span>
       <span class="slik-n">${angka(k.jumlah)}</span></div>`).join('')}</div>
     ${s.daftar ? (s.daftar.length ? `<div class="tbl" style="margin-top:12px"><table>
-      <thead><tr><th>Usaha</th><th>Kolektibilitas</th><th class="r">Sisa pinjaman</th><th>Ditangani</th></tr></thead>
+      <thead><tr><th>Usaha</th><th>Telat bayar</th><th class="r">Sisa pinjaman</th><th>Ditangani</th></tr></thead>
       <tbody>${tampilSlik.map(x => `<tr class="klik" data-p="${E(x.id_pelaku)}"><td><b>${E(x.nama)}</b><span class="sub">${E(x.kode_lapisan || '')} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span></td>
-        <td><span class="bdg ${x.kol >= 3 ? 'b' : 'w'}">Kol ${x.kol} · ${E(x.label)}</span></td>
-        <td class="r">${rp(x.baki)}<span class="sub">${x.fasilitas} fasilitas</span></td><td>${E(x.kantor || '—')}</td></tr>`).join('')}</tbody></table></div>
+        <td><span class="bdg ${x.hari > 30 ? 'b' : 'w'}">${angka(x.hari)} hari</span>${x.memburuk ? `<span class="sub" style="color:var(--bad)">memburuk dari ${x.hariLalu ? angka(x.hariLalu) + ' hari' : 'tepat waktu'}</span>` : ''}</td>
+        <td class="r">${rpS(x.sisa)}</td><td>${E(x.kantor || '—')}</td></tr>`).join('')}</tbody></table></div>
       ${s.daftar.length > 10 ? `<button class="btn sec" id="slikSemua" style="margin-top:8px">${slikSemua ? 'Tampilkan 10 saja' : `Tampilkan semua (${s.daftar.length})`}</button>` : ''}`
-      : '<div class="info ok">Semua pinjaman yang tercatat lancar.</div>') : ''}
-    <p class="sumber">Di penerapan sungguhan, data SLIK diminta BRI sebagai pelapor dan hanya boleh dipakai untuk keperluan yang diizinkan OJK, misalnya menilai pengajuan kredit.</p>`;
+      : '<div class="info ok">Semua pinjaman yang tercatat dibayar tepat waktu.</div>') : ''}
+    <p class="sumber">Data diunggah berkala oleh pengelola risiko${s.diunggah ? `, terakhir ${E(tanggalID(s.diunggah))}` : ''}. JARI tidak tersambung ke sistem inti bank.</p>
+    ${d.bolehUnggah ? `<details class="lk-rinci"><summary>Unggah riwayat telat bayar</summary>
+      <p class="sumber">Berkas CSV dari laporan internal: kolom <b>nama_usaha</b>, <b>kabupaten_kota</b>, <b>hari_telat</b>, <b>sisa_pinjaman</b>. Usaha dicocokkan lewat nama dan kabupatennya.</p>
+      <div class="tb-baris"><input type="month" id="tbPeriode" value="${E(new Date().toISOString().slice(0, 7))}">
+        <button class="btn sec" id="tbPilihTelat">Pilih berkas CSV</button></div>
+      <input type="file" id="tbBerkasTelat" accept=".csv,text/csv" hidden>
+      <div id="tbHasilTelat"></div></details>` : ''}`;
 
   /* Kebocoran digabung ke sini (audit 16 Nov 2026). Hanya peran yang boleh melihatnya. */
   let bocor = null;
@@ -71,14 +77,14 @@ async function layar_risiko() {
     <h1 class="hal">Risiko ${E(d.rantai.nama)}</h1>
     ${caraBaca('risiko', [
       'Paling atas: usaha yang punya catatan dari lapangan, misalnya penjualannya turun atau stoknya lambat berputar. Mereka perlu diwaspadai.',
-      'Lalu riwayat kredit tiap usaha di bank mana pun menurut SLIK OJK, dan empat angka ekonomi dari Bank Indonesia dan BPS. Angka ekonomi itu satu-satunya angka sungguhan di aplikasi.',
+      'Lalu riwayat telat bayar tiap usaha yang punya pinjaman, dan empat angka ekonomi dari Bank Indonesia dan BPS. Angka ekonomi itu satu-satunya angka sungguhan di aplikasi.',
       'Paling bawah: hal yang belum bisa dihitung karena datanya ada di sistem bank, ditulis apa adanya.',
     ])}
     <div class="kepala"><p class="ins">${E(d.insight)}</p></div>
 
     ${d.daftarPantau ? `<h3>Perlu diwaspadai <span class="sisa">${d.daftarPantau.length} usaha</span></h3>${pantau}` : ''}
 
-    <h3>Riwayat kredit di SLIK OJK <span class="sisa">angka contoh${s.periode ? ' · ' + E(s.periode) : ''}</span></h3>
+    <h3>Riwayat telat bayar <span class="sisa">angka contoh${s.periode ? ' · ' + E(bulanID(s.periode)) : ''}</span></h3>
     ${blokSlik}
 
     <h3>Kondisi ekonomi <span class="sisa">sumber umum</span></h3>
@@ -103,4 +109,35 @@ async function layar_risiko() {
   if (ps) ps.onclick = () => { pantauSemua = !pantauSemua; layar_risiko(); };
   const ss = $('#slikSemua');
   if (ss) ss.onclick = () => { slikSemua = !slikSemua; layar_risiko(); };
+
+  /* Unggah berkas telat bayar: pratinjau dulu, lalu simpan. */
+  const pilih = $('#tbPilihTelat');
+  if (pilih) {
+    let baris = null;
+    pilih.onclick = () => $('#tbBerkasTelat').click();
+    const periksa = async (simpan) => {
+      const w = $('#tbHasilTelat');
+      try {
+        const h = await api('unggahTelatBayar', $('#tbPeriode').value, baris, simpan);
+        if (simpan) { toast(`${angka(h.cocok)} usaha tersimpan untuk ${bulanID(h.periode)}`); return layar_risiko(); }
+        w.innerHTML = `<div class="info ${h.jumlahTidak ? 'warn' : 'ok'}">${angka(h.cocok)} usaha cocok (${angka(h.telat)} telat bayar)${h.jumlahTidak ? `, ${angka(h.jumlahTidak)} baris tidak ditemukan` : ''}.</div>
+          ${h.tidak.length ? `<div class="tbl"><table><tbody>${h.tidak.slice(0, 20).map(t => `<tr><td class="r">${t.no}</td><td>${E(t.nama)}</td><td>${E(t.alasan)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          <button class="btn pri" id="tbSimpanTelat"${h.cocok ? '' : ' disabled'}>Simpan ${angka(h.cocok)} usaha</button>`;
+        $('#tbSimpanTelat').onclick = () => periksa(true);
+      } catch (e) { w.innerHTML = `<div class="info warn">${E(e.message)}</div>`; }
+    };
+    $('#tbBerkasTelat').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const teks = (await f.text()).replace(/^﻿/, '');
+      const garis = teks.split(/\r?\n/).filter(x => x.trim());
+      const pemisah = (garis[0].match(/;/g) || []).length >= (garis[0].match(/,/g) || []).length ? ';' : ',';
+      const judul = garis[0].split(pemisah).map(j => j.trim().toLowerCase().replace(/[^a-z]+/g, '_'));
+      const ambil = (b, ...kunci) => { for (const k of kunci) { const i = judul.indexOf(k); if (i >= 0) return (b[i] || '').trim(); } return ''; };
+      baris = garis.slice(1).map(g => g.split(pemisah)).map(b => ({ nama: ambil(b, 'nama_usaha', 'nama'), kabupaten_kota: ambil(b, 'kabupaten_kota', 'kabupaten', 'kota'),
+        hari_telat: ambil(b, 'hari_telat', 'telat'), sisa_pinjaman: ambil(b, 'sisa_pinjaman', 'sisa') }));
+      e.target.value = '';
+      periksa(false);
+    };
+  }
 }

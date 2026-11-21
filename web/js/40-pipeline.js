@@ -12,6 +12,7 @@
 let saringPrioritas = {};
 let kantorTerbuka = null;
 let semuaKantor = false;
+let unitTerbuka = null;
 
 const rupiahSingkat = (n) => {
   if (!n) return '—';
@@ -25,7 +26,8 @@ function barisNama(p, i) {
     <span class="kj-no">${i + 1}</span>
     <span class="kj-isi"><b>${E(p.nama)}</b>
       <span class="kj-sub">${E(p.kode_lapisan)} · ${E(p.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span>
-      <span class="kj-alasan">Nilai prioritas ${p.skor ?? '—'} · usaha ${p.lama_usaha ?? '—'} tahun · belanja ${rupiahSingkat(p.nilai_rp)} sebulan</span></span>
+      <span class="kj-alasan">Nilai prioritas ${p.skor ?? '—'} · usaha ${p.lama_usaha ?? '—'} tahun · ${p.nilai_rp ? `belanja ${rupiahSingkat(p.nilai_rp)} sebulan`
+        : p.klaim_rp ? `klaim ${rupiahSingkat(p.klaim_rp)} sebulan, belum diverifikasi` : 'belanja belum diketahui'}</span></span>
     <span class="kj-st">${p.sudah_dikunjungi ? '<span class="bdg g">sudah</span>' : '<span class="bdg n">belum</span>'}</span>
   </button>`;
 }
@@ -38,26 +40,38 @@ async function layar_pipeline() {
 
   /* Audit 17 Nov: tabel 27 kantor terlalu panjang dan semuanya angka. Sekarang tiap kantor diberi
      batang kemajuan (sudah / belum / terlambat) dan yang tampil 10 kantor paling tertinggal dulu. */
-  const kantorTampil = semuaKantor || d.perKantor.length <= 10 ? d.perKantor : d.perKantor.slice(0, 10);
+  /* Mentoring 17 Nov 2026: tampilan korporat diringkas per kantor cabang; unit baru tampil saat cabangnya
+     dibuka, dan nama baru tampil saat unitnya dibuka. Ditambah "belum ada petugas" dan rupiah potensi. */
+  const daftarCabang = d.perCabang || [];
+  const kantorTampil = semuaKantor || daftarCabang.length <= 10 ? daftarCabang : daftarCabang.slice(0, 10);
   const batangKantor = (k) => {
     const sudah = k.jumlah - k.belum_dikunjungi, lw = Math.min(k.lewat, k.belum_dikunjungi);
     const p = (n) => (n / Math.max(1, k.jumlah) * 100).toFixed(1);
     return `<span class="kt-bt" title="${sudah} sudah, ${k.belum_dikunjungi - lw} belum, ${lw} terlambat">
       <i class="s" style="width:${p(sudah)}%"></i><i class="l" style="width:${p(lw)}%"></i></span>`;
   };
+  const kolom = (k) => `
+    <td class="kt-kol">${batangKantor(k)}<span class="sub">${angka(Math.round((k.jumlah - k.belum_dikunjungi) / Math.max(1, k.jumlah) * 100))}% sudah</span></td>
+    <td class="r">${angka(k.jumlah)}</td>
+    <td class="r">${angka(k.belum_dikunjungi)}</td>
+    <td class="r">${k.tanpaPetugas ? `<b style="color:var(--bad)">${angka(k.tanpaPetugas)}</b>` : '0'}</td>
+    <td class="r">${k.lewat ? `<b style="color:var(--bad)">${angka(k.lewat)}</b>` : '0'}</td>
+    <td class="r">${rpS(k.rpBelum)}<span class="sub">per bulan</span></td>`;
+  const namaUnit = (kc, u) => (d.prospek || []).filter(p => u.kantor === 'Distributor' ? p.lapisan === 'L1'
+      : /\(kios dan toko\)$/.test(u.kantor) ? p.lapisan === 'L2' && p.kantor === kc : p.kantor === u.kantor)
+    .sort((a, b) => Number(a.sudah_dikunjungi) - Number(b.sudah_dikunjungi) || (b.skor ?? -1) - (a.skor ?? -1)).slice(0, 8);
   const barisKantor = kantorTampil.map(k => {
-    const buka = kantorTerbuka === k.kantor && !agregat;
-    const nama = buka ? (d.prospek || []).filter(p => (p.kantor || 'belum ditentukan') === k.kantor)
-      .sort((a, b) => Number(a.sudah_dikunjungi) - Number(b.sudah_dikunjungi) || (b.skor ?? -1) - (a.skor ?? -1)).slice(0, 8) : [];
-    return `<tr class="${agregat ? '' : 'klik'}${buka ? ' terbuka' : ''}" data-kantor="${E(k.kantor)}">
-        <td><b>${E(k.kantor)}</b>${agregat ? '' : `<span class="sub">${buka ? 'tutup' : 'lihat nama'}</span>`}</td>
-        <td class="kt-kol">${batangKantor(k)}<span class="sub">${angka(Math.round((k.jumlah - k.belum_dikunjungi) / Math.max(1, k.jumlah) * 100))}% sudah</span></td>
-        <td class="r">${angka(k.jumlah)}</td>
-        <td class="r">${angka(k.belum_dikunjungi)}</td>
-        <td class="r">${k.lewat ? `<b style="color:var(--bad)">${angka(k.lewat)}</b>` : '0'}</td>
-        <td class="r">${angka(k.utama)}</td>
-      </tr>${buka ? `<tr class="isi-kantor"><td colspan="6"><div class="kj-daftar">${nama.map(barisNama).join('')}</div>
-        ${nama.length === 8 ? '<p class="sumber">Delapan teratas. Daftar lengkap ada di "Saring dan lihat semua" di bawah.</p>' : ''}</td></tr>` : ''}`;
+    const buka = kantorTerbuka === k.kantor;
+    return `<tr class="klik${buka ? ' terbuka' : ''}" data-kantor="${E(k.kantor)}">
+        <td><b>${E(k.kantor)}</b><span class="sub">${buka ? 'tutup' : `${k.units.length} unit atau bagian`}</span></td>${kolom(k)}
+      </tr>${buka ? k.units.map(u => {
+        const bukaU = unitTerbuka === u.kantor && !agregat;
+        const nama = bukaU ? namaUnit(k.kantor, u) : [];
+        return `<tr class="sub-unit${agregat ? '' : ' klik'}${bukaU ? ' terbuka' : ''}" data-unit="${E(u.kantor)}">
+          <td><span class="sub-nama">${E(u.kantor)}</span>${agregat ? '' : `<span class="sub">${bukaU ? 'tutup' : 'lihat nama'}</span>`}</td>${kolom(u)}</tr>
+          ${bukaU ? `<tr class="isi-kantor"><td colspan="7"><div class="kj-daftar">${nama.map(barisNama).join('') || '<div class="empty">Tidak ada nama dengan saringan ini.</div>'}</div>
+            ${nama.length === 8 ? '<p class="sumber">Delapan teratas. Daftar lengkap ada di "Saring dan lihat semua" di bawah.</p>' : ''}</td></tr>` : ''}`;
+      }).join('') : ''}`;
   }).join('');
 
   const chip = (f, v, label) => `<button class="chip${(s[f] || '') === v ? ' on' : ''}" data-f="${f}" data-v="${E(v)}">${E(label)}</button>`;
@@ -65,19 +79,19 @@ async function layar_pipeline() {
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Prioritas kunjungan</h1>
     ${caraBaca('prioritas', [
-      'Satu baris per kantor BRI, yang paling banyak tertinggal di atas. Batang kemajuan: biru sudah didatangi, abu-abu belum, merah terlambat dikunjungi.',
-      '"Layak didahulukan" adalah calon nasabah yang belanjanya besar, rutin, dan usahanya sudah lama dibanding usaha sejenis.',
-      'Klik satu kantor untuk melihat siapa saja yang perlu didatangi lebih dulu.',
+      'Satu baris per kantor cabang (dan kantor wilayah untuk distributor), yang paling banyak tertinggal di atas. Batang: biru sudah didatangi, abu-abu belum, merah terlambat.',
+      '"Belum ada petugas" berarti belum ditugaskan ke nama orang. Potensi adalah belanja ke anchor per bulan yang belum didatangi.',
+      'Klik cabang untuk melihat unitnya, lalu klik unit untuk melihat siapa yang perlu didatangi lebih dulu.',
     ])}
     ${kepala(d)}
     ${agregat ? '<p class="ket">Peran Anda melihat jumlah saja, tanpa nama usaha.</p>' : ''}
 
     <div class="tbl"><table class="tabel-kantor">
       <thead><tr><th>Kantor BRI</th><th>Kemajuan</th><th class="r">Calon nasabah</th><th class="r">Belum didatangi</th>
-        <th class="r">Terlambat dikunjungi</th><th class="r">Layak didahulukan</th></tr></thead>
+        <th class="r">Belum ada petugas</th><th class="r">Terlambat</th><th class="r">Potensi belum didatangi</th></tr></thead>
       <tbody>${barisKantor}</tbody></table></div>
     <div class="kt-leg"><span><i class="s"></i>sudah didatangi</span><span><i class="b"></i>belum</span><span><i class="l"></i>terlambat dikunjungi</span></div>
-    ${d.perKantor.length > 10 ? `<button class="btn sec" id="ktSemua" style="margin-top:8px">${semuaKantor ? 'Tampilkan 10 kantor saja' : `Tampilkan semua kantor (${d.perKantor.length})`}</button>` : ''}
+    ${daftarCabang.length > 10 ? `<button class="btn sec" id="ktSemua" style="margin-top:8px">${semuaKantor ? 'Tampilkan 10 kantor saja' : `Tampilkan semua kantor (${daftarCabang.length})`}</button>` : ''}
 
     ${agregat ? '' : `<details class="lk-rinci"${disaring ? ' open' : ''}><summary>Saring dan lihat semua calon nasabah (${d.prospek.length})</summary>
       <div class="saring-baris"><span>Jenis usaha</span>${chip('lapisan', '', 'Semua')}${d.pilihan.lapisan.map(l => chip('lapisan', l.lapisan, l.kode)).join('')}</div>
@@ -93,6 +107,11 @@ async function layar_pipeline() {
 
   for (const tr of document.querySelectorAll('tr[data-kantor].klik')) tr.onclick = () => {
     kantorTerbuka = kantorTerbuka === tr.dataset.kantor ? null : tr.dataset.kantor;
+    unitTerbuka = null;
+    layar_pipeline();
+  };
+  for (const tr of document.querySelectorAll('tr[data-unit].klik')) tr.onclick = () => {
+    unitTerbuka = unitTerbuka === tr.dataset.unit ? null : tr.dataset.unit;
     layar_pipeline();
   };
   for (const el of document.querySelectorAll('[data-p]')) el.onclick = (ev) => { ev.stopPropagation(); kartuPelaku(el.dataset.p); };

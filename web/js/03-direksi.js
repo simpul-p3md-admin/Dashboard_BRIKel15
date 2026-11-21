@@ -50,7 +50,7 @@ function grafikCorong(corong) {
         <div class="dx-cb"><i style="width:${tunggu ? 100 : Math.max(1.5, c.nilai / maks * 100)}%"></i></div>
       </div>`;
   }).join('')}</div>
-  <p class="sumber" style="margin-top:8px">${akhir && awal ? `Dari ${angka(awal)} yang terdata, ${angka(akhir.nilai)} (${angka(Math.round(akhir.nilai / awal * 100))}%) sudah sampai tahap "${E(akhir.tahap.toLowerCase())}". ` : ''}Buka rekening dan jadi debitur diambil dari sistem bank saat diterapkan.</p>`;
+  <p class="sumber" style="margin-top:8px">${akhir && awal ? `Dari ${angka(awal)} yang terdata, ${angka(akhir.nilai)} (${angka(Math.round(akhir.nilai / awal * 100))}%) sudah sampai tahap "${E(akhir.tahap.toLowerCase())}". ` : ''}Semua tahap diisi dari laporan petugas; JARI tidak tersambung ke sistem inti bank.</p>`;
 }
 
 /* Kemajuan per rantai pada satu skala 0–100% (riset desain 17 Nov 2026). Dulu panjang batang
@@ -66,7 +66,8 @@ function grafikRantai(perRantai) {
       <span class="dx-rn"><i style="background:${warnaRantai(r.id)}"></i><b>${E(r.nama)}</b><small>${E(r.sektor)}</small></span>
       <span class="dx-rt"><span class="dx-rtt"><i class="sd" style="width:${pr}%"></i></span><i class="dx-rata" style="left:${rata}%" title="Rata-rata semua rantai"></i></span>
       <span class="dx-rv">${ada
-        ? `<b>${angka(Math.round(pr))}%</b> sudah didatangi · ${angka(r.didatangi)} dari ${angka(r.terpetakan)}${r.lewat ? ` · <em>${angka(r.lewat)} terlambat</em>` : ''}`
+        ? `<b>${angka(Math.round(pr))}%</b> sudah didatangi · ${angka(r.didatangi)} dari ${angka(r.terpetakan)}${r.lewat ? ` · <em>${angka(r.lewat)} terlambat</em>` : ''}
+           <br>Potensi belum didatangi <b>${rpP(r.rpBelum)}</b>`
         : 'tidak ada di wilayah Anda'}</span>
     </button>`;
   }).join('')}</div>
@@ -79,29 +80,47 @@ function grafikDaerah(perDaerah, jumlah) {
     <button class="dx-db" data-kab="${E(d.kabupaten)}">
       <span class="dx-dn"><b>${i + 1}. ${E(d.kabupaten.replace(/^Kabupaten /, 'Kab. '))}</b><small>${E(d.provinsi)}</small></span>
       <span class="dx-dt"><i style="width:${d.porsi_belum}%"></i></span>
-      <span class="dx-dv"><b>${angka(d.porsi_belum, 0)}%</b><small>${angka(d.belum)} dari ${angka(d.terpetakan)}</small></span>
+      <span class="dx-dv"><b>${angka(d.porsi_belum, 0)}%</b><small>${angka(d.belum)} dari ${angka(d.terpetakan)} · ${rpP(d.rpBelum || 0)}</small></span>
     </button>`).join('')}</div>
   <p class="sumber" style="margin-top:6px">Persen calon nasabah yang belum didatangi. Daerah dengan kurang dari 8 calon nasabah tidak diurutkan.</p>`;
 }
 
+/* Periode potensi (mentoring 17 Nov 2026: "sekian juta rupiah transaksi dalam beberapa bulan"). */
+let bulanPotensi = 1;
+const rpP = (n) => rpS((n || 0) * bulanPotensi);
+const labelPeriode = () => bulanPotensi === 1 ? 'per bulan' : `dalam ${bulanPotensi} bulan`;
+
 async function layar_direksi() {
   const d = await api('direksi');
   S.data.direksi = d;
+  /* Kartu bernilai rupiah ditulis ulang mengikuti periode yang dipilih. */
+  const total = d.angka[0]?.nilai || 0;
+  const kartu = d.angka.map(a => a.rp === undefined ? a : {
+    ...a,
+    satuan: a.nama === 'Calon nasabah' ? `potensi ${rpP(a.rp)} ${labelPeriode()}`
+      : a.nama === 'Belum didatangi' ? `${angka(Math.round(total ? a.nilai / total * 100 : 0))}% · ${rpP(a.rp)} ${labelPeriode()}`
+      : `${rpP(a.rp)} ${labelPeriode()} belum dipegang siapa pun`,
+  });
 
   $('#isi').innerHTML = `<section class="tab direksi">
     <h1 class="hal">Ringkasan Eksekutif</h1>
     <p class="dx-per">Seluruh rantai · data per ${E(tanggalID(d.dataPer))} · angka contoh</p>
     ${caraBaca('direksi', [
-      'Kalimat paling atas adalah kesimpulannya. Empat kotak di bawahnya angka utamanya; kotak berwarna perlu ditindaklanjuti, panah menunjukkan arah dibanding pekan sebelumnya.',
-      'Di bawahnya tiga jawaban: sampai tahap mana calon nasabah berjalan, rantai mana yang tertinggal, dan daerah mana yang tertinggal. Klik rantai untuk membukanya, klik daerah untuk melihatnya di peta.',
-      'Peta paling bawah menunjukkan di mana calon nasabah berada. Warna wilayah adalah porsi yang belum didatangi; perbesar untuk melihat titik tiap usaha.',
+      'Kalimat paling atas adalah kesimpulannya. Lima kotak di bawahnya angka utamanya, dengan rupiah potensinya; kotak berwarna perlu ditindaklanjuti.',
+      'Resume menyebut siapa yang tertinggal dan siapa pemutus yang ditunggu. Di bawahnya: sampai tahap mana calon nasabah berjalan, rantai mana dan daerah mana yang tertinggal.',
+      'Peta paling bawah menunjukkan di mana calon nasabah berada. Warna wilayah bisa porsi belum didatangi atau rupiah potensinya.',
     ])}
 
-    ${kepala(d, 4)}
+    <div class="dx-periode"><span>Potensi dihitung</span>${[1, 3, 6].map(b =>
+      `<button class="chip${bulanPotensi === b ? ' on' : ''}" data-bln="${b}">${b === 1 ? 'per bulan' : b + ' bulan'}</button>`).join('')}
+      ${d.potensi.jumlahKlaim ? `<span class="dx-klaim">· ${angka(d.potensi.jumlahKlaim)} klaim lapangan (${rpP(d.potensi.klaim)}) belum dihitung sampai diverifikasi</span>` : ''}</div>
+
+    ${kepala({ ...d, angka: kartu }, 5)}
+    <div id="dxResume"></div>
 
     <div class="dx-grid3">
       <div class="dx-kartu">
-        <div class="dx-jd">Tahapan sampai jadi nasabah</div>
+        <div class="dx-jd">Tahapan sampai dinilai layak</div>
         ${grafikCorong(d.corong)}
       </div>
       <div class="dx-kartu">
@@ -122,6 +141,8 @@ async function layar_direksi() {
     <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
   </section>`;
 
+  for (const b of document.querySelectorAll('[data-bln]')) b.onclick = () => { bulanPotensi = +b.dataset.bln; layar_direksi(); };
+  blokResume($('#dxResume'));
   for (const b of document.querySelectorAll('[data-rantai]')) b.onclick = async () => {
     await api('pilihRantai', b.dataset.rantai);
     await segarkanRantai('ringkasan');

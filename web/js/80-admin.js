@@ -10,6 +10,8 @@ const KELOMPOK_PENGATURAN = [
   ['pipeline', 'Batas waktu kunjungan', 'Menentukan kapan sebuah calon nasabah disebut "terlambat dikunjungi" di Ringkasan Eksekutif, Prioritas, dan Rekap unit.'],
   ['validasi', 'Pencocokan dengan daftar anchor', 'Menentukan kapan kemiripan nama dianggap cocok otomatis, dan kapan harus diputuskan orang.'],
   ['peta', 'Warna di peta', 'Hanya mengubah warna lampu cakupan dan kesegaran data. Tidak mengubah angka apa pun.'],
+  ['potensi', 'Klaim potensi dari lapangan', 'Kapan klaim belanja dari Mantri atau RM ditandai janggal dan wajib diverifikasi tim di atas.'],
+  ['akun', 'Akun petugas', 'Berapa lama akun petugas berlaku sebelum harus diperpanjang atasannya.'],
   ['masuk', 'Halaman masuk', 'Matikan (0) sebelum uji ke pengguna sungguhan, supaya daftar PIN contoh tidak tampil di halaman masuk.'],
   ['risiko', 'Risiko', 'Batas dan bobot penilaian risiko jaringan. Baru terpakai setelah data dari sistem bank tersedia.'],
   ['kebocoran', 'Transaksi ke bank lain', 'Belum terpakai sampai data transaksi tersedia.'],

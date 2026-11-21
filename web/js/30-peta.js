@@ -116,7 +116,11 @@ async function kartuPelaku(id) {
         <b>${E(p.nama_badan_usaha)}</b>
         <span>${E(p.info.kode)} · ${E(rantaiNama)} · ${E(p.kabupaten_kota)}</span>
       </div>
+      ${tigaNama(d.tanggungJawab)}
       ${anchor ? '' : bolehIsi ? '<div id="kpHasil"></div>' : `<div class="kv"><span class="k">Kunjungan</span><span class="v">${p.sudah_dikunjungi ? '<span class="bdg g">sudah didatangi</span>' : '<span class="bdg n">belum didatangi</span>'}</span></div>`}
+      ${d.penilaian && !bolehIsi ? `<div class="kv"><span class="k">Penilaian</span><span class="v">${d.penilaian.layak ? '<span class="bdg g">layak</span>' : '<span class="bdg b">tidak layak</span>'}
+        ${d.penilaian.alasan ? E(d.penilaian.alasan) : ''} · oleh ${E(d.penilaian.oleh)}, ${d.penilaian.status === 'menunggu' ? 'menunggu pemutus' : d.penilaian.status === 'cek_ulang' ? 'diminta cek ulang' : (d.penilaian.status === 'diubah' ? 'diubah ' : 'disahkan ') + E(d.penilaian.pemutus || '')}</span></div>` : ''}
+      ${d.telatBayar && d.telatBayar.length ? `<div class="kv"><span class="k">Telat bayar</span><span class="v">${d.telatBayar.map(b => `${E(b.periode)}: <b>${b.hari ? angka(b.hari) + ' hari' : 'tepat waktu'}</b>`).join(' · ')}</span></div>` : ''}
       ${anchor || p.lapisan === 'L0' ? '' : `<div class="lk-kenapa"><b>Kenapa didahulukan</b>
         <span>Nilai prioritas ${p.skor ?? '—'} dari 100, ${layak}. Usaha ${p.lama_usaha ?? '—'} tahun, belanja ${angka(p.frekuensi_pembelian, 0)} kali sebulan.</span></div>`}
       ${p.lat && bolehIsi ? tombolArah(p.lat, p.lng) : ''}
@@ -150,11 +154,12 @@ async function kartuPelaku(id) {
         <div class="kv"><span class="k">Kemiripan nama</span><span class="v">${d.validasi.skor_kemiripan_nama} dari 100</span></div>
         ${d.validasi.alasan_tidak_cocok ? `<div class="kv"><span class="k">Alasan tidak cocok</span><span class="v">${E(d.validasi.alasan_tidak_cocok)}</span></div>` : ''}</details>` : ''}
 
-      <p class="sumber">Simpanan dan pinjaman usaha ini di BRI tidak ditampilkan: datanya ada di sistem bank. Pembukaan kartu ini tercatat.</p>`;
+      <p class="sumber">JARI tidak tersambung ke sistem inti bank, jadi simpanan dan pinjaman di BRI tidak ditampilkan. Pembukaan kartu ini tercatat.</p>`;
 
     if (bolehIsi) blokHasil(isi.querySelector('#kpHasil'), {
       id: p.id_pelaku, sudah: !!p.sudah_dikunjungi, hasil: hasilKini, adaFoto: !!d.adaFoto,
       alasanTidakCocok: d.validasi ? d.validasi.alasan_tidak_cocok : null, rantaiNama,
+      penilaian: d.penilaian, pemutus: d.tanggungJawab ? d.tanggungJawab.pemutus : null,
     }, {
       bolehHasil: S.saya.akses.C === 'penuh',
       setelah: async () => {

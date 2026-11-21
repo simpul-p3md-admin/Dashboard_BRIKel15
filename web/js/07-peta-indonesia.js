@@ -162,6 +162,7 @@ const PetaIndonesia = (() => {
        tenang dan porsi belum didatangi (riset desain 17 Nov 2026: citra satelit menyaingi data di
        atasnya, dan warna wilayah semestinya menunjukkan rasio, bukan jumlah mentah). */
     const dasarAwal = opsi.dasarAwal || 'satelit';
+    const adaRp = semuaTitik.some(t => t.rp);
     const metrikAwal = adaStatus && opsi.metrikAwal ? opsi.metrikAwal : 'jumlah';
     const garisStatus = adaStatus ? '<div class="pi-k">● sudah didatangi · ○ belum</div>' : '';
     wadah.innerHTML = `
@@ -174,7 +175,7 @@ const PetaIndonesia = (() => {
           <div class="pi-seg" data-grup="dasar">
             <button data-v="satelit"${dasarAwal === 'satelit' ? ' class="on"' : ''}>Satelit</button><button data-v="jalan"${dasarAwal === 'jalan' ? ' class="on"' : ''}>Jalan</button></div>
           ${adaStatus ? `<div class="pi-seg" data-grup="metrik">
-            <button data-v="jumlah"${metrikAwal === 'jumlah' ? ' class="on"' : ''}><span class="pj">Jumlah calon nasabah</span><span class="pd">Jumlah</span></button><button data-v="belum"${metrikAwal === 'belum' ? ' class="on"' : ''}><span class="pj">Porsi belum didatangi</span><span class="pd">% belum</span></button></div>` : ''}
+            <button data-v="jumlah"${metrikAwal === 'jumlah' ? ' class="on"' : ''}><span class="pj">Jumlah calon nasabah</span><span class="pd">Jumlah</span></button><button data-v="belum"${metrikAwal === 'belum' ? ' class="on"' : ''}><span class="pj">Porsi belum didatangi</span><span class="pd">% belum</span></button>${adaRp ? `<button data-v="potensi"${metrikAwal === 'potensi' ? ' class="on"' : ''}><span class="pj">Potensi belum didatangi</span><span class="pd">Rp</span></button>` : ''}</div>` : ''}
         </div>
         <div class="pi-legenda"></div>
         <div class="pi-panel hidden"></div>
@@ -239,7 +240,8 @@ const PetaIndonesia = (() => {
     function hitung(u) {
       if (hitungan.has(u)) return hitungan.get(u);
       const isi = titik.filter(t => t.lapisan !== 'L0' && memuat(u, t));
-      const h = { isi, n: isi.length, belum: isi.filter(t => !t.sudah).length };
+      const h = { isi, n: isi.length, belum: isi.filter(t => !t.sudah).length,
+        rpBelum: isi.filter(t => !t.sudah).reduce((s, t) => s + (t.rp || 0), 0) };
       hitungan.set(u, h);
       return h;
     }
@@ -276,12 +278,13 @@ const PetaIndonesia = (() => {
       }
       if (nomor !== giliran) return;   // sudah ada permintaan gambar yang lebih baru
 
-      const maks = Math.max(1, ...unitTampil.map(u => hitung(u).n));
+      const maks = Math.max(1, ...unitTampil.map(u => metrik === 'potensi' ? hitung(u).rpBelum : hitung(u).n));
       const satelit = wadah.dataset.dasar === 'satelit';
       lapisWilayah.clearLayers();
       for (const u of unitTampil) {
         const h = hitung(u);
-        const isi = warnaUnit(h.n, h.belum, metrik, maks);
+        /* Potensi (mentoring 17 Nov 2026): rupiah belanja ke anchor yang belum didatangi di wilayah itu. */
+        const isi = metrik === 'potensi' ? (h.rpBelum ? warnaUnit(h.rpBelum, 0, 'jumlah', maks) : null) : warnaUnit(h.n, h.belum, metrik, maks);
         const tebal = u.tingkat === 'desa' ? .7 : u.tingkat === 'kec' ? .9 : 1.2;
         const gaya = isi
           ? { color: '#ffffff', weight: tebal, opacity: satelit ? .85 : .7, fillColor: isi, fillOpacity: opsi.sederhana ? .18 : .55 }
@@ -300,7 +303,7 @@ const PetaIndonesia = (() => {
     function tulisLegenda(pesan) {
       const tk = tingkatKini() || TINGKAT[0];
       const skala = metrik === 'belum' ? SKALA_BELUM : SKALA_JUMLAH;
-      const ujung = metrik === 'belum' ? ['semua sudah', 'semua belum'] : ['sedikit', 'banyak'];
+      const ujung = metrik === 'belum' ? ['semua sudah', 'semua belum'] : metrik === 'potensi' ? ['potensi kecil', 'potensi besar'] : ['sedikit', 'banyak'];
       const catatanTingkat = tk.id === 'kec' || tk.id === 'desa'
         ? `<div class="pi-k">Kecamatan dan desa hanya Pulau Jawa; di luar Jawa berhenti di kabupaten.</div>` : '';
       const titikTersembunyi = !opsi.sederhana && peta.getZoom() < ZOOM_TITIK;

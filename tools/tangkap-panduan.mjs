@@ -10,7 +10,8 @@ const ALAMAT = process.argv[2] || 'http://localhost:8080';
 const KELUAR = resolve(process.cwd(), '..', '06_naskah', 'grafik', 'panduan');
 mkdirSync(KELUAR, { recursive: true });
 
-const PIN = { PRINCIPAL: '417203', RM_CB: '528614', RO: '630925', KEPALA_UNIT: '741836', MANTRI: '852947', RISK: '963158', ADMIN: '174269' };
+const PIN = { PRINCIPAL: '417203', RM_CB: '528614', RO: '630925', KEPALA_UNIT: '741836', MANTRI: '852947', RISK: '963158', ADMIN: '174269',
+  CABANG: '385160', RM_CABANG: '296481' };
 /* GPS tiruan di dekat Unit Cilamaya, untuk tangkapan "Tandai lokasi di sini". */
 const HP = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
   geolocation: { latitude: -6.2552, longitude: 107.5013, accuracy: 9 }, permissions: ['geolocation'] };
@@ -84,9 +85,17 @@ async function foto(p, nama, opsi = {}) {
   await p.evaluate(() => document.querySelector('.lk-kenapa')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(300);
   await foto(p, '13b-mantri-rincian');
-  /* simpan dengan alasan, lalu buka lagi dari tab Sudah untuk memperlihatkan foto tersimpan */
+  /* pilih alasan, lalu langkah penilaian layak / tidak layak */
   const namaUsaha = await p.evaluate(() => document.querySelector('#modalWadah .sheet-head b')?.innerText);
   await p.click('.hk [data-a]');
+  await p.waitForTimeout(200);
+  await p.click('.hk [data-l="0"]');
+  await p.waitForTimeout(200);
+  await p.click('.hk [data-al]');
+  await p.waitForTimeout(200);
+  await p.evaluate(() => [...document.querySelectorAll('.hk-jd')].find(e => /Layak dibiayai/.test(e.innerText))?.scrollIntoView({ block: 'start' }));
+  await p.waitForTimeout(300);
+  await foto(p, '13e-mantri-layak');
   await p.click('.hk-simpan');
   await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelector('[data-sk="sudah"]')?.click());
@@ -118,6 +127,7 @@ async function foto(p, nama, opsi = {}) {
   await p.waitForSelector('#tmRantai');
   await p.fill('#tmNama', 'Poktan Sri Mulya');
   await p.fill('#tmAlamat', 'Dusun Sukaraja RT 02, Desa Sukamulya');
+  await p.fill('#tmNilai', '2.500.000');
   await p.click('#tmGps');
   await p.waitForSelector('.tm-gps .ok');
   await p.setInputFiles('#tmBerkas', join(process.cwd(), 'tools', 'foto-contoh.png'));
@@ -159,6 +169,68 @@ async function foto(p, nama, opsi = {}) {
   await tutupLembar(p);
   await buka(p, 'rekap');
   await foto(p, '21-kaunit-rekap');
+  await buka(p, 'pemeriksaan');
+  await foto(p, '24-kaunit-pemeriksaan');
+  await p.click('[data-periksa]');
+  await p.waitForSelector('.lp-grid');
+  await p.waitForTimeout(600);
+  await foto(p, '25-kaunit-lembar-periksa');
+  await p.evaluate(() => document.querySelector('.lp-aksi')?.scrollIntoView({ block: 'end' }));
+  await p.waitForTimeout(300);
+  await foto(p, '25b-kaunit-putusan');
+  await tutupLembar(p);
+  await buka(p, 'kinerja');
+  await foto(p, '26-kaunit-kinerja', { fullPage: true });
+  await p.context().close();
+}
+
+/* Pimpinan Cabang */
+{
+  const p = await sesi('CABANG', LAPTOP);
+  await foto(p, '80-cabang-rekap', { fullPage: true });
+  await buka(p, 'kunjungan');
+  await foto(p, '81-cabang-kunjungan');
+  await buka(p, 'pemeriksaan');
+  await foto(p, '82-cabang-pemeriksaan');
+  await p.click('[data-periksa]');
+  await p.waitForSelector('.lp-grid');
+  await p.waitForTimeout(600);
+  await foto(p, '83-cabang-lembar-periksa');
+  await tutupLembar(p);
+  await p.click('[data-tp="verifikasi"]');
+  await p.waitForTimeout(800);
+  await foto(p, '84-cabang-verifikasi');
+  await p.click('[data-periksa]');
+  await p.waitForSelector('.lp-grid');
+  await p.waitForTimeout(600);
+  await foto(p, '85-cabang-verifikasi-lembar');
+  await tutupLembar(p);
+  await buka(p, 'kinerja');
+  await foto(p, '86-cabang-kinerja');
+  await buka(p, 'akun');
+  await foto(p, '87-cabang-akun');
+  await p.click('[data-ak="nonaktif"]');
+  await p.waitForTimeout(600);
+  await foto(p, '88-cabang-nonaktif');
+  await tutupLembar(p);
+  await p.context().close();
+}
+
+/* RM Cabang */
+{
+  const p = await sesi('RM_CABANG', HP);
+  await foto(p, '90-rmcab-kunjungan');
+  await p.click('#kjTemuan');
+  await p.waitForSelector('#tmRantai');
+  await p.click('[data-lp="L1"]');
+  await p.waitForTimeout(300);
+  await p.fill('#tmNama', 'CV Tani Makmur Cilamaya');
+  await p.fill('#tmAlamat', 'Jl. Raya Cilamaya 41, Karawang');
+  await p.fill('#tmNilai', '180.000.000');
+  await p.evaluate(() => document.querySelector('#sheetIsi')?.scrollTo(0, 0));
+  await p.waitForTimeout(400);
+  await foto(p, '91-rmcab-temuan');
+  await tutupLembar(p);
   await p.context().close();
 }
 
@@ -180,7 +252,10 @@ async function foto(p, nama, opsi = {}) {
   await foto(p, '30b-ro-semua-rantai-bawah');
   await buka(p, 'pipeline');
   await foto(p, '31a-ro-prioritas-atas');
-  await p.click('.tabel-kantor tr.klik');
+  await p.click('.tabel-kantor tr[data-kantor].klik');
+  await p.waitForTimeout(800);
+  await foto(p, '31b-ro-prioritas-unit');
+  await p.click('.tabel-kantor tr[data-unit].klik');
   await p.waitForTimeout(800);
   await foto(p, '31-ro-prioritas');
   await p.evaluate(() => document.querySelector('tr.isi-kantor [data-p]')?.click());
@@ -195,6 +270,10 @@ async function foto(p, nama, opsi = {}) {
   await foto(p, '35-ro-ringkasan');
   await buka(p, 'risiko');
   await foto(p, '36-ro-risiko');
+  await buka(p, 'pemeriksaan');
+  await foto(p, '37-ro-pemeriksaan');
+  await buka(p, 'kinerja');
+  await foto(p, '38-ro-kinerja');
   await p.context().close();
 }
 
@@ -231,11 +310,16 @@ async function foto(p, nama, opsi = {}) {
   await foto(p, '45b-rmcb-alasan');
   await tutupLembar(p);
   await buka(p, 'pipeline');
-  await p.click('.tabel-kantor tr.klik');
+  await p.click('.tabel-kantor tr[data-kantor].klik');
+  await p.waitForTimeout(600);
+  await p.click('.tabel-kantor tr[data-unit].klik');
   await p.waitForTimeout(600);
   await p.evaluate(() => document.querySelector('tr.isi-kantor [data-p]')?.click());
   await p.waitForTimeout(1500);
   await foto(p, '46-rmcb-kartu');
+  await tutupLembar(p);
+  await buka(p, 'pemeriksaan');
+  await foto(p, '49-rmcb-verifikasi');
   await p.context().close();
 }
 
@@ -255,9 +339,22 @@ async function foto(p, nama, opsi = {}) {
   await tutupLembar(p);
   await buka(p, 'risiko');
   await foto(p, '50-risk-risiko');
-  await p.evaluate(() => [...document.querySelectorAll('h3')].find(h => /SLIK/.test(h.innerText))?.scrollIntoView({ block: 'start' }));
+  await p.evaluate(() => [...document.querySelectorAll('h3')].find(h => /telat bayar/.test(h.innerText))?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(400);
-  await foto(p, '56-risk-slik');
+  await foto(p, '56-risk-telat');
+  /* Unggah: berkas contoh dengan satu nama yang sengaja tidak dikenal, hanya sampai pratinjau. */
+  const nama = await p.evaluate(() => [...document.querySelectorAll('tr.klik[data-p] b')].slice(-3).map(b => [b.innerText,
+    b.parentElement.querySelector('.sub')?.innerText.split('·').pop().trim().replace(/^Kab\. /, '')]));
+  const { writeFileSync: tulis } = await import('node:fs');
+  const berkasTelat = join(process.cwd(), 'tmp', 'telat-bayar-contoh.csv');
+  tulis(berkasTelat, '﻿' + ['nama_usaha;kabupaten_kota;hari_telat;sisa_pinjaman',
+    ...nama.map(([n, k], i) => `${n};${k};${[0, 12, 45][i]};${[25, 8, 60][i]}000000`), 'Toko Tidak Dikenal;Karawang;5;3000000'].join('\r\n'));
+  await p.evaluate(() => { const d = [...document.querySelectorAll('details.lk-rinci')].find(x => /telat bayar/.test(x.innerText)); if (d) d.open = true; });
+  await p.setInputFiles('#tbBerkasTelat', berkasTelat);
+  await p.waitForSelector('#tbSimpanTelat', { timeout: 8000 }).catch(() => {});
+  await p.evaluate(() => document.querySelector('#tbPeriode')?.scrollIntoView({ block: 'center' }));
+  await p.waitForTimeout(400);
+  await foto(p, '57-risk-unggah-telat');
   await p.evaluate(() => document.querySelector('.grid-indikator')?.scrollIntoView({ block: 'start' }));
   await p.waitForTimeout(400);
   await foto(p, '50b-risk-indikator');
@@ -337,6 +434,12 @@ async function foto(p, nama, opsi = {}) {
   await p.evaluate(() => { const el = document.querySelector('#tbAdmin'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 70); });
   await p.waitForTimeout(400);
   await foto(p, '63-admin-unit-petugas');
+  await p.waitForSelector('#wkCari', { timeout: 8000 }).catch(() => {});
+  await p.fill('#wkCari', 'Cilamaya');
+  await p.waitForTimeout(400);
+  await p.evaluate(() => { const el = document.querySelector('#tbWilayah'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 70); });
+  await p.waitForTimeout(400);
+  await foto(p, '64-admin-wilayah');
   await p.context().close();
 }
 

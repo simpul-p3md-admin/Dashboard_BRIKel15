@@ -50,7 +50,13 @@ CREATE TABLE IF NOT EXISTS pelaku (
   -- Asal baris dan ketepatan titiknya (fitur tambah data, 17 Nov 2026).
   --   sumber_masuk : NULL = data contoh, 'daftar_anchor' = unggahan RM CB, 'temuan_lapangan' = Mantri
   --   lokasi       : NULL = titik contoh, 'perkiraan' = diacak di dalam kabupaten, 'gps' = ditandai di tempat
-  sumber_masuk TEXT, lokasi TEXT, dimasukkan_oleh TEXT, dimasukkan TEXT
+  sumber_masuk TEXT, lokasi TEXT, dimasukkan_oleh TEXT, dimasukkan TEXT,
+  -- Wilayah kerja (mentoring 17 Nov 2026): kecamatan menentukan unit pemiliknya.
+  kecamatan TEXT,
+  -- Asal nilai potensi (mentoring 17 Nov): 'anchor' = dari daftar anchor, 'klaim' = dari lapangan,
+  -- belum diverifikasi (nilai_pembelian_rp masih NULL), 'terverifikasi' = sudah dicek tim di atas.
+  asal_nilai TEXT NOT NULL DEFAULT 'anchor', nilai_klaim_rp REAL, diverifikasi_oleh TEXT, diverifikasi TEXT,
+  catatan_verifikasi TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pelaku_rantai ON pelaku(id_rantai);
 CREATE INDEX IF NOT EXISTS idx_pelaku_provinsi ON pelaku(provinsi);
@@ -137,16 +143,37 @@ CREATE TABLE IF NOT EXISTS sinyal_risiko (
 );
 CREATE INDEX IF NOT EXISTS idx_sinyal_pelaku ON sinyal_risiko(id_pelaku);
 
--- Riwayat kredit dari SLIK OJK (Sistem Layanan Informasi Keuangan): seluruh pinjaman satu
--- usaha di bank dan lembaga keuangan mana pun beserta kolektibilitasnya (1 lancar s.d. 5 macet).
--- Di prototype seluruhnya ANGKA CONTOH. Di penerapan sungguhan diminta BRI sebagai pelapor SLIK,
--- hanya untuk keperluan yang diizinkan OJK (keputusan Rafi, 17 Nov 2026).
-CREATE TABLE IF NOT EXISTS slik_contoh (
+-- Riwayat telat bayar (keputusan Rafi, 18 Nov 2026: pengganti kolektibilitas). Diunggah berkala oleh
+-- pengelola risiko dari laporan internal; JARI tidak tersambung ke sistem inti BRI (arahan mentor
+-- 17 Nov). Dua periode supaya yang memburuk terlihat. Di prototype seluruhnya ANGKA CONTOH.
+CREATE TABLE IF NOT EXISTS riwayat_bayar (
+  id_pelaku TEXT NOT NULL REFERENCES pelaku(id_pelaku),
+  periode TEXT NOT NULL,              -- 'YYYY-MM'
+  hari_telat INTEGER NOT NULL,        -- 0 = tepat waktu
+  sisa_pinjaman_rp REAL,
+  diunggah TEXT, diunggah_oleh TEXT,
+  PRIMARY KEY (id_pelaku, periode)
+);
+
+-- Penilaian layak atau tidak layak oleh petugas sesudah kunjungan, lalu diperiksa silang pemutus
+-- (mentoring 17 Nov 2026). Satu penilaian terakhir per usaha.
+CREATE TABLE IF NOT EXISTS penilaian (
   id_pelaku TEXT PRIMARY KEY REFERENCES pelaku(id_pelaku),
-  kolektibilitas INTEGER NOT NULL CHECK (kolektibilitas BETWEEN 1 AND 5),
-  jumlah_fasilitas INTEGER NOT NULL,
-  baki_debet_rp REAL NOT NULL,
-  periode TEXT NOT NULL
+  layak INTEGER NOT NULL,             -- 1 layak, 0 tidak layak
+  alasan TEXT,                        -- wajib bila tidak layak
+  oleh TEXT NOT NULL, waktu TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu','disahkan','cek_ulang','diubah')),
+  pemutus TEXT, waktu_putus TEXT, catatan_pemutus TEXT,
+  layak_awal INTEGER                  -- penilaian petugas sebelum diubah pemutus
+);
+
+-- Wilayah kerja: setiap kecamatan (atau kabupaten bila kecamatannya tidak diketahui) dimiliki satu
+-- unit, supaya dua unit atau cabang tidak sama-sama mengambil, atau sama-sama menghindari.
+CREATE TABLE IF NOT EXISTS wilayah_kerja (
+  kabupaten_kota TEXT NOT NULL, kecamatan TEXT NOT NULL DEFAULT '',
+  nama_unit TEXT NOT NULL REFERENCES unit_bri(nama_unit),
+  diubah TEXT, diubah_oleh TEXT,
+  PRIMARY KEY (kabupaten_kota, kecamatan)
 );
 
 CREATE TABLE IF NOT EXISTS indikator_publik (
@@ -180,7 +207,12 @@ CREATE TABLE IF NOT EXISTS pengguna (
   id_pengguna TEXT PRIMARY KEY,
   nama TEXT NOT NULL, jabatan TEXT NOT NULL, peran TEXT NOT NULL, pin TEXT NOT NULL,
   lingkup_wilayah TEXT, lingkup_unit TEXT, lingkup_principal TEXT,
-  lingkup_rantai TEXT                 -- daftar id_rantai dipisah "|"; kosong berarti semua
+  lingkup_rantai TEXT,                -- daftar id_rantai dipisah "|"; kosong berarti semua
+  lingkup_cabang TEXT,                -- untuk Pimpinan Cabang dan RM cabang, mis. 'KC Karawang'
+  -- Akses terkendali (mentoring 17 Nov): akun bisa dinonaktifkan dan punya masa berlaku.
+  aktif INTEGER NOT NULL DEFAULT 1, berlaku_sampai TEXT, alasan_nonaktif TEXT,
+  terakhir_masuk TEXT, dibuat TEXT,
+  tampil_masuk INTEGER NOT NULL DEFAULT 0   -- tampil di daftar PIN contoh halaman masuk
 );
 CREATE INDEX IF NOT EXISTS idx_pengguna_pin ON pengguna(pin);
 

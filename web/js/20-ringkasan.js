@@ -4,10 +4,12 @@
 
 function blokRantai(perLapisan) {
   const maks = Math.max(1, ...perLapisan.map(l => l.jumlah));
+  /* Seberapa jauh tiap tingkat sudah dilayani bank (arahan Mas Dio 17 Nov 2026), jumlah saja. */
   return `<div class="rantai">${perLapisan.map(l => `
     <div class="lap ${l.lapisan}">
       <span class="kd">${E(l.kode)}</span>
-      <span class="nm"><b>${E(l.nama)}</b><small>ditangani ${E(l.kantor)}</small></span>
+      <span class="nm"><b>${E(l.nama)}</b><small>ditangani ${E(l.kantor)}${l.porsiDidatangi !== null && l.porsiDidatangi !== undefined && l.jumlah
+        ? ` · ${angka(Math.round(l.porsiDidatangi))}% sudah didatangi bank · ${angka(l.layak || 0)} dinilai layak` : ''}</small></span>
       <span class="btg"><i style="width:${Math.round(l.jumlah / maks * 100)}%"></i></span>
       <span class="jml">${angka(l.jumlah)}</span>
     </div>`).join('')}</div>`;
@@ -41,10 +43,12 @@ async function layar_ringkasan() {
       'Di bawahnya bentuk rantainya: perusahaan induk di puncak, lalu distributor, pengecer, dan usaha paling bawah. Angka di kanan adalah jumlah usahanya.',
       'Pindah rantai lewat tombol nama rantai di kepala halaman.',
     ])}
+    ${S.saya.peran === 'PRINCIPAL' ? '<div id="rgResume"></div>' : ''}
     ${kepala(d)}
 
     <h3>Susunan jaringan${d.didaftarkan ? ` <span class="sisa">${angka(d.didaftarkan)} usaha menurut anchor</span>` : ''}</h3>
     ${blokRantai(d.perLapisan)}
     <p class="sumber">${E(r.label_status)}. Daftar aslinya dari: ${E(r.sumber)}.</p>
   </section>`;
+  blokResume($('#rgResume'));
 }
