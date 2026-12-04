@@ -37,7 +37,7 @@ function gPohon(pohon) {
   const anak = (induk) => pohon.filter(p => p.induk === induk);
   const simpul = (p, dalam) => {
     const ank = anak(p.id);
-    const kepala = `<div class="nd" data-p="${E(p.id)}"><span class="kd ${p.lapisan}">${E(KODE_LAPISAN[p.lapisan])}</span>
+    const kepala = `<div class="nd" tabindex="0" data-p="${E(p.id)}"><span class="kd ${p.lapisan}">${E(KODE_LAPISAN[p.lapisan])}</span>
       <span class="nm">${E(p.nama)}</span>${ank.length ? `<span class="bdg n">${ank.length}</span>` : ''}</div>`;
     if (!ank.length) return kepala;
     if (dalam >= 1) return `<details><summary style="font-size:13px;list-style:none">${kepala}</summary>
@@ -136,7 +136,7 @@ async function kartuPelaku(id) {
 
       ${d.anak.length ? `<h3>Menjual ke <span class="sisa">${d.anak.length} usaha langsung</span></h3>
         <div class="tbl"><table><thead><tr><th>Usaha</th><th class="r">Belanja/bulan</th><th class="r">Kali/bulan</th></tr></thead>
-        <tbody>${d.anak.slice(0, 20).map(x => `<tr class="klik" data-anak="${E(x.id_pelaku)}"><td>${E(x.nama_badan_usaha)}</td>
+        <tbody>${d.anak.slice(0, 20).map(x => `<tr class="klik" tabindex="0" data-anak="${E(x.id_pelaku)}"><td>${E(x.nama_badan_usaha)}</td>
           <td class="r">${angka(x.volume_pembelian_ton, 1)}</td><td class="r">${angka(x.frekuensi_pembelian, 1)}</td></tr>`).join('')}</tbody></table></div>` : ''}
 
       ${r ? `<details class="lk-rinci"><summary>Riwayat kunjungan</summary><div class="card">${BADGE_CONTOH}
