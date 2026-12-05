@@ -10,7 +10,7 @@ async function layar_risiko() {
     ${d.komponen.map(k => `<div class="kv">
       <span class="k">${E(k.nama)} <span class="bdg n">bobot ${k.bobot}</span></span>
       <span class="v">${k.nilai === null
-        ? `<span style="color:#9ca3af">belum ada datanya · ${E(k.sumber)}</span>`
+        ? `<span style="color:var(--samar)">belum ada datanya · ${E(k.sumber)}</span>`
         : `<b>${angka(k.nilai, 1)}</b> ${BADGE_CONTOH} · ${E(k.sumber)}`}</span></div>`).join('')}
   </div>`;
 
@@ -31,7 +31,7 @@ async function layar_risiko() {
   const tampilPantau = d.daftarPantau ? (pantauSemua ? d.daftarPantau : d.daftarPantau.slice(0, 10)) : [];
   const pantau = d.daftarPantau ? (d.daftarPantau.length ? `<div class="tbl"><table>
       <thead><tr><th>Usaha</th><th>Catatan</th><th>Ditangani</th><th>Sejak</th></tr></thead>
-      <tbody>${tampilPantau.map(s => `<tr class="klik" data-p="${E(s.id_pelaku)}"><td><b>${E(s.nama)}</b><span class="sub">${E(s.kode_lapisan || s.lapisan)}</span></td>
+      <tbody>${tampilPantau.map(s => `<tr class="klik" tabindex="0" data-p="${E(s.id_pelaku)}"><td><b>${E(s.nama)}</b><span class="sub">${E(s.kode_lapisan || s.lapisan)}</span></td>
         <td>${E(s.keterangan || s.jenis.replace(/_/g, ' '))}</td><td>${E(s.kantor || '—')}</td>
         <td>${E(tanggalID(s.sejak))}</td></tr>`).join('')}</tbody></table></div>
       ${d.daftarPantau.length > 10 ? `<button class="btn sec" id="pSemua" style="margin-top:8px">${pantauSemua ? 'Tampilkan 10 saja' : `Tampilkan semua (${d.daftarPantau.length})`}</button>` : ''}`
@@ -53,7 +53,7 @@ async function layar_risiko() {
       <span class="slik-n">${angka(k.jumlah)}</span></div>`).join('')}</div>
     ${s.daftar ? (s.daftar.length ? `<div class="tbl" style="margin-top:12px"><table>
       <thead><tr><th>Usaha</th><th>Telat bayar</th><th class="r">Sisa pinjaman</th><th>Ditangani</th></tr></thead>
-      <tbody>${tampilSlik.map(x => `<tr class="klik" data-p="${E(x.id_pelaku)}"><td><b>${E(x.nama)}</b><span class="sub">${E(x.kode_lapisan || '')} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span></td>
+      <tbody>${tampilSlik.map(x => `<tr class="klik" tabindex="0" data-p="${E(x.id_pelaku)}"><td><b>${E(x.nama)}</b><span class="sub">${E(x.kode_lapisan || '')} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span></td>
         <td><span class="bdg ${x.hari > 30 ? 'b' : 'w'}">${angka(x.hari)} hari</span>${x.memburuk ? `<span class="sub" style="color:var(--bad)">memburuk dari ${x.hariLalu ? angka(x.hariLalu) + ' hari' : 'tepat waktu'}</span>` : ''}</td>
         <td class="r">${rpS(x.sisa)}</td><td>${E(x.kantor || '—')}</td></tr>`).join('')}</tbody></table></div>
       ${s.daftar.length > 10 ? `<button class="btn sec" id="slikSemua" style="margin-top:8px">${slikSemua ? 'Tampilkan 10 saja' : `Tampilkan semua (${s.daftar.length})`}</button>` : ''}`

@@ -34,6 +34,13 @@ function toast(pesan, salah) {
   const t = $('#toast'); t.textContent = pesan; t.className = 'show' + (salah ? ' err' : '');
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = ''), 2800);
 }
+/* Baris tabel dan kartu yang bisa diklik juga bisa dipakai lewat keyboard: Enter atau Spasi = klik. */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target;
+  if (!(el instanceof HTMLElement) || !el.matches('tr.klik[tabindex], .nd[tabindex]')) return;
+  e.preventDefault(); el.click();
+});
 
 /* ---------- komponen bersama ----------
    Label data memakai bahasa sehari-hari, sama dengan deck dan naskah (K-023, arahan
@@ -116,7 +123,7 @@ function tunggu(judul, alasan, daftar) {
   return `<div class="blok-tunggu">
     <svg class="i" viewBox="0 0 24 24" style="width:26px;height:26px;color:#9ca3af"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
     <b>Menunggu akses data</b>
-    <span>${E(judul)}${alasan ? ' — ' + E(alasan) : ''}</span>
+    <span>${E(judul)}${alasan ? '. ' + E(alasan) : ''}</span>
     ${daftar ? `<ul>${daftar.map(d => `<li>${E(d)}</li>`).join('')}</ul>` : ''}
   </div>`;
 }
@@ -183,7 +190,7 @@ function cetakResume(r) {
     <style>body{font-family:Inter,Arial,sans-serif;color:#1f2937;margin:32px}h1{font-size:20px;color:#13223f;margin:0 0 4px}
     p{color:#6b7280;margin:0 0 20px;font-size:13px}table{width:100%;border-collapse:collapse;font-size:14px}
     td{padding:10px 12px;border-bottom:1px solid #e5e7eb}td:first-child{color:#6b7280;width:30%}td b{font-size:16px;color:#13223f}
-    .kaki{margin-top:24px;font-size:11px;color:#9ca3af}</style></head><body>
+    .kaki{margin-top:24px;font-size:11px;color:#6b7280}</style></head><body>
     <h1>${E(r.judul)} · ${E(S.saya.nama.replace(' (contoh)', ''))}</h1>
     <p>${E(S.saya.namaPeran)} · ${E(S.saya.lingkup || '')} · ${r.dataPer ? 'data per ' + E(tanggalID(r.dataPer)) : ''}</p>
     <table>${r.baris.map(b => `<tr><td>${E(b.label)}</td><td><b>${E(b.nilai)}</b><br>${E(b.ket)}</td></tr>`).join('')}</table>

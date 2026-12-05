@@ -62,12 +62,12 @@ async function layar_pipeline() {
     .sort((a, b) => Number(a.sudah_dikunjungi) - Number(b.sudah_dikunjungi) || (b.skor ?? -1) - (a.skor ?? -1)).slice(0, 8);
   const barisKantor = kantorTampil.map(k => {
     const buka = kantorTerbuka === k.kantor;
-    return `<tr class="klik${buka ? ' terbuka' : ''}" data-kantor="${E(k.kantor)}">
+    return `<tr class="klik${buka ? ' terbuka' : ''}" tabindex="0" aria-expanded="${buka}" data-kantor="${E(k.kantor)}">
         <td><b>${E(k.kantor)}</b><span class="sub">${buka ? 'tutup' : `${k.units.length} unit atau bagian`}</span></td>${kolom(k)}
       </tr>${buka ? k.units.map(u => {
         const bukaU = unitTerbuka === u.kantor && !agregat;
         const nama = bukaU ? namaUnit(k.kantor, u) : [];
-        return `<tr class="sub-unit${agregat ? '' : ' klik'}${bukaU ? ' terbuka' : ''}" data-unit="${E(u.kantor)}">
+        return `<tr class="sub-unit${agregat ? '' : ' klik'}${bukaU ? ' terbuka' : ''}"${agregat ? '' : ` tabindex="0" aria-expanded="${bukaU}"`} data-unit="${E(u.kantor)}">
           <td><span class="sub-nama">${E(u.kantor)}</span>${agregat ? '' : `<span class="sub">${bukaU ? 'tutup' : 'lihat nama'}</span>`}</td>${kolom(u)}</tr>
           ${bukaU ? `<tr class="isi-kantor"><td colspan="7"><div class="kj-daftar">${nama.map(barisNama).join('') || '<div class="empty">Tidak ada nama dengan saringan ini.</div>'}</div>
             ${nama.length === 8 ? '<p class="sumber">Delapan teratas. Daftar lengkap ada di "Saring dan lihat semua" di bawah.</p>' : ''}</td></tr>` : ''}`;
@@ -105,14 +105,20 @@ async function layar_pipeline() {
       dan batas waktu kunjungan masih usulan tim, belum diuji di lapangan.</p>
   </section>`;
 
-  for (const tr of document.querySelectorAll('tr[data-kantor].klik')) tr.onclick = () => {
-    kantorTerbuka = kantorTerbuka === tr.dataset.kantor ? null : tr.dataset.kantor;
+  /* Tabel digambar ulang setiap kali dibuka/ditutup; fokus keyboard dikembalikan ke baris yang sama. */
+  const fokusLagi = (attr, nilai) => document.querySelector(`tr[${attr}="${CSS.escape(nilai)}"]`)?.focus();
+  for (const tr of document.querySelectorAll('tr[data-kantor].klik')) tr.onclick = async () => {
+    const k = tr.dataset.kantor;
+    kantorTerbuka = kantorTerbuka === k ? null : k;
     unitTerbuka = null;
-    layar_pipeline();
+    await layar_pipeline();
+    fokusLagi('data-kantor', k);
   };
-  for (const tr of document.querySelectorAll('tr[data-unit].klik')) tr.onclick = () => {
-    unitTerbuka = unitTerbuka === tr.dataset.unit ? null : tr.dataset.unit;
-    layar_pipeline();
+  for (const tr of document.querySelectorAll('tr[data-unit].klik')) tr.onclick = async () => {
+    const u = tr.dataset.unit;
+    unitTerbuka = unitTerbuka === u ? null : u;
+    await layar_pipeline();
+    fokusLagi('data-unit', u);
   };
   for (const el of document.querySelectorAll('[data-p]')) el.onclick = (ev) => { ev.stopPropagation(); kartuPelaku(el.dataset.p); };
   for (const el of document.querySelectorAll('[data-f]')) el.onclick = () => {
