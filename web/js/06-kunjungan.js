@@ -174,6 +174,7 @@ function barisKunjungan(x, i) {
 }
 
 function lembarKunjungan(x, setelah) {
+  if (gayaBank()) return wizardKunjungan(x, setelah);
   const { isi, tutup } = sheet(x.nama, '');
   const rp = (n) => n ? 'Rp' + angka(n) : '—';
   /* Yang membagi tugas: Kepala Unit untuk usaha paling bawah, Pimpinan Cabang untuk kios/toko. */
@@ -252,23 +253,23 @@ async function layar_kunjungan() {
       'Ketuk satu nama untuk mencatat: sudah didatangi, foto, benar jaringan anchor atau tidak, lalu layak dibiayai atau tidak.',
     ])}
     ${kaunit || cabang ? '<div id="kjResume"></div>' : ''}
-    ${kepala(d)}
-    <button class="btn sec tm-tombol" id="kjTemuan">
-      <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tambah usaha temuan lapangan</button>
+    ${gayaBank() ? '' : kepala(d)}
+    ${gayaBank() ? '' : `<button class="btn sec tm-tombol" id="kjTemuan">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Tambah usaha temuan lapangan</button>`}
 
     <div class="seg-tab">
       ${[...(kelompok.cek.length ? [['cek', 'Diminta cek ulang']] : []), ['belum', 'Belum didatangi'], ['lewat', 'Terlambat dikunjungi'], ['sudah', 'Sudah']].map(([k, l]) =>
         `<button data-sk="${k}" class="${saringKunjungan === k ? 'on' : ''}">${l} <b>${kelompok[k].length}</b></button>`).join('')}
     </div>
 
-    <div class="kj-daftar">${tampil.length ? tampil.map(barisKunjungan).join('')
+    <div class="kj-daftar">${tampil.length ? tampil.map(gayaBank() ? kartuKunjunganBank : barisKunjungan).join('')
       : '<div class="empty">Tidak ada calon nasabah di kelompok ini.</div>'}</div>
     ${daftar.length > 10 ? `<button class="btn sec" id="kjSemua" style="width:100%;margin-top:10px">
       ${tampilSemuaKunjungan ? 'Tampilkan 10 saja' : `Tampilkan semua (${daftar.length})`}</button>` : ''}
   </section>`;
 
   for (const b of document.querySelectorAll('[data-sk]')) b.onclick = () => { saringKunjungan = b.dataset.sk; tampilSemuaKunjungan = false; layar_kunjungan(); };
-  $('#kjTemuan').onclick = () => lembarTemuan(layar_kunjungan);
+  if ($('#kjTemuan')) $('#kjTemuan').onclick = () => lembarTemuan(layar_kunjungan);
   blokResume($('#kjResume'));
   const bs = $('#kjSemua');
   if (bs) bs.onclick = () => { tampilSemuaKunjungan = !tampilSemuaKunjungan; layar_kunjungan(); };

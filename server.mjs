@@ -11,7 +11,8 @@ const AKAR = fileURLToPath(new URL('.', import.meta.url));
 const WEB = join(AKAR, 'web');
 const PORT = Number(process.env.PORT || 8080);
 
-const q = dbLokal(join(AKAR, 'data', 'dashboard.db'));
+/* DB_LOKAL: berkas lain untuk mencoba tanpa mengubah data contoh utama. */
+const q = dbLokal(process.env.DB_LOKAL || join(AKAR, 'data', 'dashboard.db'));
 const app = buatApi(q);
 
 const TIPE = {
