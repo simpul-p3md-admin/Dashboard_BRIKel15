@@ -285,6 +285,9 @@ function sheet(judul, isiHtml) {
 
 /* ---------- daftar layar ---------- */
 const LAYAR = [
+  /* Beranda gaya aplikasi bank khusus Mantri (8 Des 2026), lihat 08-mantri.js. */
+  { id: 'beranda', kode: '⌂', nama: 'Beranda', pelaksanaSaja: true,
+    ikon: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>' },
   { id: 'kunjungan', kode: '✓', nama: 'Kunjungan saya', pendek: 'Kunjungan', modul: 'B', pelaksanaSaja: true,
     ikon: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>' },
   { id: 'cabang', kode: '▤', nama: 'Rekap cabang', pendek: 'Rekap', peran: ['CABANG'],
@@ -324,7 +327,7 @@ const PELAKSANA = ['MANTRI', 'KEPALA_UNIT', 'RM_CABANG', 'CABANG'];
 /* Menu pelaksana sengaja pendek (audit 16 Nov 2026). Layar lain tetap ada untuk peran lain;
    hak akses di server tidak berubah karena menu ini. */
 const MENU_PERAN = {
-  MANTRI: ['kunjungan', 'peta'],
+  MANTRI: ['beranda', 'kunjungan', 'peta'],
   RM_CABANG: ['kunjungan', 'peta'],
   KEPALA_UNIT: ['kunjungan', 'rekap', 'pemeriksaan', 'kinerja', 'peta'],
   CABANG: ['cabang', 'kunjungan', 'pemeriksaan', 'kinerja', 'akun', 'peta'],
@@ -361,7 +364,7 @@ function gambarMenu() {
     <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg><span>${E(namaLayar(l))}</span></button>`).join('');
   const utama = boleh.length > 5 ? boleh.slice(0, 4) : boleh;
   const sisa = boleh.slice(utama.length);
-  $('#menuBawah').innerHTML = utama.map(l => `<button class="${l.id === S.layar ? 'on' : ''}" data-l="${l.id}">
+  $('#menuBawah').innerHTML = utama.map(l => `<button class="${l.id === S.layar ? 'on' : ''}${gayaBank() && l.id === 'kunjungan' ? ' tengah' : ''}" data-l="${l.id}">
     <svg class="i" viewBox="0 0 24 24">${l.ikon}</svg>${E(S.saya.pelaksana && l.id === 'peta' ? 'Peta' : (l.pendek || l.nama.split(' ')[0]))}</button>`).join('')
     + (sisa.length ? `<button id="btnLainnya" class="${sisa.some(l => l.id === S.layar) ? 'on' : ''}">
       <svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Lainnya</button>` : '');
@@ -378,6 +381,7 @@ async function buka(id) {
   const l = LAYAR.find(x => x.id === id);
   if (!l || !bolehLayar(l)) return toast('Peran Anda tidak berhak membuka layar itu', true);
   S.layar = id;
+  document.body.classList.toggle('di-beranda', id === 'beranda');
   $('#judulTab').textContent = namaLayar(l);
   gambarMenu();
   $('#isi').innerHTML = '<section class="tab"><div class="empty">Memuat…</div></section>';
@@ -393,7 +397,7 @@ async function buka(id) {
 
 /* Layar pertama setelah masuk. Pelaksana lapangan langsung ke daftar garapannya;
    peran yang memegang banyak rantai memilih rantainya dulu. */
-const LAYAR_AWAL = { MANTRI: 'kunjungan', KEPALA_UNIT: 'kunjungan', RM_CABANG: 'kunjungan', CABANG: 'cabang' };
+const LAYAR_AWAL = { MANTRI: 'beranda', KEPALA_UNIT: 'kunjungan', RM_CABANG: 'kunjungan', CABANG: 'cabang' };
 
 function layarAwal() {
   const s = S.saya;
@@ -439,6 +443,7 @@ function pasangApp() {
   $('#namaSaya').textContent = s.nama;
   $('#peranSaya').textContent = `${s.namaPeran || s.peran} · ${s.lingkup}`;
   $('#avatar').textContent = inisial(s.nama);
+  document.body.classList.toggle('gaya-bank', gayaBank());
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   tulisKepalaRantai();
