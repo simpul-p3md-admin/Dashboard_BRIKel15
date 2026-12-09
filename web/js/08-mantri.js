@@ -37,7 +37,7 @@ const tugasPertama = (d) => d.item.filter(x => x.cekUlang || !x.sudah).slice(0, 
 async function layar_beranda() {
   const d = await api('kunjunganSaya');
   S.petugasUnit = d.petugasUnit || null;
-  S.lapisanDibagi = d.lapisanDibagi || null;
+  S.unitCabang = d.unitCabang || null;
   const belum = d.item.filter(x => !x.sudah).length;
   const tugas = tugasPertama(d);
   const ikonTugas = (x) => x.cekUlang ? ['kuning', 'ulang'] : x.lewat ? ['merah', 'jam'] : ['biru', 'pin'];
@@ -121,7 +121,9 @@ async function wizardKunjungan(x, setelah) {
   const [aLayak, lainLayak] = alasanAwal(x.penilaian && !x.penilaian.layak ? x.penilaian.alasan : null);
   const st = { sudah: !!x.sudah, hasil: x.hasil === 'cocok' || x.hasil === 'tidak_cocok' ? x.hasil : null,
     alasan: aCocok, lainCocok, foto: null, memproses: false,
-    layak: x.penilaian ? x.penilaian.layak : null, alasanLayak: aLayak, lainLayak, langkah: 0, menyimpan: false };
+    layak: x.penilaian ? x.penilaian.layak : null, alasanLayak: aLayak, lainLayak, langkah: 0, menyimpan: false,
+    /* Potensi CASA dan pinjaman (mentoring 4): boleh kosong, diisi di langkah terakhir. */
+    casa: x.potensiCasa ?? null, pinjaman: x.potensiPinjaman ?? null };
   const LANGKAH = [['datang', 'Datang'], ['foto', 'Foto'], ...(bolehHasil ? [['jaringan', 'Jaringan'], ['layak', 'Layak']] : [])];
   const wajibFoto = () => st.sudah && !x.sudah && !x.adaFoto && !st.foto;
 
@@ -144,7 +146,7 @@ async function wizardKunjungan(x, setelah) {
       </div>
       <div class="wz-blok"><div id="wzLokasi"></div>${x.lat ? tombolArah(x.lat, x.lng) : ''}</div>
       <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}${x.lewat ? ' · sudah terlambat dikunjungi' : ''}</span></div>
-      ${x.waspada ? '<div class="info warn" style="margin-top:8px">Ada catatan lapangan untuk usaha ini: perlu hati-hati.</div>' : ''}
+      ${x.waspada ? '<div class="info warn" style="margin-top:8px">Ada catatan dari tim Risk untuk usaha ini: perlu hati-hati.</div>' : ''}
       <details class="lk-rinci"><summary>Rincian usaha</summary>
         ${tigaNama({ pengerja: x.petugas, pengawas: x.pengawas, pemutus: x.pemutus })}
         <div class="kv"><span class="k">Lama usaha</span><span class="v">${x.lamaUsaha ?? '—'} tahun</span></div>
@@ -194,6 +196,7 @@ async function wizardKunjungan(x, setelah) {
   const ketik = () => {
     const a = w.querySelector('[data-a-lain]'), l = w.querySelector('[data-al-lain]');
     if (a) st.lainCocok = a.value; if (l) st.lainLayak = l.value;
+    if (w.querySelector('[data-pot]')) { const p = bacaPotensi(w); st.casa = p.casa; st.pinjaman = p.pinjaman; }
   };
 
   /* Periksa isian langkah ini sebelum maju. Pesan gagal selalu menyebut yang harus dilakukan. */
@@ -201,6 +204,7 @@ async function wizardKunjungan(x, setelah) {
     const id = LANGKAH[st.langkah][0];
     const pendek = (t) => String(t || '').trim().length < 10;
     if (id === 'foto' && wajibFoto()) return 'Ambil foto bukti dulu';
+    if (terakhir() && [st.casa, st.pinjaman].some(n => n !== null && !(n >= 0))) return 'Tulis potensi sebagai angka, misalnya 25 atau 2,5';
     if (id === 'jaringan') {
       if (!st.hasil) return 'Pilih cocok atau tidak cocok';
       if (st.hasil === 'tidak_cocok' && !st.alasan) return 'Pilih alasannya dulu';
@@ -219,7 +223,8 @@ async function wizardKunjungan(x, setelah) {
     try {
       await api('isiHasilKunjungan', x.id, { sudah: st.sudah, ...(st.foto ? { foto: st.foto } : {}),
         ...(st.sudah && st.hasil ? { hasil: st.hasil, alasan: alasanKirim(st.alasan, st.lainCocok) } : {}),
-        ...(st.sudah && st.layak !== null ? { layak: st.layak, alasanLayak: st.layak ? null : alasanKirim(st.alasanLayak, st.lainLayak) } : {}) });
+        ...(st.sudah && st.layak !== null ? { layak: st.layak, alasanLayak: st.layak ? null : alasanKirim(st.alasanLayak, st.lainLayak) } : {}),
+        ...(st.sudah && (st.casa !== (x.potensiCasa ?? null) || st.pinjaman !== (x.potensiPinjaman ?? null)) ? { potensiCasa: st.casa, potensiPinjaman: st.pinjaman } : {}) });
       if (!st.sudah) { tutup(); toast('Dikembalikan ke belum didatangi'); if (setelah) await setelah(); return; }
       bukti();
       if (setelah) setelah().catch(() => {});
@@ -247,7 +252,7 @@ async function wizardKunjungan(x, setelah) {
       <div class="wz-isi">
         <div class="wz-usaha"><span class="wz-av">${E(inisial(x.nama))}</span>
           <span><b>${E(x.nama)}</b><span>${E(x.jenis)} · ${E(x.rantaiNama)}</span></span></div>
-        <div class="wz-tanya">${isiLangkah()}</div>
+        <div class="wz-tanya">${isiLangkah()}${terakhir() && st.sudah ? isianPotensi({ potensiCasa: st.casa, potensiPinjaman: st.pinjaman }) : ''}</div>
       </div>
       <div class="wz-bawah"><button type="button" class="btn pri wz-lanjut" ${st.menyimpan || st.memproses ? 'disabled' : ''}>${labelTombol()}${!terakhir() && (st.sudah || st.langkah) && !st.menyimpan ? ikonB('panah') : ''}</button></div>
     </div>`;
@@ -291,6 +296,7 @@ async function wizardKunjungan(x, setelah) {
       ['Titik lokasi', x.lokasi === 'gps' ? 'Ditandai dengan GPS' : 'Masih perkiraan', x.lokasi === 'gps' ? '' : 'warn'],
       ...(st.hasil ? [['Jaringan ' + (x.rantaiNama || ''), st.hasil === 'cocok' ? 'Cocok' : 'Tidak cocok · ' + alasanKirim(st.alasan, st.lainCocok), st.hasil === 'cocok' ? 'ok' : 'bad']] : []),
       ...(st.layak !== null ? [['Penilaian', st.layak ? 'Layak dibiayai' : 'Tidak layak · ' + alasanKirim(st.alasanLayak, st.lainLayak), st.layak ? '' : 'bad']] : []),
+      ...(st.casa !== null || st.pinjaman !== null ? [['Potensi', `CASA ${st.casa !== null ? 'Rp' + jutaDari(st.casa) + ' jt' : '—'} · pinjaman ${st.pinjaman !== null ? 'Rp' + jutaDari(st.pinjaman) + ' jt' : '—'}`, '']] : []),
       ['Dicatat oleh', nm(S.saya.nama), ''],
     ];
     w.innerHTML = `<div class="wz wz-bukti" role="dialog" aria-modal="true" aria-label="Kunjungan tersimpan">

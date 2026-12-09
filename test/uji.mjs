@@ -235,7 +235,8 @@ console.log('\n12. Setiap layar memberi satu kalimat kesimpulan');
 console.log('\n14. Halaman direksi');
 {
   const d = (await panggil(token.RM_CB, 'direksi')).hasil;
-  cek('memuat lima angka dan satu kalimat kesimpulan', d.angka.length === 5 && d.insight.length > 40);
+  /* Mentoring 4 (9 Des 2026): kartu angka diganti kotak Status calon nasabah (fungsi resume). */
+  cek('satu kalimat kesimpulan, tanpa kartu angka yang beririsan', d.angka.length === 0 && d.insight.length > 40);
   cek('corong lima tahap, menurun', d.corong.length === 5
     && d.corong.every((c, i) => i === 0 || d.corong[i - 1].nilai >= c.nilai));
   cek('tahapan berhenti di penilaian layak, semua terisi (tanpa rekening dan debitur)',
@@ -507,7 +508,7 @@ console.log('\n22. Mentoring 17 Nov: siapa mengerjakan, mengawasi, memutus');
   cek('kios diawasi dan diputus Pimpinan Cabang', l2.pemutus === 'Pengguna Pimpinan Cabang');
 
   /* penugasan bertingkat */
-  const kuL2 = ku.item.find(x => x.lapisan === 'L2');
+  const kuL2 = ku.item.find(x => x.lapisan === 'L2' && !x.bolehBagi);
   if (kuL2) {
     const salah = await panggil(token.KEPALA_UNIT, 'tugaskan', kuL2.id, 'Pengguna Mantri (contoh)');
     cek('Kepala Unit tidak membagi kios (itu Pimpinan Cabang)', !salah.ok && /Pimpinan Cabang/.test(salah.error));
@@ -560,7 +561,8 @@ console.log('\n22. Mentoring 17 Nov: siapa mengerjakan, mengawasi, memutus');
 
   /* rupiah potensi dan verifikasi klaim */
   const d = (await panggil(token.RM_CB, 'direksi')).hasil;
-  cek('Ringkasan Eksekutif: kartu "Belum ada petugas" dan rupiah potensi', d.angka.some(a => a.nama === 'Belum ada petugas') && d.potensi.total > 0 && d.perRantai.every(r => 'rpBelum' in r));
+  const stD = (await panggil(token.RM_CB, 'resume')).hasil.status;
+  cek('Ringkasan Eksekutif: status "Belum ada petugas" dan rupiah potensi', stD.tanpa.n > 0 && stD.casa > 0 && d.potensi.total > 0 && d.perRantai.every(r => 'rpBelum' in r));
   cek('potensi klaim dihitung terpisah dari nilai terverifikasi', d.potensi.jumlahKlaim >= 1 && d.potensi.klaim > 0);
   const p = (await panggil(token.RM_CB, 'pipeline')).hasil;
   cek('Prioritas ringkas per cabang dengan unit di dalamnya', p.perCabang.length > 0 && p.perCabang.every(c => Array.isArray(c.units) && 'rp' in c && 'tanpaPetugas' in c));
@@ -628,8 +630,7 @@ console.log('\n22. Mentoring 17 Nov: siapa mengerjakan, mengawasi, memutus');
 console.log('\n21. Audit 17 Nov: kartu angka berpembanding dan batas putusan anchor');
 {
   const d = (await panggil(token.RM_CB, 'direksi')).hasil;
-  const laju = d.angka.find(a => a.nama === 'Didatangi 7 hari terakhir');
-  cek('Ringkasan Eksekutif: kartu laju kunjungan dengan pembanding pekan sebelumnya', laju && /pekan sebelumnya/.test(laju.satuan));
+  cek('Ringkasan Eksekutif: laju kunjungan dengan pembanding pekan sebelumnya', d.laju && 'kini' in d.laju && 'lalu' in d.laju && /pekan sebelumnya/.test(d.insight));
   cek('Ringkasan Eksekutif: tanggal data disertakan', /^\d{4}-\d{2}-\d{2}$/.test(d.dataPer));
   const p = (await panggil(token.RM_CB, 'pipeline')).hasil;
   cek('Prioritas: kartu "Kantor BRI" diganti terlambat dikunjungi', !p.angka.some(a => a.nama === 'Kantor BRI') && p.angka.some(a => a.nama === 'Terlambat dikunjungi'));
@@ -641,6 +642,61 @@ console.log('\n21. Audit 17 Nov: kartu angka berpembanding dan batas putusan anc
     const salah = await panggil(token.PRINCIPAL, 'putusValidasi', antre.id_validasi, 'tidak_cocok', 'usaha tidak aktif lagi');
     cek('anchor tidak bisa memakai alasan lapangan', !salah.ok && /jaringan resminya/.test(salah.error));
   }
+}
+
+console.log('\nMentoring 4 (9 Des 2026): status tanpa irisan, penugasan bertingkat, potensi, catatan Risk');
+{
+  const tCB = await masuk('385160'), tRMC = await masuk('296481');
+  /* Tiga kelompok status tidak beririsan dan menjumlah ke total, untuk setiap peran bank. */
+  for (const [nama, t] of [['Pimpinan Cabang', tCB], ['Kepala Unit', token.KEPALA_UNIT], ['Mantri', token.MANTRI], ['RM CB', token.RM_CB]]) {
+    const st = (await panggil(t, 'resume')).hasil.status;
+    cek(`status ${nama}: belum ada petugas + ada petugas + sudah = total`, st.tanpa.n + st.tugas.n + st.sudah.n === st.total && st.tugas.lewat <= st.tugas.n);
+  }
+  const kc = (await panggil(tCB, 'kunjunganSaya')).hasil;
+  const stCB = (await panggil(tCB, 'resume')).hasil.status;
+  cek('status cabang sama dengan daftar Kunjungan cabang', kc.item.length === stCB.total && kc.item.filter(x => !x.sudah && !x.petugas).length === stCB.tanpa.n);
+  const rkc = (await panggil(tCB, 'rekapCabang')).hasil.baris;
+  cek('tabel Rekap cabang menjumlah ke status cabang', rkc.reduce((a, b) => a + b.calon, 0) === stCB.total && rkc.reduce((a, b) => a + b.tanpa, 0) === stCB.tanpa.n);
+  cek('tidak ada usaha yang sudah didatangi tanpa petugas', kc.item.every(x => !x.sudah || x.petugas));
+
+  /* Pimpinan Cabang: kios ke RM Cabang atau ke unit, tidak langsung ke Mantri. */
+  const kios = kc.item.filter(x => x.bolehBagi && !x.petugas && !x.keUnit);
+  const keM = await panggil(tCB, 'tugaskan', kios[0].id, 'Pengguna Mantri (contoh)');
+  cek('Pimpinan Cabang tidak menugaskan kios langsung ke Mantri', !keM.ok && /unit/.test(keM.error));
+  const keU = await panggil(tCB, 'tugaskan', kios[0].id, 'unit:Unit Cilamaya');
+  cek('Pimpinan Cabang menyerahkan kios ke unit', keU.ok && keU.hasil.unit === 'Unit Cilamaya' && keU.hasil.petugas === null);
+  const keLuar = await panggil(tCB, 'tugaskan', kios[1].id, 'unit:Unit Entah');
+  cek('unit di luar cabang ditolak', !keLuar.ok);
+  const isiKosong = await panggil(token.KEPALA_UNIT, 'isiHasilKunjungan', kios[0].id, { sudah: true });
+  cek('isian kunjungan terkunci selama belum ada petugas', !isiKosong.ok && /petugas/i.test(isiKosong.error));
+  const ku = (await panggil(token.KEPALA_UNIT, 'kunjunganSaya')).hasil;
+  const diUnit = ku.item.find(x => x.id === kios[0].id);
+  cek('kios yang diserahkan muncul di Kunjungan unit dan boleh dibagi Kepala Unit', diUnit && diUnit.bolehBagi && !diUnit.petugas);
+  const keMantri = await panggil(token.KEPALA_UNIT, 'tugaskan', kios[0].id, 'Pengguna Mantri (contoh)');
+  const mt = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item;
+  cek('Kepala Unit menunjuk Mantri, kios masuk daftar Mantri', keMantri.ok && mt.some(x => x.id === kios[0].id && x.milikSaya));
+  const rekan = await panggil(tRMC, 'isiHasilKunjungan', kios[0].id, { sudah: true });
+  cek('hanya petugas yang ditugaskan yang mengisi kunjungan', !rekan.ok);
+
+  /* Potensi CASA dan pinjaman: boleh kosong, angka wajar, tercatat siapa yang mengisi. */
+  const pot = await panggil(token.KEPALA_UNIT, 'simpanPotensi', kios[0].id, '25000000', '150000000');
+  const sesudah = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item.find(x => x.id === kios[0].id);
+  cek('potensi CASA dan pinjaman tersimpan', pot.ok && sesudah.potensiCasa === 25e6 && sesudah.potensiPinjaman === 150e6);
+  cek('potensi negatif ditolak', !(await panggil(token.KEPALA_UNIT, 'simpanPotensi', kios[0].id, '-5', null)).ok);
+  cek('Pengelola risiko tidak mengisi potensi', !(await panggil(token.RISK, 'simpanPotensi', kios[0].id, '1', '1')).ok);
+
+  /* Catatan risiko hanya oleh tim Risk, dalam cabangnya. */
+  await panggil(token.RISK, 'pilihRantai', 'R-PUPUK');
+  const cari = (await panggil(token.RISK, 'cariUsahaRisiko', 'tani')).hasil;
+  const ct = await panggil(token.RISK, 'catatRisiko', cari[0].id, 'kol_dpk', 'angsuran November belum dibayar');
+  const rr = (await panggil(token.RISK, 'risiko')).hasil;
+  const baru = rr.daftarPantau.find(p => p.id_pelaku === cari[0].id && p.jenis === 'kol_dpk');
+  cek('tim Risk mencatat risiko satu nasabah, tampil dengan pencatat dan tanggal', ct.ok && baru && baru.oleh && baru.dicatat);
+  cek('jenis Lainnya wajib keterangan', !(await panggil(token.RISK, 'catatRisiko', cari[0].id, 'lainnya', '')).ok);
+  cek('Mantri tidak bisa mencatat risiko', !(await panggil(token.MANTRI, 'catatRisiko', cari[0].id, 'percaloan', 'x')).ok);
+  cek('Kepala Unit tidak bisa mencatat risiko', !(await panggil(token.KEPALA_UNIT, 'catatRisiko', cari[0].id, 'percaloan', 'x')).ok);
+  const cb = await panggil(token.RISK, 'cabutRisiko', baru.id);
+  cek('tim Risk mencabut catatannya', cb.ok && !(await panggil(token.RISK, 'risiko')).hasil.daftarPantau.some(p => p.id === baru.id));
 }
 
 console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
@@ -665,7 +721,7 @@ console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
     const j = await panggil(token.RISK, 'pelaku', id);
     if (!j.ok) tanpaCatatan.push(j.error);
   }
-  cek('Pengelola risiko tidak bisa membuka sembarang kartu', tanpaCatatan.length > 0 && tanpaCatatan.every(e => /tidak terbuka/.test(e)));
+  cek('Pengelola risiko tidak bisa membuka sembarang kartu', tanpaCatatan.length > 0 && tanpaCatatan.every(e => /tidak terbuka|di luar/.test(e)));
   const v = (await panggil(token.RM_CB, 'validasi')).hasil.antrean[0];
   const rp = await panggil(token.RISK, 'putusValidasi', v.id_validasi, 'cocok');
   cek('Pengelola risiko tidak bisa memutus pencocokan', !rp.ok);
@@ -680,7 +736,7 @@ console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
   cek('Kepala Unit menerima daftar petugas unit', Array.isArray(kj.petugasUnit) && kj.petugasUnit.includes('Pengguna Mantri (contoh)'));
   /* Kepala Unit membagi usaha paling bawah; kios dibagi Pimpinan Cabang (mentoring 17 Nov 2026).
      Mantri sudah melihat semua usaha paling bawah di unitnya, jadi yang diuji: nama petugasnya berganti. */
-  const kosong = kj.item.find(x => x.lapisan === kj.lapisanDibagi && x.petugas !== 'Pengguna Mantri (contoh)');
+  const kosong = kj.item.find(x => x.lapisan === 'L3' && x.bolehBagi && x.petugas !== 'Pengguna Mantri (contoh)');
   const tg = await panggil(token.KEPALA_UNIT, 'tugaskan', kosong.id, 'Pengguna Mantri (contoh)');
   const mantriSesudah = (await panggil(token.MANTRI, 'kunjunganSaya')).hasil.item;
   cek('setelah ditugaskan, calon nasabah muncul di daftar Mantri sebagai miliknya',
@@ -693,7 +749,7 @@ console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
   /* Lewat tenggat sama di Kunjungan dan Rekap. */
   const kj2 = (await panggil(token.KEPALA_UNIT, 'kunjunganSaya')).hasil, rk2 = (await panggil(token.KEPALA_UNIT, 'rekapUnit')).hasil;
   cek('lewat tenggat sama di Kunjungan dan Rekap unit',
-    kj2.item.filter(x => x.lewat).length === rk2.baris.reduce((s, b) => s + b.lewat, 0) + (rk2.lewatTanpaPetugas || 0));
+    kj2.item.filter(x => x.lewat).length === rk2.baris.reduce((s, b) => s + b.lewat, 0));
 
   /* Pengaturan dibatasi ke nilai wajar. */
   for (const [k, n] of [['tenggat_kunjungan', '-5'], ['bobot_volume', '1000'], ['prioritas_hijau', '500']]) {

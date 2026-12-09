@@ -93,29 +93,18 @@ const labelPeriode = () => bulanPotensi === 1 ? 'per bulan' : `dalam ${bulanPote
 async function layar_direksi() {
   const d = await api('direksi');
   S.data.direksi = d;
-  /* Kartu bernilai rupiah ditulis ulang mengikuti periode yang dipilih. */
-  const total = d.angka[0]?.nilai || 0;
-  const kartu = d.angka.map(a => a.rp === undefined ? a : {
-    ...a,
-    satuan: a.nama === 'Calon nasabah' ? `potensi ${rpP(a.rp)} ${labelPeriode()}`
-      : a.nama === 'Belum didatangi' ? `${angka(Math.round(total ? a.nilai / total * 100 : 0))}% · ${rpP(a.rp)} ${labelPeriode()}`
-      : `${rpP(a.rp)} ${labelPeriode()} belum dipegang siapa pun`,
-  });
 
   $('#isi').innerHTML = `<section class="tab direksi">
     <h1 class="hal">Ringkasan Eksekutif</h1>
     <p class="dx-per">Seluruh rantai · data per ${E(tanggalID(d.dataPer))} · angka contoh</p>
     ${caraBaca('direksi', [
-      'Kalimat paling atas adalah kesimpulannya. Lima kotak di bawahnya angka utamanya, dengan rupiah potensinya; kotak berwarna perlu ditindaklanjuti.',
-      'Resume menyebut siapa yang tertinggal dan siapa pemutus yang ditunggu. Di bawahnya: sampai tahap mana calon nasabah berjalan, rantai mana dan daerah mana yang tertinggal.',
+      'Kalimat paling atas adalah kesimpulannya.',
+      'Kotak Status membagi semua calon nasabah menjadi tiga kelompok yang tidak saling beririsan: belum ada petugas, ada petugas tetapi belum didatangi, dan sudah didatangi. Di tiap kelompok tertulis potensi CASA dan pinjamannya dalam miliar rupiah. Terlambat adalah bagian dari kelompok tengah.',
+      'Di bawahnya: sampai tahap mana calon nasabah berjalan, rantai mana dan daerah mana yang tertinggal.',
       'Peta paling bawah menunjukkan di mana calon nasabah berada. Warna wilayah bisa porsi belum didatangi atau rupiah potensinya.',
     ])}
 
-    <div class="dx-periode"><span>Potensi dihitung</span>${[1, 3, 6].map(b =>
-      `<button class="chip${bulanPotensi === b ? ' on' : ''}" data-bln="${b}">${b === 1 ? 'per bulan' : b + ' bulan'}</button>`).join('')}
-      ${d.potensi.jumlahKlaim ? `<span class="dx-klaim">· ${angka(d.potensi.jumlahKlaim)} klaim lapangan (${rpP(d.potensi.klaim)}) belum dihitung sampai diverifikasi</span>` : ''}</div>
-
-    ${kepala({ ...d, angka: kartu }, 5)}
+    ${kepala(d)}
     <div id="dxResume"></div>
 
     <div class="dx-grid3">
@@ -141,7 +130,6 @@ async function layar_direksi() {
     <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi.</p>
   </section>`;
 
-  for (const b of document.querySelectorAll('[data-bln]')) b.onclick = () => { bulanPotensi = +b.dataset.bln; layar_direksi(); };
   blokResume($('#dxResume'));
   for (const b of document.querySelectorAll('[data-rantai]')) b.onclick = async () => {
     await api('pilihRantai', b.dataset.rantai);

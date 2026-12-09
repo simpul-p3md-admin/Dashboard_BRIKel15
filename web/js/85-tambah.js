@@ -98,13 +98,16 @@ function ambilGps() {
 
 /* ---------- berkas CSV ---------- */
 const KOLOM_TEMPLATE = ['jenis', 'nama_usaha', 'ambil_dari', 'alamat', 'desa', 'kecamatan', 'kabupaten_kota', 'provinsi',
-  'belanja_per_bulan', 'kali_belanja_per_bulan', 'tahun_berdiri'];
+  'belanja_per_bulan', 'kali_belanja_per_bulan', 'tahun_berdiri', 'potensi_casa', 'potensi_pinjaman'];
 const SINONIM_KOLOM = {
   jenis: 'jenis', tingkat: 'jenis', nama_usaha: 'nama', nama: 'nama', ambil_dari: 'induk', induk: 'induk',
   alamat: 'alamat', desa: 'desa', kelurahan: 'desa', desa_kelurahan: 'desa', kecamatan: 'kecamatan',
   kabupaten_kota: 'kab', kabupaten: 'kab', kota: 'kab', kab_kota: 'kab', provinsi: 'provinsi',
   belanja_per_bulan: 'belanja', belanja: 'belanja', kali_belanja_per_bulan: 'kali_belanja', kali_belanja: 'kali_belanja',
   tahun_berdiri: 'tahun_berdiri',
+  /* Potensi dalam rupiah, boleh kosong (mentoring 4, 9 Des 2026). */
+  potensi_casa: 'potensi_casa', casa: 'potensi_casa', potensi_simpanan: 'potensi_casa',
+  potensi_pinjaman: 'potensi_pinjaman', pinjaman: 'potensi_pinjaman', potensi_kredit: 'potensi_pinjaman',
 };
 
 function bacaCsv(teks) {
@@ -244,6 +247,7 @@ async function siapkanBaris(b) {
   return {
     jenis: b.jenis, nama: b.nama, induk: b.induk, alamat: b.alamat, desa: b.desa, kecamatan: b.kecamatan,
     belanja: b.belanja, kali_belanja: b.kali_belanja, tahun_berdiri: b.tahun_berdiri,
+    potensi_casa: b.potensi_casa, potensi_pinjaman: b.potensi_pinjaman,
     kab_asli: b.kab, ...(t || { kabupaten_kota: '', provinsi: '' }),
   };
 }

@@ -56,7 +56,10 @@ CREATE TABLE IF NOT EXISTS pelaku (
   -- Asal nilai potensi (mentoring 17 Nov): 'anchor' = dari daftar anchor, 'klaim' = dari lapangan,
   -- belum diverifikasi (nilai_pembelian_rp masih NULL), 'terverifikasi' = sudah dicek tim di atas.
   asal_nilai TEXT NOT NULL DEFAULT 'anchor', nilai_klaim_rp REAL, diverifikasi_oleh TEXT, diverifikasi TEXT,
-  catatan_verifikasi TEXT
+  catatan_verifikasi TEXT,
+  -- Potensi CASA (simpanan) dan potensi pinjaman dalam rupiah (mentoring 4, 9 Des 2026). Boleh kosong.
+  -- Diisi petugas atau pihak yang mendelegasikan, atau ikut berkas daftar anchor dari RM CB.
+  potensi_casa_rp REAL, potensi_pinjaman_rp REAL, potensi_oleh TEXT, potensi_waktu TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pelaku_rantai ON pelaku(id_rantai);
 CREATE INDEX IF NOT EXISTS idx_pelaku_provinsi ON pelaku(provinsi);
@@ -139,7 +142,9 @@ CREATE TABLE IF NOT EXISTS sinyal_risiko (
   nilai REAL,
   aktif_sejak TEXT NOT NULL,
   sumber TEXT NOT NULL CHECK (sumber IN ('internal','publik')),
-  keterangan TEXT
+  keterangan TEXT,
+  -- Catatan per nasabah hanya ditulis tim Risk (mentoring 4, 9 Des 2026), bukan Mantri atau RM.
+  oleh TEXT, dicatat TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_sinyal_pelaku ON sinyal_risiko(id_pelaku);
 
