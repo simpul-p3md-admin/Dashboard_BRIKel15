@@ -45,21 +45,23 @@ async function layar_cabang() {
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Rekap ${E(d.cabang || 'cabang')}</h1>
     ${caraBaca('cabang', [
-      'Satu baris per unit di cabang Anda, ditambah kios dan toko yang ditangani cabang sendiri.',
-      'Yang paling atas paling banyak belum punya petugas. Kios dan toko Anda bagi dari Kunjungan cabang; usaha paling bawah dibagi Kepala Unit.',
-      'Di bawahnya, penilaian per petugas dibanding rekannya. Bertanda berarti perlu diperiksa.',
+      'Kotak paling atas: semua kios dan usaha paling bawah di cabang Anda dalam tiga kelompok yang tidak saling beririsan, dengan potensi CASA dan pinjamannya.',
+      'Tabel: satu baris per unit, ditambah kios dan toko yang dipegang cabang sendiri. Kolomnya sama dengan tiga kelompok itu; terlambat adalah bagian dari kolom tengah.',
+      'Kios dan toko Anda tugaskan dari Kunjungan cabang: ke RM Cabang, atau diserahkan ke unit supaya Kepala Unit menunjuk Mantri.',
     ])}
     <div id="cbResume"></div>
     ${kepala(d)}
     <div class="tbl"><table>
-      <thead><tr><th>Unit / bagian</th><th class="r">Calon nasabah</th><th class="r">Belum ada petugas</th><th class="r">Belum didatangi</th>
-        <th class="r">Terlambat</th><th class="r">Menunggu putusan</th><th class="r">Potensi belum didatangi</th></tr></thead>
+      <thead><tr><th>Unit / bagian</th><th class="r">Belum ada petugas</th><th class="r">Ada petugas, belum didatangi</th>
+        <th class="r">Terlambat</th><th class="r">Sudah didatangi</th><th class="r">Calon nasabah</th><th class="r">Menunggu putusan</th>
+        <th class="r">Potensi CASA</th><th class="r">Potensi pinjaman</th></tr></thead>
       <tbody>${d.baris.map(b => `<tr>
-        <td><b>${E(b.kantor)}</b></td><td class="r">${angka(b.calon)}</td>
-        <td class="r">${b.tanpaPetugas ? `<b style="color:var(--bad)">${angka(b.tanpaPetugas)}</b>` : '0'}</td>
-        <td class="r">${angka(b.belum)}</td>
+        <td><b>${E(b.kantor)}</b>${b.keUnit ? `<span class="sub">${angka(b.keUnit)} kios diserahkan cabang, menunggu Kepala Unit</span>` : ''}</td>
+        <td class="r">${b.tanpa ? `<b style="color:var(--bad)">${angka(b.tanpa)}</b>` : '0'}</td>
+        <td class="r">${angka(b.tugas)}</td>
         <td class="r">${b.lewat ? `<b style="color:var(--bad)">${angka(b.lewat)}</b>` : '0'}</td>
-        <td class="r">${angka(b.menunggu)}</td><td class="r">${rpS(b.rpBelum)}<span class="sub">per bulan</span></td></tr>`).join('')}</tbody></table></div>
+        <td class="r">${angka(b.sudah)}</td><td class="r">${angka(b.calon)}</td>
+        <td class="r">${angka(b.menunggu)}</td><td class="r">${rpM(b.casa)}</td><td class="r">${rpM(b.pinjaman)}</td></tr>`).join('')}</tbody></table></div>
     <h3>Penilaian per petugas <span class="sisa">dibanding rekan seunit atau secabang</span></h3>
     ${tabelKinerja(d.petugas)}
   </section>`;

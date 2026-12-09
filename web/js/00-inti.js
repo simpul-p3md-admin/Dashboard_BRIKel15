@@ -170,11 +170,47 @@ const tigaNama = (t) => !t ? '' : `<div class="tj">
   <div><small>Diawasi</small>${t.pengawas ? `<b>${E(nm(t.pengawas))}</b>` : '<b class="kosong">belum ada</b>'}</div>
   <div><small>Diputus</small>${t.pemutus ? `<b>${E(nm(t.pemutus))}</b>` : '<b class="kosong">belum ada pemutus</b>'}</div></div>`;
 
-/* Resume per sudut pandang (usul Pak Teguh, mentoring 17 Nov 2026): empat baris, bisa dicetak. */
+/* Rupiah dalam miliar untuk ringkasan pimpinan (mentoring 4, 9 Des 2026: "langsung miliar"). */
+const rpM = (n) => 'Rp' + angka((n || 0) / 1e9, (n || 0) < 1e9 ? 2 : 1) + ' M';
+
+/* Status calon nasabah (mentoring 4, 9 Des 2026). Menggantikan resume empat baris yang angkanya
+   saling beririsan. Tiap calon nasabah masuk tepat satu dari tiga kelompok, jadi
+   belum ada petugas + ada petugas belum didatangi + sudah didatangi = total. Terlambat adalah bagian
+   dari kelompok tengah. Batang di atas menunjukkan porsinya; potensi CASA dan pinjaman per kelompok. */
+function htmlStatus(r) {
+  const s = r.status, pot = (b) => `<span class="st-pot">CASA <b>${rpM(b.casa)}</b> · Pinjaman <b>${rpM(b.pinjaman)}</b></span>`;
+  const kosongPot = s.total - s.tanpa.adaPotensi - s.tugas.adaPotensi - s.sudah.adaPotensi;
+  const sel = [['tanpa', s.tanpa.n], ['tugas', s.tugas.n - s.tugas.lewat], ['lewat', s.tugas.lewat], ['sudah', s.sudah.n]].filter(x => x[1]);
+  return `<div class="st">
+    <div class="st-jd"><b>Sudah sampai mana ${angka(s.total)} calon nasabah?</b>
+      <span>${r.dataPer ? 'data per ' + E(tanggalID(r.dataPer)) + ' · ' : ''}angka contoh</span>
+      <button class="btn sec sm" type="button" data-cetak>Cetak</button></div>
+    <p class="st-langkah">${E(r.langkah)}</p>
+    <div class="st-bar" role="img" aria-label="${angka(s.tanpa.n)} belum ada petugas, ${angka(s.tugas.n)} ada petugas tetapi belum didatangi (${angka(s.tugas.lewat)} terlambat), ${angka(s.sudah.n)} sudah didatangi">
+      ${sel.map(([k, n]) => `<i class="${k}" style="flex:${n}"></i>`).join('')}</div>
+    <div class="st-isi">
+      <div class="tanpa"><small>Belum ada petugas</small><b>${angka(s.tanpa.n)}</b>${pot(s.tanpa)}
+        <span>${s.tanpa.n ? (s.tanpa.keUnit ? (S.saya.peran === 'KEPALA_UNIT' ? `${angka(s.tanpa.keUnit)} kios diserahkan cabang ke unit Anda` : `${angka(s.tanpa.keUnit)} sudah di unit, menunggu Kepala Unit`) : 'harus ditugaskan ke nama orang') : 'semua sudah ada petugasnya'}</span></div>
+      <div class="tugas"><small>Ada petugas, belum didatangi</small><b>${angka(s.tugas.n)}</b>${pot(s.tugas)}
+        <span>${s.tugas.lewat ? `<em class="st-lewat">${angka(s.tugas.lewat)} di antaranya terlambat</em> (lebih dari ${s.tenggat} hari sejak ditugaskan)` : `tidak ada yang lewat ${s.tenggat} hari`}</span></div>
+      <div class="sudah"><small>Sudah didatangi</small><b>${angka(s.sudah.n)}</b>${pot(s.sudah)}
+        <span>${s.sudah.menunggu ? `${angka(s.sudah.menunggu)} penilaian menunggu diputus` : 'tidak ada yang menunggu putusan'}</span></div>
+    </div>
+    <p class="st-rumus">${angka(s.tanpa.n)} + ${angka(s.tugas.n)} + ${angka(s.sudah.n)} = ${angka(s.total)} calon nasabah. Total potensi CASA ${rpM(s.casa)}, pinjaman ${rpM(s.pinjaman)}${kosongPot ? `; ${angka(kosongPot)} usaha belum diisi potensinya` : ''}.</p>
+  </div>`;
+}
+
+/* Resume per sudut pandang (usul Pak Teguh, mentoring 17 Nov 2026), bisa dicetak. Untuk perwakilan
+   anchor tetap empat baris; untuk peran bank berupa Status calon nasabah di atas. */
 async function blokResume(wadah) {
   if (!wadah) return;
   try {
     const r = await api('resume');
+    if (r.status) {
+      wadah.innerHTML = htmlStatus(r);
+      wadah.querySelector('[data-cetak]').onclick = () => cetakResume(r);
+      return;
+    }
     wadah.innerHTML = `<div class="resume">
       <div class="resume-jd"><b>${E(r.judul)}</b><span>${r.dataPer ? 'data per ' + E(tanggalID(r.dataPer)) : ''}</span>
         <button class="btn sec sm" type="button" data-cetak>Cetak resume</button></div>

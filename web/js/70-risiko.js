@@ -30,12 +30,30 @@ async function layar_risiko() {
 
   const tampilPantau = d.daftarPantau ? (pantauSemua ? d.daftarPantau : d.daftarPantau.slice(0, 10)) : [];
   const pantau = d.daftarPantau ? (d.daftarPantau.length ? `<div class="tbl"><table>
-      <thead><tr><th>Usaha</th><th>Catatan</th><th>Ditangani</th><th>Sejak</th></tr></thead>
+      <thead><tr><th>Usaha</th><th>Catatan tim Risk</th><th>Dicatat</th><th>Ditangani</th>${d.bolehCatat ? '<th></th>' : ''}</tr></thead>
       <tbody>${tampilPantau.map(s => `<tr class="klik" tabindex="0" data-p="${E(s.id_pelaku)}"><td><b>${E(s.nama)}</b><span class="sub">${E(s.kode_lapisan || s.lapisan)}</span></td>
-        <td>${E(s.keterangan || s.jenis.replace(/_/g, ' '))}</td><td>${E(s.kantor || '—')}</td>
-        <td>${E(tanggalID(s.sejak))}</td></tr>`).join('')}</tbody></table></div>
+        <td><b>${E(s.label)}</b>${s.keterangan ? `<span class="sub">${E(s.keterangan)}</span>` : ''}</td>
+        <td>${E(tanggalID(s.sejak))}${s.oleh ? `<span class="sub">${E(s.oleh)}</span>` : ''}</td><td>${E(s.kantor || '—')}</td>
+        ${d.bolehCatat ? `<td><button class="tautan" type="button" data-cabut="${s.id}">Cabut</button></td>` : ''}</tr>`).join('')}</tbody></table></div>
       ${d.daftarPantau.length > 10 ? `<button class="btn sec" id="pSemua" style="margin-top:8px">${pantauSemua ? 'Tampilkan 10 saja' : `Tampilkan semua (${d.daftarPantau.length})`}</button>` : ''}`
-    : '<div class="info ok">Tidak ada usaha dengan catatan lapangan dalam wilayah Anda.</div>') : '';
+    : '<div class="info ok">Belum ada catatan tim Risk untuk usaha di wilayah Anda.</div>') : '';
+
+  /* Catatan risiko per nasabah, hanya oleh tim Risk (mentoring 4, 9 Des 2026): sumbernya data nasabah
+     akhir bulan. Mantri dan RM tidak menulis di sini karena menilai nasabahnya sendiri. */
+  const formCatat = d.bolehCatat ? `<details class="lk-rinci" id="rkCatat"><summary>Catat risiko satu nasabah</summary>
+      <p class="sumber">Hanya tim Risk. Sumbernya data nasabah akhir bulan (sudah bayar angsuran atau belum) atau informasi lain yang sampai ke tim Risk. Petugas lapangan hanya melihat tanda "perlu hati-hati".</p>
+      <label class="rk-lb" for="rkCari">Nama usaha</label>
+      <input type="search" id="rkCari" class="rk-in" placeholder="Ketik minimal 2 huruf" autocomplete="off">
+      <div id="rkHasilCari"></div>
+      <div id="rkIsi" hidden>
+        <p class="rk-pilihan">Usaha: <b id="rkNama"></b></p>
+        <div class="rk-lb">Jenis catatan</div>
+        <div class="hk-alasan">${Object.entries(d.jenisRisiko).map(([k, l]) => `<button type="button" class="chip" data-jenis="${E(k)}">${E(l)}</button>`).join('')}</div>
+        <label class="rk-lb" for="rkKet">Keterangan <span class="sisa">wajib untuk Lainnya</span></label>
+        <input type="text" id="rkKet" class="rk-in" maxlength="200" placeholder="Misalnya: angsuran November belum dibayar">
+        <button class="btn pri" type="button" id="rkSimpan" style="margin-top:10px">Simpan catatan</button>
+      </div></details>` : '';
+
 
   /* Riwayat telat bayar (keputusan Rafi 18 Nov 2026, pengganti kolektibilitas): kelompok hari telat,
      lalu usaha yang telat dengan tanda bila memburuk dari bulan lalu. JARI tidak tersambung ke sistem
@@ -76,13 +94,13 @@ async function layar_risiko() {
   $('#isi').innerHTML = `<section class="tab">
     <h1 class="hal">Risiko ${E(d.rantai.nama)}</h1>
     ${caraBaca('risiko', [
-      'Paling atas: usaha yang punya catatan dari lapangan, misalnya penjualannya turun atau stoknya lambat berputar. Mereka perlu diwaspadai.',
+      'Paling atas: usaha yang punya catatan dari tim Risk, misalnya kualitas kreditnya memburuk, kolektibilitas DPK atau KL, indikasi fraud, atau percaloan. Catatan ini hanya ditulis tim Risk, bukan Mantri atau RM.',
       'Lalu riwayat telat bayar tiap usaha yang punya pinjaman, dan empat angka ekonomi dari Bank Indonesia dan BPS. Angka ekonomi itu satu-satunya angka sungguhan di aplikasi.',
       'Paling bawah: hal yang belum bisa dihitung karena datanya ada di sistem bank, ditulis apa adanya.',
     ])}
     <div class="kepala"><p class="ins">${E(d.insight)}</p></div>
 
-    ${d.daftarPantau ? `<h3>Perlu diwaspadai <span class="sisa">${d.daftarPantau.length} usaha</span></h3>${pantau}` : ''}
+    ${d.daftarPantau ? `<h3>Perlu diwaspadai <span class="sisa">${d.daftarPantau.length} catatan tim Risk</span></h3>${formCatat}${pantau}` : ''}
 
     <h3>Riwayat telat bayar <span class="sisa">angka contoh${s.periode ? ' · ' + E(bulanID(s.periode)) : ''}</span></h3>
     ${blokSlik}
@@ -100,11 +118,43 @@ async function layar_risiko() {
     <details class="lk-rinci"><summary>Rincian untuk pengelola risiko</summary>
       <h3>Bahan penilaian risiko <span class="sisa">bobot usulan tim</span></h3>
       ${komponen}
-      <h3>Catatan lapangan per tingkat jaringan</h3>
+      <h3>Catatan tim Risk per tingkat jaringan</h3>
       ${sinyalLapisan}
     </details>
   </section>`;
-  for (const tr of document.querySelectorAll('tr[data-p]')) tr.onclick = () => kartuPelaku(tr.dataset.p);
+  for (const tr of document.querySelectorAll('tr[data-p]')) tr.onclick = (ev) => { if (!ev.target.closest('[data-cabut]')) kartuPelaku(tr.dataset.p); };
+  for (const b of document.querySelectorAll('[data-cabut]')) b.onclick = async (ev) => {
+    ev.stopPropagation();
+    if (!confirm('Cabut catatan risiko ini?')) return;
+    try { await api('cabutRisiko', +b.dataset.cabut); toast('Catatan dicabut'); layar_risiko(); } catch (e) { toast(e.message, true); }
+  };
+  if ($('#rkCatat')) {
+    const st = { id: null, jenis: null };
+    let tunda = null;
+    $('#rkCari').oninput = () => {
+      clearTimeout(tunda);
+      tunda = setTimeout(async () => {
+        const h = await api('cariUsahaRisiko', $('#rkCari').value).catch(() => []);
+        $('#rkHasilCari').innerHTML = h.length ? `<div class="rk-daftar">${h.map(x => `<button type="button" data-pilih="${E(x.id)}" data-nama="${E(x.nama)}">
+          <b>${E(x.nama)}</b><span>${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span></button>`).join('')}</div>`
+          : $('#rkCari').value.trim().length >= 2 ? '<p class="sumber">Tidak ada usaha dengan nama itu di rantai ini dalam cabang Anda.</p>' : '';
+        for (const b of document.querySelectorAll('[data-pilih]')) b.onclick = () => {
+          st.id = b.dataset.pilih; $('#rkNama').textContent = b.dataset.nama; $('#rkIsi').hidden = false; $('#rkHasilCari').innerHTML = '';
+        };
+      }, 250);
+    };
+    for (const b of document.querySelectorAll('[data-jenis]')) b.onclick = () => {
+      st.jenis = b.dataset.jenis;
+      for (const c of document.querySelectorAll('[data-jenis]')) c.classList.toggle('on', c === b);
+    };
+    $('#rkSimpan').onclick = async (ev) => {
+      if (!st.id) return toast('Pilih usahanya dulu', true);
+      if (!st.jenis) return toast('Pilih jenis catatannya', true);
+      ev.target.disabled = true;
+      try { await api('catatRisiko', st.id, st.jenis, $('#rkKet').value); toast('Catatan risiko tersimpan'); layar_risiko(); }
+      catch (e) { toast(e.message, true); ev.target.disabled = false; }
+    };
+  }
   const ps = $('#pSemua');
   if (ps) ps.onclick = () => { pantauSemua = !pantauSemua; layar_risiko(); };
   const ss = $('#slikSemua');

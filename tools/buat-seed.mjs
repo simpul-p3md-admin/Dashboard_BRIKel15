@@ -129,7 +129,18 @@ const KANTOR_RO = 'Kantor Wilayah';
 const KOLOM_PELAKU = ['id_pelaku', 'id_rantai', 'lapisan', 'nama_badan_usaha', 'nib_atau_npwp', 'alamat', 'lat', 'lng',
   'kode_wilayah', 'kabupaten_kota', 'provinsi', 'induk_pelaku', 'unit_bri_terdekat', 'status_nasabah_bri',
   'dasar_pemrosesan', 'tanggal_pembaruan_data', 'tahun_berdiri', 'frekuensi_pembelian',
-  'volume_pembelian_ton', 'nilai_pembelian_rp', 'kantor_penanganan', 'sudah_dikunjungi', 'kecamatan'];
+  'volume_pembelian_ton', 'nilai_pembelian_rp', 'kantor_penanganan', 'sudah_dikunjungi', 'kecamatan',
+  'potensi_casa_rp', 'potensi_pinjaman_rp', 'potensi_oleh', 'potensi_waktu'];
+
+/* Potensi CASA dan pinjaman (mentoring 4, 9 Des 2026): ANGKA CONTOH, diturunkan dari belanja ke anchor.
+   Sekitar seperempat dibiarkan kosong karena di lapangan kolom ini boleh kosong. Memakai deret acak
+   sendiri supaya data lain tidak berubah. */
+const rPot = acak(9090);
+const potensiDari = (nilai, lapisan) => {
+  if (!nilai || lapisan === 'L0' || rPot() < .25) return [null, null, null, null];
+  const bulat5 = (x) => Math.round(x / 1e5) * 1e5;
+  return [bulat5(nilai * (.3 + rPot() * 1.2)), bulat5(nilai * (1 + rPot() * 2)), 'daftar anchor (RM CB)', null];
+};
 
 /* Kecamatan tiap titik (Pulau Jawa saja; di luar Jawa batas kecamatannya belum ada), dipakai
    untuk wilayah kerja: satu kecamatan dimiliki satu unit (mentoring 17 Nov 2026). */
@@ -198,6 +209,7 @@ function baruPelaku(o) {
     o.tahun, o.frekuensi === null ? null : Math.round(o.frekuensi * 10) / 10,
     volume, volume === null || o.harga === null ? null : Math.round(volume * o.harga),
     o.kantor, o.dikunjungi ? 1 : 0, kec,
+    ...potensiDari(volume === null || o.harga === null ? null : Math.round(volume * o.harga), o.lapisan),
   ]);
   return { kec, nilai: volume === null || o.harga === null ? null : Math.round(volume * o.harga) };
 }
@@ -596,15 +608,29 @@ for (const p of semuaPelaku) {
     h === 'tidak_cocok' && diputus ? pilih(ALASAN) : null]);
 }
 
-/* ---------- sinyal risiko: hanya sumber publik yang boleh terisi ---------- */
-const KOLOM_SINYAL = ['id_pelaku', 'jenis', 'nilai', 'aktif_sejak', 'sumber', 'keterangan'];
+/* ---------- catatan risiko per nasabah ----------
+   Hanya ditulis tim Risk (mentoring 4, 9 Des 2026), dari data nasabah akhir bulan. Dulu data contoh
+   berisi "catatan mantri: penjualan turun"; Mas Dio menilai Mantri atau RM tidak mungkin menulis
+   keburukan nasabahnya sendiri. Jumlah panggilan r() dijaga sama supaya data lain tidak berubah. */
+const KOLOM_SINYAL = ['id_pelaku', 'jenis', 'nilai', 'aktif_sejak', 'sumber', 'keterangan', 'oleh', 'dicatat'];
+const CATATAN_RISK = [
+  ['kualitas_memburuk', 'angsuran bulan lalu belum dibayar per akhir bulan'],
+  ['kol_dpk', 'tunggakan 31–90 hari pada data akhir bulan'],
+  ['kualitas_memburuk', 'pembayaran mundur dua bulan berturut-turut'],
+  ['percaloan', 'ada laporan pengajuan lewat perantara berbayar'],
+  ['kol_kl', 'tunggakan lebih dari 90 hari'],
+  ['indikasi_fraud', 'identitas pemilik berbeda dengan data anchor, sedang diperiksa'],
+];
+let nCatatan = 0;
+const catatRisk = (id, umur) => { const [j, k] = CATATAN_RISK[nCatatan++ % CATATAN_RISK.length];
+  ins('sinyal_risiko', KOLOM_SINYAL, [id, j, null, hariLalu(umur), 'internal', k, 'Pengguna Risk (contoh)', hariLalu(umur) + 'T16:00:00']); };
 for (const p of semuaPelaku) {
-  if (p.lapisan === 'L2' && r() < .12) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'catatan_lapangan', null, hariLalu(bulat(0, 40)), 'publik', 'catatan mantri: penjualan turun']);
-  if (p.lapisan === 'L1' && r() < .2) ins('sinyal_risiko', KOLOM_SINYAL, [p.id, 'stok_lambat', null, hariLalu(bulat(0, 50)), 'publik', 'perputaran stok melambat']);
+  if (p.lapisan === 'L2' && r() < .12) catatRisk(p.id, bulat(0, 40));
+  if (p.lapisan === 'L1' && r() < .2) catatRisk(p.id, bulat(0, 50));
 }
-ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 24, hariLalu(5), 'publik',
+ins('sinyal_risiko', KOLOM_SINYAL.slice(0, 6), [null, 'tekanan_sektor', 24, hariLalu(5), 'publik',
   'Pertumbuhan penjualan eceran melambat: 0,6% yoy pada September, dari 1,3% pada Agustus']);
-ins('sinyal_risiko', KOLOM_SINYAL, [null, 'tekanan_sektor', 31, hariLalu(11), 'publik',
+ins('sinyal_risiko', KOLOM_SINYAL.slice(0, 6), [null, 'tekanan_sektor', 31, hariLalu(11), 'publik',
   'PDB pertanian hanya tumbuh 0,46% yoy pada triwulan III, jauh di bawah ekonomi nasional 5,47%']);
 
 /* ---------- riwayat telat bayar: ANGKA CONTOH (keputusan Rafi 18 Nov 2026) ----------
@@ -629,6 +655,37 @@ const bulanLalu = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getM
     ins('riwayat_bayar', KOLOM_BAYAR, [p.id, bulanLalu(2), lalu, pinjaman, hariLalu(35), 'Pengguna Risk (contoh)']);
     ins('riwayat_bayar', KOLOM_BAYAR, [p.id, bulanLalu(1), kini, Math.round(pinjaman * .95), hariLalu(5), 'Pengguna Risk (contoh)']);
   }
+}
+
+/* ---------- tidak ada kunjungan tanpa petugas (mentoring 4, 9 Des 2026) ----------
+   Mas Dio menemukan usaha berstatus "belum ada petugas" yang sudah didatangi dan dinilai layak.
+   Setiap usaha yang sudah didatangi kini punya rujukan dengan nama petugasnya. Deret acak sendiri. */
+{
+  const rf = acak(7171);
+  const pilihF = (a) => a[Math.floor(rf() * a.length)];
+  let nf = 0;
+  for (const p of semuaPelaku) {
+    if (!p.k || (p.lapisan !== 'L2' && p.lapisan !== 'L3') || pengerjaDari.has(p.id)) continue;
+    const unit = unitDari(p);
+    const mantri = p.lapisan === 'L2'
+      ? (unitKC[unit] === 'KC Karawang' ? pilihF([RM_CABANG_UTAMA, 'AO Karawang 2 (contoh)']) : `AO ${unitKC[unit].replace(/^KC /, '')} (contoh)`)
+      : unit === 'Unit Cilamaya' ? pilihF([MANTRI_UTAMA, PETUGAS_LAIN[0]]) : pilihF(PETUGAS_LAIN);
+    pengerjaDari.set(p.id, mantri);
+    const umur = 8 + Math.floor(rf() * 40), id = `R-K${String(++nf).padStart(4, '0')}`;
+    const kantor = p.lapisan === 'L2' ? unitKC[unit] : unit;
+    ins('rujukan', KOLOM_RUJUKAN, [id, p.id, kantor, mantri, hariLalu(umur), hariLalu(umur - 1), hariLalu(Math.max(0, umur - 6)), null, null, null, null]);
+    ins('riwayat_tahap', KOLOM_TAHAP, [id, null, 'ditugaskan', hariLalu(umur - 1) + 'T09:00:00', kantor, `ditugaskan ke ${mantri.replace(' (contoh)', '')}`]);
+  }
+  /* Contoh alur baru: dua kios KC Karawang sudah diserahkan Pimpinan Cabang ke Unit Cilamaya dan
+     menunggu Kepala Unit menunjuk Mantri. */
+  const keUnit = semuaPelaku.filter(p => p.lapisan === 'L2' && !p.k && !pengerjaDari.has(p.id) && unitDari(p) === 'Unit Cilamaya').slice(-2);
+  keUnit.forEach(p => { p.keUnit = true; });
+  keUnit.forEach((p, i) => {
+    const id = `R-U${String(i + 1).padStart(3, '0')}`;
+    ins('rujukan', KOLOM_RUJUKAN, [id, p.id, 'Unit Cilamaya', null, hariLalu(3 + i), null, null, null, null, null, null]);
+    ins('riwayat_tahap', KOLOM_TAHAP, [id, null, 'diserahkan_unit', hariLalu(3 + i) + 'T10:00:00', 'Pengguna Pimpinan Cabang (contoh)',
+      'diserahkan ke Unit Cilamaya, menunggu Kepala Unit menunjuk Mantri']);
+  });
 }
 
 /* ---------- penilaian layak (mentoring 17 Nov 2026) dan titik GPS kunjungan ----------
@@ -679,7 +736,7 @@ const pemutusDari = (p) => {
   /* Klaim potensi dari lapangan (usulan RM atau Mantri): belum diverifikasi, jadi nilai resminya
      kosong. Tiga di antaranya jauh di atas usaha sejenis, supaya antrean verifikasi berisi contoh. */
   /* Usulan lapangan berarti pengusulnya sudah datang: kios oleh RM Cabang, usaha paling bawah oleh Mantri Cilamaya. */
-  const calonKlaim = semuaPelaku.filter(p => !p.k && p.nilai && unitKC[unitDari(p)] === 'KC Karawang'
+  const calonKlaim = semuaPelaku.filter(p => !p.k && !p.keUnit && p.nilai && unitKC[unitDari(p)] === 'KC Karawang'
     && (p.lapisan === 'L2' || (p.lapisan === 'L3' && unitDari(p) === 'Unit Cilamaya'))).slice(0, 9);
   /* Diukur dari nilai tengah usaha sejenis (rantai dan tingkat yang sama), sama seperti di aplikasi. */
   const tengah = (p) => { const d = semuaPelaku.filter(x => x.cfg.id === p.cfg.id && x.lapisan === p.lapisan && x.nilai).map(x => x.nilai).sort((a, b) => a - b);
@@ -749,7 +806,8 @@ akun('u-cabang', 'Pengguna Pimpinan Cabang (contoh)', 'Pimpinan Cabang Karawang'
 akun('u-rmcabang', RM_CABANG_UTAMA, 'RM Cabang Karawang', 'RM_CABANG', '296481', null, null, null, null, 'KC Karawang');
 akun('u-kaunit', 'Pengguna Kepala Unit (contoh)', 'Kepala Unit Cilamaya', 'KEPALA_UNIT', '741836', null, 'Unit Cilamaya', null, null, null);
 akun('u-mantri', 'Pengguna Mantri (contoh)', 'Mantri Unit Cilamaya', 'MANTRI', '852947', null, 'Unit Cilamaya', null, null, null);
-akun('u-risk', 'Pengguna Risk (contoh)', 'Pengelola risiko', 'RISK', '963158', null, null, null, null, null);
+/* Tim Risk bekerja per cabang (mentoring 4, 9 Des 2026). */
+akun('u-risk', 'Pengguna Risk (contoh)', 'Pengelola risiko KC Karawang', 'RISK', '963158', null, null, null, null, 'KC Karawang');
 akun('u-admin', 'Admin Dashboard (contoh)', 'Pengelola dashboard', 'ADMIN', '174269', null, null, null, null, null);
 /* Petugas lain (tidak tampil di halaman masuk): masa berlaku beragam, satu sudah dinonaktifkan,
    supaya layar Akun petugas punya contoh "akan habis" dan "nonaktif". */

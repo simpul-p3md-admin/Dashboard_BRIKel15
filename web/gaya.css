@@ -510,6 +510,22 @@ label.lb{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:10
 .lk-tugas-baris{display:grid;grid-template-columns:1fr auto;gap:8px}
 .lk-tugas select{min-height:44px;border:1px solid var(--garis);border-radius:8px;padding:0 10px;font:inherit;font-size:14.5px;background:#fff;color:var(--teks)}
 .lk-tugas .btn{min-height:44px}
+/* Kunci isian dan potensi CASA/pinjaman (mentoring 4, 9 Des 2026) */
+.lk-kunci{margin:12px 0}
+.lk-pot{margin-top:12px;padding:11px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+.lk-pot .hk-jd{margin-top:0} .lk-pot .sisa{font-weight:400;color:var(--samar);font-size:12.5px;margin-left:6px}
+.lk-pot-baris{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lk-pot-baris label{display:block;font-size:13px;color:var(--redup)}
+.lk-pot-baris label span{display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--teks)}
+.lk-pot-baris input{width:100%;min-height:44px;border:1px solid var(--garis);border-radius:8px;padding:0 10px;font-size:15px;text-align:right}
+#lkPot>.btn{margin-top:8px}
+/* Catat risiko satu nasabah (tim Risk) */
+.rk-lb{display:block;font-size:13px;font-weight:600;color:var(--ink);margin:10px 0 4px}
+.rk-in{width:100%;max-width:460px;min-height:44px;border:1px solid var(--garis);border-radius:8px;padding:0 10px;font-size:14.5px}
+.rk-daftar{display:flex;flex-direction:column;max-width:460px;border:1px solid var(--garis);border-radius:8px;margin-top:6px;overflow:hidden}
+.rk-daftar button{display:flex;justify-content:space-between;gap:10px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--garis2);background:#fff;cursor:pointer;min-height:44px}
+.rk-daftar button:hover{background:var(--hover)} .rk-daftar span{color:var(--samar);font-size:13px}
+.rk-pilihan{margin:10px 0 0}
 
 tbody tr.redup td{color:var(--samar)}
 tbody td .sub{display:block;font-size:12px;color:var(--samar);font-weight:400}
@@ -599,6 +615,35 @@ details>summary{list-style:none}
 .resume-isi small{display:block;font-size:12px;color:var(--samar)}
 .resume-isi b{display:block;font-size:16px;font-weight:650;color:var(--ink)}
 .resume-isi span{display:block;font-size:12px;color:var(--teks);line-height:1.35}
+/* Kolom isi di grid utama boleh menyempit; tabel lebar menggulir di dalam .tbl, bukan seluruh halaman. */
+.kolom{min-width:0}
+/* Status calon nasabah (mentoring 4, 9 Des 2026): tiga kelompok tanpa irisan. Warna hanya untuk
+   keadaan nyata: merah belum ada petugas, kuning ditugaskan, arsir merah terlambat, hijau sudah. */
+.st{margin:12px 0 16px;border:1px solid var(--garis);border-radius:10px;background:#fff;padding:14px 16px}
+.st-jd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.st-jd b{font-size:16px;color:var(--ink)} .st-jd span{font-size:12.5px;color:var(--samar);flex:1}
+.st-langkah{margin:6px 0 10px;font-size:14.5px;color:var(--ink)}
+.st-bar{display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px;background:var(--garis2)}
+.st-bar i{display:block;min-width:4px}
+.st-bar .tanpa{background:var(--bad)} .st-bar .tugas{background:#e0a21e}
+.st-bar .lewat{background:repeating-linear-gradient(135deg,#e0a21e 0 5px,var(--bad) 5px 10px)}
+.st-bar .sudah{background:var(--ok)}
+.st-isi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}
+.st-isi>div{border-top:3px solid var(--garis);padding-top:8px}
+.st-isi>.tanpa{border-top-color:var(--bad)} .st-isi>.tugas{border-top-color:#e0a21e} .st-isi>.sudah{border-top-color:var(--ok)}
+.st-isi small{display:block;font-size:13px;color:var(--redup)}
+.st-isi>div>b{display:block;font-size:28px;line-height:1.15;font-weight:650;color:var(--ink);margin:2px 0}
+.st-isi span{display:block;font-size:13px;color:var(--teks);line-height:1.4}
+.st-isi .st-pot{color:var(--redup);margin-bottom:2px} .st-isi .st-pot b{color:var(--ink);font-weight:600}
+.st-lewat{font-style:normal;font-weight:600;color:var(--bad)}
+.st-rumus{margin:12px 0 0;font-size:12.5px;color:var(--samar)}
+@media (max-width:700px){
+  .st{padding:12px}
+  .st-isi{grid-template-columns:1fr;gap:10px}
+  .st-isi>div{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline}
+  .st-isi>div>small{grid-column:1/-1}
+  .st-isi>div>b{grid-row:span 2}
+}
 /* daftar dan lembar kunjungan */
 .kj-cek{display:block;margin:3px 0;font-size:12.5px;color:#7a5c12;background:var(--warnbg);border-radius:6px;padding:3px 7px}
 .hk-lain{margin:-2px 0 12px}
