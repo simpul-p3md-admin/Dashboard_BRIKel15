@@ -107,6 +107,12 @@ const ALASAN_TIDAK_LAYAK = [
   'kapasitas bayar tidak cukup', 'usaha belum cukup lama', 'dokumen usaha tidak lengkap',
   'skala usaha tidak sesuai segmen', 'pemilik tidak berminat',
 ];
+/* Alasan calon nasabah tidak bisa dikunjungi lagi (masukan Mantri, 12 Des 2026). Pindah alamat di dalam
+   wilayah bukan alasan tutup: alamatnya cukup diubah. */
+const ALASAN_TUTUP = [
+  'pindah ke luar wilayah unit', 'pemilik meninggal dunia', 'usaha sudah tutup', 'menolak dikunjungi',
+  'data ganda dengan usaha lain', 'alamat tidak ditemukan',
+];
 function alasanSah(alasan, daftar) {
   const a = String(alasan ?? '').trim();
   if (daftar.includes(a)) return a;
@@ -118,6 +124,7 @@ function alasanSah(alasan, daftar) {
 
 const hariIni = () => new Date().toISOString().slice(0, 10);
 const selisihHari = (a, b = hariIni()) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const geserTanggal = (t, n) => new Date(new Date(String(t).slice(0, 10)).getTime() + n * 864e5).toISOString().slice(0, 10);
 const pst = (atas, bawah) => (bawah ? Math.round((atas / bawah) * 1000) / 10 : null);
 const acakToken = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 
@@ -330,7 +337,7 @@ export function buatApi(q) {
   const fn = {};
 
   fn.versi = async () => ({ versi: '2.0.0', nama: 'Dashboard Pengawalan Pipeline', mode: 'prototipe' });
-  fn.istilah = async () => ({ alasanTidakCocok: ALASAN_TIDAK_COCOK, alasanTidakLayak: ALASAN_TIDAK_LAYAK, statusData: LABEL_STATUS_DATA });
+  fn.istilah = async () => ({ alasanTidakCocok: ALASAN_TIDAK_COCOK, alasanTidakLayak: ALASAN_TIDAK_LAYAK, alasanTutup: ALASAN_TUTUP, statusData: LABEL_STATUS_DATA });
   fn.istilah.tanpaToken = true;
 
   /* Tebakan PIN dibatasi per alamat (audit putaran 2): 10 kali salah dalam 15 menit,
@@ -522,9 +529,12 @@ export function buatApi(q) {
     const peta = new Map();
     for (let i = 0; i < ids.length; i += 90) {
       const bagian = ids.slice(i, i + 90);
-      for (const x of await q.all(`SELECT id_pelaku, nama_mantri_penanggung_jawab m, tanggal_diterima_unit t, tanggal_dikunjungi k,
-          unit_penerima up, alasan_keluar x
-          FROM rujukan WHERE id_pelaku IN (${bagian.map(() => '?').join(',')}) ORDER BY rowid`, ...bagian))
+      /* tg: tanggal target dari pimpinan; ts: status penutupan (masukan Mantri, 12 Des 2026). */
+      for (const x of await q.all(`SELECT r.id_pelaku, r.id_rujukan, r.nama_mantri_penanggung_jawab m, r.tanggal_diterima_unit t,
+          r.tanggal_dikunjungi k, r.unit_penerima up, r.alasan_keluar x, tk.tanggal tg, pt.status ts
+          FROM rujukan r LEFT JOIN target_kunjungan tk ON tk.id_rujukan = r.id_rujukan
+          LEFT JOIN penutupan pt ON pt.id_pelaku = r.id_pelaku
+          WHERE r.id_pelaku IN (${bagian.map(() => '?').join(',')}) ORDER BY r.rowid`, ...bagian))
         peta.set(x.id_pelaku, x);
     }
     return peta;
@@ -540,11 +550,28 @@ export function buatApi(q) {
      "Terlambat" adalah bagian dari kelompok tugas: dihitung sejak tanggal penugasan.
      Distributor (L1) dipegang langsung kantor wilayah, jadi selalu dianggap sudah ada petugasnya. */
   const adaPetugas = (p, r) => p.lapisan === 'L1' || !!r?.m;
+  /* Siapa membagi tugas (mentoring 4): Kepala Unit usaha paling bawah di unitnya dan kios yang
+     diserahkan cabang ke unitnya; Pimpinan Cabang kios dan toko. Yang membagi juga yang mengesahkan
+     penutupan dan mengubah tanggal target. p harus sudah di dalam lingkup lapangan u. */
+  const bolehMembagi = (u, p, r) => u.peran === 'KEPALA_UNIT'
+    ? p.lapisan === 'L3' || (p.lapisan === 'L2' && r?.up === u.lingkup_unit)
+    : u.peran === 'CABANG' ? p.lapisan === 'L2' : false;
+  /* Jatuh tempo kunjungan (masukan Mantri, 12 Des 2026): tanggal target yang diisi pimpinan saat
+     menugaskan, atau tanggal ditugaskan ke orang + tenggat_kunjungan. Terlambat = hari ini sudah lewat
+     tanggal itu. Usulan tutup yang menunggu pengesahan tidak dihitung terlambat. */
+  const jatuhTempo = (r, a) => !r?.t ? null : r.tg || geserTanggal(r.t, a.tenggat_kunjungan);
   function golongkan(p, r, a) {
     if (p.sudah_dikunjungi) return { g: 'sudah', lewat: false };
     if (!adaPetugas(p, r)) return { g: 'tanpa', lewat: false };
-    return { g: 'tugas', lewat: !!(r?.t && !r.x && selisihHari(r.t) > a.tenggat_kunjungan) };
+    const jt = jatuhTempo(r, a);
+    return { g: 'tugas', lewat: !!(jt && !r.x && r.ts !== 'menunggu' && selisihHari(jt) > 0) };
   }
+  /* Bentuk SQL yang sama untuk layar yang menghitung terlambat langsung di basis data. Dipakai di
+     dalam SELECT ... FROM rujukan; satu parameter: tenggat_kunjungan. */
+  const SQL_LEWAT = `tanggal_diterima_unit IS NOT NULL AND alasan_keluar IS NULL
+    AND date('now') > COALESCE((SELECT tk.tanggal FROM target_kunjungan tk WHERE tk.id_rujukan = rujukan.id_rujukan),
+      date(tanggal_diterima_unit, '+' || ? || ' days'))
+    AND id_pelaku NOT IN (SELECT id_pelaku FROM penutupan WHERE status IN ('menunggu','disahkan'))`;
   function ringkasStatus(rows, kerja, nilai, a) {
     const kosong = () => ({ n: 0, casa: 0, pinjaman: 0, adaPotensi: 0 });
     const s = { total: rows.length, tanpa: { ...kosong(), keUnit: 0 }, tugas: { ...kosong(), lewat: 0 }, sudah: { ...kosong(), menunggu: 0 },
@@ -568,8 +595,11 @@ export function buatApi(q) {
      Kepala Unit: usaha paling bawah di unitnya + kios yang diserahkan cabang ke unitnya.
      Pimpinan Cabang: kios dan usaha paling bawah (distributor diurus kantor wilayah).
      Mantri dan RM Cabang: tugasnya sendiri. Peran lain: semua yang ia lihat. */
+  /* Calon nasabah yang penutupannya sudah disahkan keluar dari semua hitungan petugas lapangan. */
+  const idDitutup = async () => new Set((await q.all(`SELECT id_pelaku FROM penutupan WHERE status = 'disahkan'`)).map(x => x.id_pelaku));
   async function barisStatus(u) {
-    const rows = await barisLingkup(u);
+    const tutup = await idDitutup();
+    const rows = (await barisLingkup(u)).filter(p => !tutup.has(p.id_pelaku));
     if (u.peran === 'CABANG') return rows.filter(p => p.lapisan === 'L2' || p.lapisan === 'L3');
     if (u.peran === 'KEPALA_UNIT') {
       const kerja = await pengerjaUntuk(rows.map(p => p.id_pelaku));
@@ -641,7 +671,9 @@ export function buatApi(q) {
        tugasnya sendiri, Kepala Unit usaha paling bawah + kios yang diserahkan cabang, cabang kios
        dan usaha paling bawah. Usaha tanpa petugas tidak muncul di daftar Mantri. */
     const urus = opsi && opsi.peta ? null : new Set((await barisStatus(u)).map(p => p.id_pelaku));
-    const mentah = (await q.all(`SELECT * FROM pelaku WHERE ${syarat}`, ...prm)).filter(p => !urus || urus.has(p.id_pelaku));
+    const tutup = await idDitutup();
+    const mentah = (await q.all(`SELECT * FROM pelaku WHERE ${syarat}`, ...prm))
+      .filter(p => (!urus || urus.has(p.id_pelaku)) && !tutup.has(p.id_pelaku));
     const rantaiById = Object.fromEntries(semua.map(c => [c.id_rantai, c]));
     const rows = [];
     for (const c of semua) rows.push(...hitungSkor(mentah.filter(p => p.id_rantai === c.id_rantai), a));
@@ -662,9 +694,10 @@ export function buatApi(q) {
     const petugas = Object.fromEntries(mentah.map(p => [p.id_pelaku, kerja.get(p.id_pelaku)?.m || null]));   // rujukan terakhir yang berlaku
     /* Siapa boleh membagi (mentoring 4): Kepala Unit usaha paling bawah di unitnya dan kios yang
        diserahkan cabang ke unitnya; Pimpinan Cabang kios dan toko. */
-    const bolehBagi = (p) => u.peran === 'KEPALA_UNIT'
-      ? p.lapisan === 'L3' || (p.lapisan === 'L2' && kerja.get(p.id_pelaku)?.up === u.lingkup_unit)
-      : u.peran === 'CABANG' ? p.lapisan === 'L2' : false;
+    const bolehBagi = (p) => bolehMembagi(u, p, kerja.get(p.id_pelaku));
+    /* Usulan tutup yang belum diputus, atau yang baru ditolak, ditampilkan di kartunya. */
+    const tutupan = new Map((await q.all(`SELECT * FROM penutupan WHERE status IN ('menunggu','ditolak')
+      AND id_pelaku IN (${dalam})`, ...prm)).map(x => [x.id_pelaku, x]));
     const { tj } = await petaTanggungJawab();
     const nilai = new Map((await q.all(`SELECT * FROM penilaian WHERE id_pelaku IN (${dalam})`, ...prm)).map(x => [x.id_pelaku, x]));
 
@@ -696,17 +729,39 @@ export function buatApi(q) {
         penilaian: pn ? { layak: !!pn.layak, alasan: pn.alasan, status: pn.status, catatan: pn.catatan_pemutus,
           pemutus: tanpaContoh(pn.pemutus) } : null,
         cekUlang: pn && pn.status === 'cek_ulang' ? pn.catatan_pemutus : null,
+        /* Jatuh tempo (masukan Mantri): hanya untuk yang sudah ada petugasnya dan belum didatangi. */
+        ...(() => {
+          const r = kerja.get(p.id_pelaku);
+          const jt = !p.sudah_dikunjungi && adaPetugas(p, r) ? jatuhTempo(r, a) : null;
+          return { ditugaskan: jt ? r.t : null, jatuhTempo: jt, sisaHari: jt ? -selisihHari(jt) : null, targetPimpinan: jt ? !!r.tg : false };
+        })(),
+        penutupan: (() => {
+          const t = tutupan.get(p.id_pelaku);
+          return t ? { status: t.status, alasan: t.alasan, catatan: t.catatan, oleh: tanpaContoh(t.oleh), waktu: t.waktu,
+            pemutus: tanpaContoh(t.pemutus), catatanPemutus: t.catatan_pemutus } : null;
+        })(),
+        pengesahTutup: p.lapisan === 'L3' || String(kerja.get(p.id_pelaku)?.up || '').startsWith('Unit ') ? 'Kepala Unit' : 'Pimpinan Cabang',
       };
     });
     /* Yang diminta cek ulang pemutus paling atas, lalu yang belum didatangi; di antaranya yang terlambat
        dikunjungi paling dulu, lalu menurut skor. */
-    item.sort((x, y) => (!!y.cekUlang - !!x.cekUlang) || (x.sudah - y.sudah) || (y.lewat - x.lewat) || ((y.skor ?? -1) - (x.skor ?? -1)));
+    const usulTutup = (x) => x.penutupan?.status === 'menunggu';
+    item.sort((x, y) => (!!y.cekUlang - !!x.cekUlang) || (x.sudah - y.sudah) || (usulTutup(x) - usulTutup(y)) || (y.lewat - x.lewat) || ((y.skor ?? -1) - (x.skor ?? -1)));
     await catatJejak(u, 'Kunjungan saya', item.map(x => x.id));
 
     const belum = item.filter(x => !x.sudah), sudah = item.filter(x => x.sudah), lw = item.filter(x => x.lewat);
+    /* Yang sudah ditutup, untuk pimpinan yang bisa membukanya lagi. */
+    let ditutup = [];
+    if (['KEPALA_UNIT', 'CABANG'].includes(u.peran) && !(opsi && opsi.peta)) {
+      const tt = await q.all(`SELECT pt.*, p.nama_badan_usaha nama, p.lapisan, p.unit_bri_terdekat, p.kantor_penanganan FROM penutupan pt
+        JOIN pelaku p ON p.id_pelaku = pt.id_pelaku WHERE pt.status = 'disahkan' AND pt.id_pelaku IN (${dalam}) ORDER BY pt.waktu_putus DESC`, ...prm);
+      const kt = await pengerjaUntuk(tt.map(t => t.id_pelaku));
+      ditutup = tt.filter(t => bolehMembagi(u, t, kt.get(t.id_pelaku))).map(t => ({ id: t.id_pelaku, nama: t.nama, alasan: t.alasan,
+        catatan: t.catatan, oleh: tanpaContoh(t.oleh), pemutus: tanpaContoh(t.pemutus), waktu: t.waktu_putus }));
+    }
     const cek = item.filter(x => x.cekUlang).length;
     return {
-      item, tenggat: a.tenggat_kunjungan, alasanTidakCocok: ALASAN_TIDAK_COCOK, alasanTidakLayak: ALASAN_TIDAK_LAYAK,
+      item, ditutup, alasanTutup: ALASAN_TUTUP, tenggat: a.tenggat_kunjungan, alasanTidakCocok: ALASAN_TIDAK_COCOK, alasanTidakLayak: ALASAN_TIDAK_LAYAK,
       /* Yang boleh dibagi: Kepala Unit ke Mantri unitnya; Pimpinan Cabang ke RM Cabang atau ke salah satu
          unit di cabangnya, tidak langsung ke Mantri (keputusan Rafi, 10 Des 2026). */
       petugasUnit: u.peran === 'KEPALA_UNIT' ? await petugasUnit(u.lingkup_unit)
@@ -723,7 +778,7 @@ export function buatApi(q) {
          jadi kartu angka di sini hanya untuk petugas lapangan. */
       angka: ['KEPALA_UNIT', 'CABANG'].includes(u.peran) ? [] : [
         { nama: 'Belum didatangi', nilai: belum.length, satuan: `dari ${item.length} tugas Anda`, nada: 'perhatian' },
-        { nama: 'Terlambat dikunjungi', nilai: lw.length, satuan: `bagian dari yang belum didatangi, lebih dari ${a.tenggat_kunjungan} hari`, nada: 'bahaya' },
+        { nama: 'Terlambat dikunjungi', nilai: lw.length, satuan: 'bagian dari yang belum didatangi, sudah lewat tanggal paling lambat', nada: 'bahaya' },
         { nama: 'Sudah didatangi', nilai: sudah.length, satuan: `${sudah.filter(x => x.hasil === 'cocok').length} terbukti jaringan anchor`, nada: 'baik' },
       ],
     };
@@ -743,6 +798,7 @@ export function buatApi(q) {
       ? 'Belum ada petugas. Pimpinan Cabang perlu menugaskannya dulu.' : 'Belum ada petugas. Kepala Unit perlu menugaskannya dulu.');
     if (['MANTRI', 'RM_CABANG'].includes(u.peran) && r?.m !== u.nama)
       throw new Error(`Usaha ini ditugaskan ke ${tanpaContoh(r?.m) || 'petugas lain'}, bukan ke Anda`);
+    if (r?.ts === 'disahkan') throw new Error('Calon nasabah ini sudah ditutup dari daftar kunjungan. Minta atasan membukanya lagi bila perlu.');
     const sudah = isian.sudah === undefined ? !!p.sudah_dikunjungi : !!isian.sudah;
     /* Potensi CASA dan pinjaman (mentoring 4): boleh kosong, dalam rupiah. */
     const potensiBaru = 'potensiCasa' in isian || 'potensiPinjaman' in isian;
@@ -917,7 +973,7 @@ export function buatApi(q) {
        Kepala Unit      usaha paling bawah, dan kios yang diserahkan ke unitnya -> Mantri unit itu
      Disposisi selalu berakhir di nama orang. Tanggal penugasan ke orang menjadi awal hitungan
      terlambat dikunjungi. Untuk menyerahkan ke unit, petugas diisi "unit:<nama unit>". */
-  fn.tugaskan = async (u, id, petugas) => {
+  fn.tugaskan = async (u, id, petugas, target) => {
     if (!['KEPALA_UNIT', 'CABANG'].includes(u.peran)) throw new Error('Tugas kunjungan dibagi oleh Kepala Unit atau Pimpinan Cabang');
     const { syarat, prm } = await syaratLapangan(u);
     const p = await q.get(`SELECT * FROM pelaku WHERE id_pelaku = ? AND ${syarat}`, id, ...prm);
@@ -939,24 +995,124 @@ export function buatApi(q) {
     }
     const nama = keUnit ? null : petugas;
     const penerima = keUnit || (u.peran === 'KEPALA_UNIT' ? u.lingkup_unit : u.lingkup_cabang);
+    /* Tanggal paling lambat dikunjungi (masukan Mantri, 12 Des 2026): boleh diisi pimpinan, paling cepat
+       hari ini dan paling lama 60 hari lagi. Kosong = ikut tenggat bawaan di pengaturan. */
+    const tgl = nama && target ? String(target).slice(0, 10) : null;
+    if (tgl && (!/^\d{4}-\d{2}-\d{2}$/.test(tgl) || tgl < hariIni() || tgl > geserTanggal(hariIni(), 60)))
+      throw new Error('Tanggal paling lambat harus antara hari ini dan 60 hari lagi');
     let idr = r?.id_rujukan;
     if (r) {
-      /* Hitungan terlambat mulai saat sampai ke nama orang; diserahkan ke unit belum dihitung. */
+      /* Hitungan terlambat mulai saat sampai ke nama orang; diserahkan ke unit belum dihitung. Bila
+         dialihkan ke orang lain, hitungan diulang dari hari ini supaya petugas baru tidak menanggung
+         keterlambatan petugas sebelumnya (masukan Mantri, 12 Des 2026). */
       await q.run(`UPDATE rujukan SET nama_mantri_penanggung_jawab = ?, unit_penerima = ?,
-        tanggal_diterima_unit = CASE WHEN ? IS NULL THEN NULL WHEN nama_mantri_penanggung_jawab IS NULL OR tanggal_diterima_unit IS NULL THEN ?
-          ELSE tanggal_diterima_unit END WHERE id_rujukan = ?`, nama, penerima, nama, hariIni(), r.id_rujukan);
+        tanggal_diterima_unit = CASE WHEN ? IS NULL THEN NULL
+          WHEN nama_mantri_penanggung_jawab IS NULL OR tanggal_diterima_unit IS NULL OR nama_mantri_penanggung_jawab <> ? THEN ?
+          ELSE tanggal_diterima_unit END WHERE id_rujukan = ?`, nama, penerima, nama, nama, hariIni(), r.id_rujukan);
     } else {
       idr = 'R-T-' + String(acakToken()).replace(/-/g, '').slice(0, 10);
       await q.run(`INSERT INTO rujukan (id_rujukan,id_pelaku,unit_penerima,nama_mantri_penanggung_jawab,tanggal_dirujuk,tanggal_diterima_unit)
         VALUES (?,?,?,?,?,?)`, idr, id, penerima, nama, hariIni(), nama ? hariIni() : null);
     }
+    if (tgl) await q.run(`INSERT INTO target_kunjungan (id_rujukan, tanggal, oleh, waktu) VALUES (?,?,?,?)
+      ON CONFLICT(id_rujukan) DO UPDATE SET tanggal = excluded.tanggal, oleh = excluded.oleh, waktu = excluded.waktu`,
+      idr, tgl, u.nama, new Date().toISOString());
+    else await q.run('DELETE FROM target_kunjungan WHERE id_rujukan = ?', idr);
     /* Riwayat penugasan: siapa menugaskan, kapan, dari siapa ke siapa. */
-    const catatan = keUnit ? `diserahkan ke ${keUnit}, menunggu Kepala Unit menunjuk Mantri`
-      : r?.m && r.m !== nama ? `dialihkan dari ${tanpaContoh(r.m)} ke ${tanpaContoh(nama)}` : `ditugaskan ke ${tanpaContoh(nama)}`;
+    const catatan = (tgl ? `paling lambat ${tgl}; ` : '') + (keUnit ? `diserahkan ke ${keUnit}, menunggu Kepala Unit menunjuk Mantri`
+      : r?.m && r.m !== nama ? `dialihkan dari ${tanpaContoh(r.m)} ke ${tanpaContoh(nama)}` : `ditugaskan ke ${tanpaContoh(nama)}`);
     await q.run(`INSERT INTO riwayat_tahap (id_rujukan, dari, ke, waktu, oleh, catatan) VALUES (?,?,?,?,?,?)`,
       idr, r?.m ? 'ditugaskan' : null, keUnit ? 'diserahkan_unit' : 'ditugaskan', new Date().toISOString(), u.nama, catatan);
     await catatJejak(u, 'Kunjungan · bagi tugas', [id]);
-    return { id, petugas: nama, unit: keUnit };
+    return { id, petugas: nama, unit: keUnit, target: tgl };
+  };
+
+  /* ================= Masukan Mantri (12 Des 2026) =================
+     Di lapangan nasabah pindah, meninggal, atau usahanya tutup. Petugas yang ditugaskan bisa mengubah
+     alamat dan nama usaha, dan mengusulkan tutup dari daftar kunjungan beserta alasannya. Yang
+     mengesahkan adalah yang membagi tugas (Kepala Unit atau Pimpinan Cabang), supaya penutupan tidak
+     dipakai untuk menghapus tugas yang sulit didatangi. Pimpinan yang menutup langsung sah. */
+  async function usahaLapangan(u, id) {
+    if (!PELAKSANA.includes(u.peran)) throw new Error('Data usaha diubah oleh petugas cabang atau unit');
+    const { syarat, prm } = await syaratLapangan(u);
+    const p = await q.get(`SELECT * FROM pelaku WHERE id_pelaku = ? AND ${syarat}`, id, ...prm);
+    if (!p) throw new Error('Calon nasabah ini di luar wilayah Anda');
+    const r = (await pengerjaUntuk([id])).get(id);
+    const petugas = !!r?.m && r.m === u.nama;
+    return { p, r, petugas, pemutus: bolehMembagi(u, p, r) };
+  }
+  const catatData = (id, kolom, dari, ke, u, catatan = null) => q.run(
+    `INSERT INTO riwayat_data (id_pelaku, kolom, dari, ke, waktu, oleh, catatan) VALUES (?,?,?,?,?,?,?)`,
+    id, kolom, dari ?? null, ke ?? null, new Date().toISOString(), u.nama, catatan);
+
+  fn.ubahDataUsaha = async (u, id, isian = {}) => {
+    const { p, petugas, pemutus } = await usahaLapangan(u, id);
+    if (!petugas && !pemutus) throw new Error('Data usaha ini diubah oleh petugas yang ditugaskan atau atasannya');
+    const ubah = {};
+    if ('alamat' in isian) {
+      const v = teks(isian.alamat, 200);
+      if (v.length < 8) throw new Error('Tulis alamat lengkap: jalan, nomor, desa atau kelurahan');
+      if (v !== p.alamat) ubah.alamat = v;
+    }
+    if ('nama' in isian) {
+      const v = teks(isian.nama);
+      if (v.length < 3) throw new Error('Isi nama usaha');
+      if (v !== p.nama_badan_usaha) ubah.nama_badan_usaha = v;
+    }
+    if (!Object.keys(ubah).length) return { id, berubah: 0 };
+    for (const [k, v] of Object.entries(ubah)) {
+      await q.run(`UPDATE pelaku SET ${k} = ?, tanggal_pembaruan_data = ? WHERE id_pelaku = ?`, v, hariIni(), id);
+      await catatData(id, k === 'alamat' ? 'alamat' : 'nama', k === 'alamat' ? p.alamat : p.nama_badan_usaha, v, u);
+    }
+    await catatJejak(u, 'Kunjungan · ubah data usaha', [id]);
+    return { id, berubah: Object.keys(ubah).length };
+  };
+
+  fn.usulTutup = async (u, id, isian = {}) => {
+    const { petugas, pemutus } = await usahaLapangan(u, id);
+    if (!petugas && !pemutus) throw new Error('Penutupan diusulkan oleh petugas yang ditugaskan');
+    const alasan = alasanSah(isian.alasan, ALASAN_TUTUP);
+    const catatan = teks(isian.catatan, 300) || null;
+    const ada = await q.get('SELECT status FROM penutupan WHERE id_pelaku = ?', id);
+    if (ada?.status === 'disahkan') throw new Error('Calon nasabah ini sudah ditutup');
+    const sekarang = new Date().toISOString();
+    const status = pemutus ? 'disahkan' : 'menunggu';
+    await q.run(`INSERT INTO penutupan (id_pelaku, alasan, catatan, oleh, waktu, status, pemutus, waktu_putus, catatan_pemutus)
+      VALUES (?,?,?,?,?,?,?,?,NULL) ON CONFLICT(id_pelaku) DO UPDATE SET alasan = excluded.alasan, catatan = excluded.catatan,
+        oleh = excluded.oleh, waktu = excluded.waktu, status = excluded.status, pemutus = excluded.pemutus,
+        waktu_putus = excluded.waktu_putus, catatan_pemutus = NULL`,
+      id, alasan, catatan, u.nama, sekarang, status, pemutus ? u.nama : null, pemutus ? sekarang : null);
+    await catatData(id, 'penutupan', ada?.status || null, status, u, alasan + (catatan ? ' · ' + catatan : ''));
+    await catatJejak(u, 'Kunjungan · usul tutup', [id]);
+    return { id, status };
+  };
+
+  fn.putusTutup = async (u, id, setuju, catatan) => {
+    const { pemutus } = await usahaLapangan(u, id);
+    if (!pemutus) throw new Error('Penutupan disahkan oleh Kepala Unit atau Pimpinan Cabang yang membagi tugasnya');
+    const ada = await q.get('SELECT status FROM penutupan WHERE id_pelaku = ?', id);
+    if (ada?.status !== 'menunggu') throw new Error('Tidak ada usulan tutup yang menunggu untuk usaha ini');
+    const cat = teks(catatan, 300);
+    if (!setuju && cat.length < 10) throw new Error('Tulis alasan menolak supaya petugas tahu langkah berikutnya');
+    const status = setuju ? 'disahkan' : 'ditolak';
+    await q.run(`UPDATE penutupan SET status = ?, pemutus = ?, waktu_putus = ?, catatan_pemutus = ? WHERE id_pelaku = ?`,
+      status, u.nama, new Date().toISOString(), cat || null, id);
+    await catatData(id, 'penutupan', 'menunggu', status, u, cat || null);
+    await catatJejak(u, 'Kunjungan · putus tutup', [id]);
+    return { id, status };
+  };
+
+  /* Membuka lagi: pimpinan untuk yang sudah ditutup, atau pengusul membatalkan usulannya sendiri. */
+  fn.bukaTutup = async (u, id) => {
+    const { pemutus } = await usahaLapangan(u, id);
+    const ada = await q.get('SELECT status, oleh FROM penutupan WHERE id_pelaku = ?', id);
+    if (!ada || !['menunggu', 'disahkan'].includes(ada.status)) throw new Error('Usaha ini tidak sedang ditutup');
+    if (!pemutus && !(ada.status === 'menunggu' && ada.oleh === u.nama))
+      throw new Error('Yang membuka lagi adalah Kepala Unit atau Pimpinan Cabang');
+    await q.run(`UPDATE penutupan SET status = 'dibuka', pemutus = ?, waktu_putus = ? WHERE id_pelaku = ?`, u.nama, new Date().toISOString(), id);
+    await catatData(id, 'penutupan', ada.status, 'dibuka', u);
+    await catatJejak(u, 'Kunjungan · buka lagi', [id]);
+    return { id, status: 'dibuka' };
   };
 
   /* ================= Tambah data (keputusan Rafi, 17 Nov 2026) =================
@@ -1261,15 +1417,27 @@ export function buatApi(q) {
 
   /* Menandai titik usaha dengan GPS HP saat berada di tempat (keputusan Rafi, 17 Nov 2026).
      Menggantikan titik perkiraan. Hanya koordinat yang disimpan, tanpa riwayat perjalanan. */
-  fn.simpanLokasi = async (u, id, gps) => {
+  /* Koordinat yang ditempel dari Google Maps (masukan Mantri, 12 Des 2026): untuk mengoreksi titik tanpa
+     harus berdiri di tempat. Disimpan sebagai 'manual', dibedakan dari 'gps'. Titik GPS dianggap paling
+     tepat, jadi hanya ditimpa titik manual bila petugas menegaskannya (opsi.timpaGps). */
+  fn.simpanLokasi = async (u, id, gps, opsi = {}) => {
     if (!PELAKSANA.includes(u.peran)) throw new Error('Lokasi usaha ditandai oleh Mantri atau Kepala Unit di tempat');
     const { syarat, prm } = await syaratLapangan(u);
-    if (!(await q.get(`SELECT 1 x FROM pelaku WHERE id_pelaku = ? AND ${syarat}`, id, ...prm)))
-      throw new Error('Calon nasabah ini di luar wilayah Anda');
-    const t = periksaGps(gps);
-    await q.run(`UPDATE pelaku SET lat = ?, lng = ?, lokasi = 'gps' WHERE id_pelaku = ?`, t.lat, t.lng, id);
+    const p = await q.get(`SELECT lat, lng, lokasi FROM pelaku WHERE id_pelaku = ? AND ${syarat}`, id, ...prm);
+    if (!p) throw new Error('Calon nasabah ini di luar wilayah Anda');
+    const manual = !!opsi.manual;
+    let t;
+    if (manual) {
+      const lat = Number(gps?.lat), lng = Number(gps?.lng);
+      if (!dalamIndonesia(lat, lng)) throw new Error('Koordinat di luar Indonesia. Periksa urutannya: angka pertama lintang (mis. -6,3), kedua bujur (mis. 107,3).');
+      if (p.lokasi === 'gps' && !opsi.timpaGps) throw new Error('Titik ini sudah ditandai dengan GPS di tempat. Tegaskan dulu bila ingin menggantinya.');
+      t = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) };
+    } else t = periksaGps(gps);
+    const jenis = manual ? 'manual' : 'gps';
+    await q.run(`UPDATE pelaku SET lat = ?, lng = ?, lokasi = ? WHERE id_pelaku = ?`, t.lat, t.lng, jenis, id);
+    await catatData(id, 'titik', p.lat != null ? `${p.lat},${p.lng} (${p.lokasi || 'perkiraan'})` : null, `${t.lat},${t.lng} (${jenis})`, u);
     await catatJejak(u, 'Kunjungan · tandai lokasi', [id]);
-    return t;
+    return { ...t, lokasi: jenis };
   };
 
   /* ---------- Admin: unit BRI dan petugas ---------- */
@@ -1826,8 +1994,7 @@ export function buatApi(q) {
        melewati tenggat kunjungan di tabel pengaturan (usulan tim, belum dikalibrasi). */
     const lewat = new Set((await q.all(`SELECT DISTINCT id_pelaku FROM rujukan
       WHERE id_pelaku IN (SELECT id_pelaku FROM pelaku WHERE ${syarat} AND sudah_dikunjungi = 0)
-        AND tanggal_diterima_unit IS NOT NULL AND alasan_keluar IS NULL
-        AND julianday(date('now')) - julianday(tanggal_diterima_unit) > ?`, ...prm, a.tenggat_kunjungan))
+        AND ${SQL_LEWAT}`, ...prm, a.tenggat_kunjungan))
       .map(x => x.id_pelaku));
 
     const sudah = rows.filter(p => p.sudah_dikunjungi);
@@ -2163,8 +2330,7 @@ export function buatApi(q) {
        dan kantor mana yang tertinggal (terlambat dikunjungi kunjungan). */
     const lewatSet = new Set((await q.all(`SELECT DISTINCT id_pelaku FROM rujukan
       WHERE id_pelaku IN (SELECT id_pelaku FROM pelaku WHERE id_pelaku IN (${L.sql}) AND sudah_dikunjungi = 0)
-        AND tanggal_diterima_unit IS NOT NULL AND alasan_keluar IS NULL
-        AND julianday(date('now')) - julianday(tanggal_diterima_unit) > ?`, ...L.params, a.tenggat_kunjungan)).map(x => x.id_pelaku));
+        AND ${SQL_LEWAT}`, ...L.params, a.tenggat_kunjungan)).map(x => x.id_pelaku));
     const perKantor = Object.values(rows.reduce((m, p) => {
       const k = p.kantor_penanganan || 'belum ditentukan';
       m[k] ||= { kantor: k, jumlah: 0, utama: 0, belum_dikunjungi: 0, lewat: 0, volume_ton: 0, nilai_rp: 0 };

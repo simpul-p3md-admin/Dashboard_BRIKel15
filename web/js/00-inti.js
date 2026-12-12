@@ -61,8 +61,34 @@ const LEGENDA_LABEL = '';
 
 /* Petunjuk arah ke lokasi usaha lewat aplikasi peta di HP (usul audit putaran 2).
    Hanya koordinat yang dikirim, tanpa nama usaha. */
-const tombolArah = (lat, lng) => `<a class="btn sec arah" target="_blank" rel="noopener"
-  href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((+lat).toFixed(5) + ',' + (+lng).toFixed(5))}">Petunjuk arah</a>`;
+const tombolArah = (lat, lng, lokasi) => `<a class="btn sec arah" target="_blank" rel="noopener"
+  href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((+lat).toFixed(5) + ',' + (+lng).toFixed(5))}">Petunjuk arah</a>
+  ${titikPerkiraan(lokasi) ? '<p class="arah-perkiraan">Titik masih perkiraan, belum dicek di tempat. Arah bisa meleset.</p>' : ''}`;
+/* Titik dari daftar anchor diacak di dalam kecamatannya sampai petugas menandainya (masukan Mantri, 12 Des 2026). */
+const titikPerkiraan = (lokasi) => lokasi !== 'gps' && lokasi !== 'manual';
+
+/* Jatuh tempo kunjungan (masukan Mantri, 12 Des 2026). Server mengirim jatuhTempo dan sisaHari. */
+const tglHari = (t) => new Date(t + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
+function teksTempo(x) {
+  if (x.sudah || !x.petugas) return '';
+  if (!x.jatuhTempo) return 'Tanggal penugasan belum tercatat';
+  if (x.penutupan && x.penutupan.status === 'menunggu') return '';   // catatanTutup() sudah menyebutnya
+  if (x.sisaHari < 0) return `Terlambat ${-x.sisaHari} hari · jatuh tempo ${tglHari(x.jatuhTempo)}`;
+  if (x.sisaHari === 0) return 'Jatuh tempo hari ini';
+  return `Kunjungi paling lambat ${tglHari(x.jatuhTempo)}`;
+}
+/* Garis waktu kecil di lembar kunjungan: ditugaskan, lalu paling lambat. */
+function garisTempo(x) {
+  if (x.sudah || !x.jatuhTempo) return '';
+  const ditahan = x.penutupan && x.penutupan.status === 'menunggu';
+  const lewat = !ditahan && x.sisaHari < 0;
+  return `<ol class="lk-tempo${lewat ? ' lewat' : ''}" aria-label="Jatuh tempo kunjungan">
+    <li><b>Ditugaskan</b><span>${E(tglHari(x.ditugaskan))}</span></li>
+    <li><b>Paling lambat</b><span>${E(tglHari(x.jatuhTempo))}${x.targetPimpinan ? ' · ditetapkan atasan' : ''}</span></li>
+    <li class="kini"><b>${ditahan ? 'Ditahan' : lewat ? 'Terlambat' : 'Sisa waktu'}</b><span>${ditahan ? 'menunggu putusan tutup'
+      : lewat ? -x.sisaHari + ' hari' : x.sisaHari === 0 ? 'hari ini' : x.sisaHari + ' hari lagi'}</span></li>
+  </ol>`;
+}
 
 /* "Cara membaca layar ini": tiga kalimat untuk orang yang baru pertama membuka.
    Terbuka sendiri pada kunjungan pertama ke layar itu, setelah itu terlipat. */
@@ -94,7 +120,9 @@ const ISTILAH = [
   ['Potensi CASA dan pinjaman', 'Perkiraan simpanan (CASA) dan pinjaman yang bisa diraih dari satu usaha, dalam rupiah. Boleh kosong. Diisi yang menugaskan, RM Corporate Banking dari data anchor, atau petugas sesudah berkunjung.'],
   ['Catatan tim Risk', 'Tanda hati-hati pada satu nasabah, misalnya kualitas kredit memburuk, masuk DPK atau KL, indikasi fraud, atau percaloan. Hanya tim Risk yang menulisnya, dari data nasabah akhir bulan.'],
   ['Layak didahulukan', 'Calon nasabah yang belanjanya besar, rutin, dan usahanya sudah lama, dibandingkan usaha sejenis.'],
-  ['Terlambat dikunjungi', 'Sudah ditugaskan ke nama orang tetapi belum didatangi lebih dari batas hari kunjungan (sekarang 10 hari, usulan tim). Bagian dari kelompok "ada petugas, belum didatangi".'],
+  ['Terlambat dikunjungi', 'Sudah ditugaskan ke nama orang tetapi belum didatangi sampai lewat tanggal paling lambat. Tanggalnya tertulis di setiap kartu: tanggal ditugaskan ditambah batas hari kunjungan (bawaannya 10 hari, usulan tim), atau tanggal yang ditetapkan Kepala Unit atau Pimpinan Cabang saat menugaskan. Bila tugas dialihkan ke petugas lain, hitungannya mulai lagi dari hari itu. Bukan target jumlah kunjungan per hari.'],
+  ['Ditutup dari daftar', 'Calon nasabah yang tidak bisa dikunjungi lagi, misalnya pindah ke luar wilayah, pemiliknya meninggal, atau usahanya tutup. Petugas mengusulkan dengan alasan, atasan yang membagi tugas mengesahkan. Selama menunggu tidak dihitung terlambat. Bisa dibuka lagi oleh atasan.'],
+  ['Titik perkiraan, GPS, koordinat tempelan', 'Titik usaha dari daftar anchor mula-mula diacak di dalam kecamatannya, jadi belum tentu tepat. Petugas memperbaikinya dengan GPS saat di tempat, atau menempel koordinat dari Google Maps. Alamat tertulis tidak dipakai untuk menentukan titik.'],
   ['Cocok / tidak cocok', 'Hasil pengecekan di lapangan: apakah usaha itu benar bagian jaringan resmi anchor yang disebutkan.'],
   ['Layak / tidak layak', 'Penilaian petugas sesudah berkunjung: apakah usaha itu layak dibiayai. Pemutus memeriksa silang, lalu mengesahkan, meminta cek ulang, atau mengubahnya.'],
   ['Telat bayar', 'Berapa hari usaha itu terlambat membayar pinjamannya, dari laporan berkala yang diunggah pengelola risiko.'],
@@ -195,7 +223,7 @@ function htmlStatus(r) {
       <div class="tanpa"><small>Belum ada petugas</small><b>${angka(s.tanpa.n)}</b>${pot(s.tanpa)}
         <span>${s.tanpa.n ? (s.tanpa.keUnit ? (S.saya.peran === 'KEPALA_UNIT' ? `${angka(s.tanpa.keUnit)} kios diserahkan cabang ke unit Anda` : `${angka(s.tanpa.keUnit)} sudah di unit, menunggu Kepala Unit`) : 'harus ditugaskan ke nama orang') : 'semua sudah ada petugasnya'}</span></div>
       <div class="tugas"><small>Ada petugas, belum didatangi</small><b>${angka(s.tugas.n)}</b>${pot(s.tugas)}
-        <span>${s.tugas.lewat ? `<em class="st-lewat">${angka(s.tugas.lewat)} di antaranya terlambat</em> (lebih dari ${s.tenggat} hari sejak ditugaskan)` : `tidak ada yang lewat ${s.tenggat} hari`}</span></div>
+        <span>${s.tugas.lewat ? `<em class="st-lewat">${angka(s.tugas.lewat)} di antaranya terlambat</em> (lewat tanggal paling lambat: ${s.tenggat} hari sejak ditugaskan, atau tanggal yang Anda tetapkan)` : 'tidak ada yang lewat tanggal paling lambat'}</span></div>
       <div class="sudah"><small>Sudah didatangi</small><b>${angka(s.sudah.n)}</b>${pot(s.sudah)}
         <span>${s.sudah.menunggu ? `${angka(s.sudah.menunggu)} penilaian menunggu diputus` : 'tidak ada yang menunggu putusan'}</span></div>
     </div>

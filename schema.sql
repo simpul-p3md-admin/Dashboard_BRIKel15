@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS pelaku (
   sudah_dikunjungi INTEGER NOT NULL DEFAULT 0,
   -- Asal baris dan ketepatan titiknya (fitur tambah data, 17 Nov 2026).
   --   sumber_masuk : NULL = data contoh, 'daftar_anchor' = unggahan RM CB, 'temuan_lapangan' = Mantri
-  --   lokasi       : NULL = titik contoh, 'perkiraan' = diacak di dalam kabupaten, 'gps' = ditandai di tempat
+  --   lokasi       : NULL = titik contoh, 'perkiraan' = diacak di dalam kabupaten, 'gps' = ditandai di tempat,
+  --                  'manual' = koordinat yang ditempel petugas dari Google Maps (masukan Mantri, 12 Des 2026)
   sumber_masuk TEXT, lokasi TEXT, dimasukkan_oleh TEXT, dimasukkan TEXT,
   -- Wilayah kerja (mentoring 17 Nov 2026): kecamatan menentukan unit pemiliknya.
   kecamatan TEXT,
@@ -243,3 +244,31 @@ CREATE TABLE IF NOT EXISTS pengaturan (
   kunci TEXT PRIMARY KEY, nilai TEXT NOT NULL, label TEXT NOT NULL,
   kelompok TEXT NOT NULL, satuan TEXT, catatan TEXT
 );
+
+-- Masukan Mantri (12 Des 2026). Tiga tabel baru, tanpa mengubah tabel lama, supaya schema.sql bisa
+-- dijalankan ulang di basis data yang sudah berisi tanpa menghapus data.
+
+-- Tanggal paling lambat dikunjungi yang diisi Kepala Unit atau Pimpinan Cabang saat menugaskan.
+-- Tanpa baris di sini, jatuh tempo = tanggal ditugaskan ke orang + tenggat_kunjungan di pengaturan.
+CREATE TABLE IF NOT EXISTS target_kunjungan (
+  id_rujukan TEXT PRIMARY KEY REFERENCES rujukan(id_rujukan),
+  tanggal TEXT NOT NULL, oleh TEXT NOT NULL, waktu TEXT NOT NULL
+);
+
+-- Calon nasabah yang tidak bisa dikunjungi lagi (pindah ke luar wilayah, meninggal, usaha tutup).
+-- Petugas mengusulkan, Kepala Unit atau Pimpinan Cabang mengesahkan. Selama menunggu, tidak dihitung
+-- terlambat; sesudah disahkan, keluar dari daftar kunjungan dan peta wilayah. Bisa dibuka lagi.
+CREATE TABLE IF NOT EXISTS penutupan (
+  id_pelaku TEXT PRIMARY KEY REFERENCES pelaku(id_pelaku),
+  alasan TEXT NOT NULL, catatan TEXT, oleh TEXT NOT NULL, waktu TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('menunggu','disahkan','ditolak','dibuka')),
+  pemutus TEXT, waktu_putus TEXT, catatan_pemutus TEXT
+);
+
+-- Riwayat perubahan data usaha dari lapangan: alamat, nama, titik lokasi, penutupan.
+CREATE TABLE IF NOT EXISTS riwayat_data (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id_pelaku TEXT NOT NULL REFERENCES pelaku(id_pelaku),
+  kolom TEXT NOT NULL, dari TEXT, ke TEXT, waktu TEXT NOT NULL, oleh TEXT NOT NULL, catatan TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_riwayat_data_pelaku ON riwayat_data(id_pelaku);
