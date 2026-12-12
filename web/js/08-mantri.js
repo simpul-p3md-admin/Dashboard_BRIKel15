@@ -111,7 +111,6 @@ function kartuKunjunganBank(x, i) {
     ${catatanTutup(x)}
     ${teksTempo(x) ? `<span class="bk-tempo${x.lewat ? ' lewat' : ''}">${ikonB('jam')}${E(teksTempo(x))}</span>` : ''}
     ${x.sudah ? '' : `<div class="bk-alasan"><b>Kenapa didahulukan</b>${E(x.alasan)}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}</div>`}
-    ${x.lat && titikPerkiraan(x.lokasi) ? '<p class="arah-perkiraan">Titik masih perkiraan. Arah bisa meleset.</p>' : ''}
     <div class="bk-aksi">
       ${x.lat ? `<a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((+x.lat).toFixed(5) + ',' + (+x.lng).toFixed(5))}">${ikonB('arah')}Arah</a>` : ''}
       <button type="button" class="btn ${x.sudah && !x.cekUlang ? 'sec' : 'pri'}" data-k="${E(x.id)}">${x.sudah ? (x.cekUlang ? 'Cek ulang' : 'Lihat atau ubah') : 'Isi kunjungan'}</button>
