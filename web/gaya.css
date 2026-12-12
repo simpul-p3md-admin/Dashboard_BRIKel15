@@ -36,7 +36,10 @@ a{color:var(--aksen)}
 .lgn-tanda{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.12);color:#dbe3f2;font-size:12px}
 .lgn-bawah{position:absolute;left:26px;right:26px;bottom:26px;color:#fff;z-index:2}
 .lgn-bawah h1{font-size:26px;font-weight:600;line-height:1.25;letter-spacing:-.02em;margin:0}
-.lgn-kanan{display:flex;flex-direction:column;justify-content:center;padding:0 72px;overflow:auto}
+/* Isi kanan ditengahkan lewat margin auto, bukan justify-content:center: kalau sembilan peran lebih tinggi
+   dari layar, bagian atasnya tetap bisa digulir (review Rafi 12 Des 2026). */
+.lgn-kanan{display:flex;flex-direction:column;padding:32px 72px;overflow-y:auto;min-height:0}
+.lgn-kanan>*{flex-shrink:0} .lgn-kanan>:first-child{margin-top:auto} .lgn-kanan>:last-child{margin-bottom:auto}
 .lgn-kanan h2{font-size:26px;font-weight:600;letter-spacing:-.025em;color:var(--ink);margin:0}
 .lgn-ket{color:var(--redup);font-size:13px;margin:7px 0 28px}
 .lgn-lb{display:block;font-size:12px;font-weight:500;color:var(--ink);margin-bottom:7px}
@@ -519,6 +522,8 @@ label.lb{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:10
 .lk-pot-baris label span{display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--teks)}
 .lk-pot-baris input{width:100%;min-height:44px;border:1px solid var(--garis);border-radius:8px;padding:0 10px;font-size:15px;text-align:right}
 #lkPot>.btn{margin-top:8px}
+/* Pembeda JARI dan BRISPOT untuk Mantri (mentoring 4, 9 Des 2026) */
+.bk-brispot{margin:4px 16px 12px;font-size:13.5px;color:var(--redup);line-height:1.45}
 /* Catat risiko satu nasabah (tim Risk) */
 .rk-lb{display:block;font-size:13px;font-weight:600;color:var(--ink);margin:10px 0 4px}
 .rk-in{width:100%;max-width:460px;min-height:44px;border:1px solid var(--garis);border-radius:8px;padding:0 10px;font-size:14.5px}
