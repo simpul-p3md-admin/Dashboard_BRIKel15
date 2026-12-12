@@ -68,6 +68,7 @@ async function layar_beranda() {
       <button type="button" data-bk="tambah"><span class="bk-kotak">${ikonB('tambah')}</span>Tambah usaha</button>
       <button type="button" data-bk="istilah"><span class="bk-kotak">${ikonB('istilah')}</span>Istilah</button>
     </nav>
+    <p class="bk-brispot">JARI berisi daftar calon nasabah dari jaringan anchor. Pengajuan pinjaman tetap lewat BRISPOT seperti biasa.</p>
     <div class="bk-bagian">
       <div class="bk-bagian-jd"><h2>Kerjakan dulu</h2><button type="button" class="tautan" data-bk="kunjungan">Lihat semua</button></div>
       ${tugas.length ? tugas.map(x => {

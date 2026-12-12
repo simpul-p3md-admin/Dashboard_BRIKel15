@@ -82,6 +82,7 @@ function caraBaca(id, kalimat) {
 
 /* Istilah yang dipakai di aplikasi, dijelaskan untuk orang yang belum tahu. */
 const ISTILAH = [
+  ['JARI (Jembatan Rantai Nilai BRI)', 'Daftar calon nasabah dari jaringan anchor beserta pengawalan kunjungannya. JARI tidak tersambung ke BRISPOT dan tidak menggantikannya: pengajuan dan putusan pinjaman tetap di BRISPOT. JARI hanya memastikan calon nasabah dari anchor sampai ke petugas yang tepat dan didatangi.'],
   ['Anchor', 'Perusahaan besar di puncak rantai, misalnya Pupuk Kujang atau Wings. Di prototype ini nama anchor hanya ilustrasi, bukan pernyataan bahwa perusahaan itu nasabah BRI.'],
   ['Rantai', 'Satu anchor beserta seluruh jaringan penjualnya sampai ke usaha kecil paling bawah.'],
   ['Distributor, kios, warung, apotek', 'Tingkatan di dalam rantai. Sebutannya ikut sektornya: semen punya toko bangunan, farmasi punya apotek.'],
@@ -89,9 +90,11 @@ const ISTILAH = [
   ['Calon nasabah', 'Usaha di dalam rantai yang belum tentu sudah menjadi nasabah BRI. Merekalah yang didatangi.'],
   ['Mengerjakan, mengawasi, memutus', 'Tiga nama di setiap calon nasabah. Usaha paling bawah dikerjakan Mantri, diawasi dan diputus Kepala Unit. Kios dan toko dikerjakan RM cabang, diawasi dan diputus Pimpinan Cabang. Distributor dikerjakan RM kantor wilayah.'],
   ['Belum ada petugas', 'Calon nasabah yang belum ditugaskan ke nama orang. Harus dibagi supaya tidak ada yang menggantung.'],
-  ['Potensi', 'Nilai belanja usaha itu ke anchor per bulan. Klaim dari lapangan baru dihitung sesudah diverifikasi tim di atas.'],
+  ['Potensi belanja', 'Nilai belanja usaha itu ke anchor per bulan. Klaim dari lapangan baru dihitung sesudah diverifikasi tim di atas.'],
+  ['Potensi CASA dan pinjaman', 'Perkiraan simpanan (CASA) dan pinjaman yang bisa diraih dari satu usaha, dalam rupiah. Boleh kosong. Diisi yang menugaskan, RM Corporate Banking dari data anchor, atau petugas sesudah berkunjung.'],
+  ['Catatan tim Risk', 'Tanda hati-hati pada satu nasabah, misalnya kualitas kredit memburuk, masuk DPK atau KL, indikasi fraud, atau percaloan. Hanya tim Risk yang menulisnya, dari data nasabah akhir bulan.'],
   ['Layak didahulukan', 'Calon nasabah yang belanjanya besar, rutin, dan usahanya sudah lama, dibandingkan usaha sejenis.'],
-  ['Terlambat dikunjungi', 'Sudah diterima kantor yang menangani tetapi belum didatangi lebih dari batas hari kunjungan (sekarang 10 hari, usulan tim).'],
+  ['Terlambat dikunjungi', 'Sudah ditugaskan ke nama orang tetapi belum didatangi lebih dari batas hari kunjungan (sekarang 10 hari, usulan tim). Bagian dari kelompok "ada petugas, belum didatangi".'],
   ['Cocok / tidak cocok', 'Hasil pengecekan di lapangan: apakah usaha itu benar bagian jaringan resmi anchor yang disebutkan.'],
   ['Layak / tidak layak', 'Penilaian petugas sesudah berkunjung: apakah usaha itu layak dibiayai. Pemutus memeriksa silang, lalu mengesahkan, meminta cek ulang, atau mengubahnya.'],
   ['Telat bayar', 'Berapa hari usaha itu terlambat membayar pinjamannya, dari laporan berkala yang diunggah pengelola risiko.'],
