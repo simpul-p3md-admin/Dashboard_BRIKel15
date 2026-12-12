@@ -32,16 +32,18 @@ function sapaan() {
 
 /* Urutan "Kerjakan dulu" sama dengan daftar kunjungan: server sudah mengurutkan dari yang
    diminta cek ulang, lalu yang terlambat dikunjungi. */
-const tugasPertama = (d) => d.item.filter(x => x.cekUlang || !x.sudah).slice(0, 3);
+const tugasPertama = (d) => d.item.filter(x => x.cekUlang || (!x.sudah && !(x.penutupan && x.penutupan.status === 'menunggu'))).slice(0, 3);
 
 async function layar_beranda() {
   const d = await api('kunjunganSaya');
   S.petugasUnit = d.petugasUnit || null;
   S.unitCabang = d.unitCabang || null;
+  S.tenggat = d.tenggat; S.alasanTutup = d.alasanTutup;
   const belum = d.item.filter(x => !x.sudah).length;
   const tugas = tugasPertama(d);
   const ikonTugas = (x) => x.cekUlang ? ['kuning', 'ulang'] : x.lewat ? ['merah', 'jam'] : ['biru', 'pin'];
-  const ketTugas = (x) => x.cekUlang ? 'Diminta cek ulang: ' + x.cekUlang : x.lewat ? 'Terlambat dikunjungi' : x.alasan;
+  /* Baris di Beranda pendek: cukup jumlah hari terlambat; tanggalnya ada di kartu kunjungan. */
+  const ketTugas = (x) => x.cekUlang ? 'Diminta cek ulang: ' + x.cekUlang : x.lewat ? `Terlambat ${-x.sisaHari} hari` : teksTempo(x) || x.alasan;
 
   $('#isi').innerHTML = `<section class="tab bk-beranda">
     <div class="bk-kepala">
@@ -106,7 +108,9 @@ function kartuKunjunganBank(x, i) {
       <span class="kj-st">${chipHasil(x)}</span>
     </button>
     ${x.cekUlang ? `<span class="kj-cek">Diminta cek ulang: ${E(x.cekUlang)}</span>` : ''}
-    ${x.sudah ? '' : `<div class="bk-alasan"><b>Kenapa didahulukan</b>${E(x.alasan)}${x.lewat ? ' · sudah terlambat dikunjungi' : ''}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}</div>`}
+    ${catatanTutup(x)}
+    ${teksTempo(x) ? `<span class="bk-tempo${x.lewat ? ' lewat' : ''}">${ikonB('jam')}${E(teksTempo(x))}</span>` : ''}
+    ${x.sudah ? '' : `<div class="bk-alasan"><b>Kenapa didahulukan</b>${E(x.alasan)}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}</div>`}
     <div class="bk-aksi">
       ${x.lat ? `<a class="btn sec" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((+x.lat).toFixed(5) + ',' + (+x.lng).toFixed(5))}">${ikonB('arah')}Arah</a>` : ''}
       <button type="button" class="btn ${x.sudah && !x.cekUlang ? 'sec' : 'pri'}" data-k="${E(x.id)}">${x.sudah ? (x.cekUlang ? 'Cek ulang' : 'Lihat atau ubah') : 'Isi kunjungan'}</button>
@@ -145,15 +149,17 @@ async function wizardKunjungan(x, setelah) {
         ${opsi('data-s', '1', 'Sudah didatangi', 'Saya sedang atau sudah di tempat usaha', st.sudah)}
         ${opsi('data-s', '0', 'Belum', x.sudah ? 'Kembalikan ke daftar belum didatangi' : 'Simpan nanti setelah datang', !st.sudah, 'netral')}
       </div>
-      <div class="wz-blok"><div id="wzLokasi"></div>${x.lat ? tombolArah(x.lat, x.lng) : ''}</div>
-      <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}${x.lewat ? ' · sudah terlambat dikunjungi' : ''}</span></div>
+      ${garisTempo(x)}
+      <div class="wz-blok"><div id="wzLokasi"></div>${x.lat ? tombolArah(x.lat, x.lng, x.lokasi) : ''}</div>
+      <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}</span></div>
       ${x.waspada ? '<div class="info warn" style="margin-top:8px">Ada catatan dari tim Risk untuk usaha ini: perlu hati-hati.</div>' : ''}
       <details class="lk-rinci"><summary>Rincian usaha</summary>
         ${tigaNama({ pengerja: x.petugas, pengawas: x.pengawas, pemutus: x.pemutus })}
         <div class="kv"><span class="k">Lama usaha</span><span class="v">${x.lamaUsaha ?? '—'} tahun</span></div>
         <div class="kv"><span class="k">Belanja ke ${E(x.rantaiNama)}</span><span class="v">${angka(x.frekuensi, 0)} kali sebulan · ${angka(x.volume, 1)} ${E(x.satuan || '')}</span></div>
         <button class="btn sec sm" type="button" id="wzKartu" style="margin-top:8px">Buka kartu lengkap</button>
-      </details>`;
+      </details>
+      <button type="button" class="tautan lk-ubah" id="wzUbah">Pindah, tutup, atau datanya salah? Ubah data usaha</button>`;
     if (id === 'foto') {
       const isi = st.foto
         ? `<div class="hk-foto"><img src="${st.foto}" alt="Foto bukti"><div><b>Foto siap disimpan</b>
@@ -271,6 +277,8 @@ async function wizardKunjungan(x, setelah) {
     for (const b of w.querySelectorAll('[data-al]')) b.onclick = () => { ketik(); st.alasanLayak = b.dataset.al; gambar(); };
     const lok = w.querySelector('#wzLokasi');
     if (lok) blokLokasi(lok, x);
+    const ubah = w.querySelector('#wzUbah');
+    if (ubah) ubah.onclick = () => { tutup(); lembarUbahData(x, setelah); };
     const kartu = w.querySelector('#wzKartu');
     if (kartu) kartu.onclick = () => { tutup(); bukaPelakuLintas(x.id, x.rantai); };
     const berkas = w.querySelector('[data-berkas]');

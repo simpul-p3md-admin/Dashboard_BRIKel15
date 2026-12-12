@@ -699,6 +699,102 @@ console.log('\nMentoring 4 (9 Des 2026): status tanpa irisan, penugasan bertingk
   cek('tim Risk mencabut catatannya', cb.ok && !(await panggil(token.RISK, 'risiko')).hasil.daftarPantau.some(p => p.id === baru.id));
 }
 
+console.log('\n23. Masukan Mantri (12 Des 2026): jatuh tempo, tutup dari daftar, ubah alamat, koreksi titik');
+{
+  const hari = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const KU = token.KEPALA_UNIT, M = token.MANTRI, MANTRI = 'Pengguna Mantri (contoh)';
+  const ku = (await panggil(KU, 'kunjunganSaya')).hasil;
+  const milikM = ku.item.filter(x => x.lapisan === 'L3' && x.bolehBagi && !x.sudah && x.petugas === MANTRI);
+
+  /* Jatuh tempo tampil sebagai tanggal, dan cocok dengan label terlambat. */
+  const m0 = (await panggil(M, 'kunjunganSaya')).hasil;
+  const bertugas = m0.item.filter(x => !x.sudah);
+  /* Sebagian rujukan di data contoh tidak punya tanggal penugasan; tombol Tugaskan selalu mencatatnya. */
+  cek('tugas yang punya tanggal penugasan punya tanggal jatuh tempo',
+    bertugas.some(x => x.jatuhTempo) && bertugas.every(x => x.jatuhTempo === null ? x.ditugaskan === null : /^\d{4}-\d{2}-\d{2}$/.test(x.jatuhTempo)));
+  cek('terlambat = sisa hari negatif', bertugas.every(x => x.lewat === (x.sisaHari < 0) || x.penutupan?.status === 'menunggu'));
+  cek('yang sudah didatangi tidak punya jatuh tempo', m0.item.filter(x => x.sudah).every(x => x.jatuhTempo === null));
+
+  /* Kepala Unit mengisi tanggal target. */
+  const a = milikM.find(x => x.lewat) || milikM[0];
+  const salahTgl = await panggil(KU, 'tugaskan', a.id, MANTRI, hari(-3));
+  cek('tanggal target sebelum hari ini ditolak', !salahTgl.ok && /antara hari ini/.test(salahTgl.error));
+  const jauhTgl = await panggil(KU, 'tugaskan', a.id, MANTRI, hari(90));
+  cek('tanggal target lebih dari 60 hari ditolak', !jauhTgl.ok);
+  const tg = await panggil(KU, 'tugaskan', a.id, MANTRI, hari(5));
+  const sa = (await panggil(M, 'kunjunganSaya')).hasil.item.find(x => x.id === a.id);
+  cek('tanggal target dari Kepala Unit dipakai sebagai jatuh tempo', tg.ok && sa.jatuhTempo === hari(5) && sa.targetPimpinan && !sa.lewat && sa.sisaHari === 5);
+  await panggil(KU, 'tugaskan', a.id, MANTRI, '');
+  const sb = (await panggil(M, 'kunjunganSaya')).hasil.item.find(x => x.id === a.id);
+  cek('target dikosongkan: kembali ke tenggat bawaan', !sb.targetPimpinan && sb.jatuhTempo !== hari(5));
+
+  /* Dialihkan ke orang lain: hitungan diulang dari hari ini. */
+  const lain = (ku.petugasUnit || []).find(n => n !== MANTRI);
+  const lewatLama = milikM.find(x => x.lewat && x.id !== a.id);
+  if (lain && lewatLama) {
+    await panggil(KU, 'tugaskan', lewatLama.id, lain);
+    const st = (await panggil(KU, 'kunjunganSaya')).hasil.item.find(x => x.id === lewatLama.id);
+    cek('dialihkan ke petugas lain: tidak langsung terlambat', !st.lewat && st.ditugaskan === new Date().toISOString().slice(0, 10));
+    await panggil(KU, 'tugaskan', lewatLama.id, MANTRI);
+  } else cek('ada petugas kedua dan tugas terlambat untuk menguji pengalihan', false);
+  const kj = (await panggil(KU, 'kunjunganSaya')).hasil, rk = (await panggil(KU, 'rekapUnit')).hasil;
+  cek('terlambat tetap sama di Kunjungan dan Rekap unit', kj.item.filter(x => x.lewat).length === rk.baris.reduce((s, b) => s + b.lewat, 0));
+
+  /* Ubah alamat dan nama. */
+  const ub = await panggil(M, 'ubahDataUsaha', a.id, { alamat: 'Jl. Pindahan Baru No. 7, Desa Contoh' });
+  const sc = (await panggil(M, 'kunjunganSaya')).hasil.item.find(x => x.id === a.id);
+  cek('Mantri yang ditugaskan bisa mengubah alamat', ub.ok && sc.alamat === 'Jl. Pindahan Baru No. 7, Desa Contoh');
+  cek('alamat terlalu pendek ditolak', !(await panggil(M, 'ubahDataUsaha', a.id, { alamat: 'Jl' })).ok);
+  const bukanTugas = ku.item.find(x => x.lapisan === 'L3' && x.petugas && x.petugas !== MANTRI);
+  if (bukanTugas) cek('Mantri tidak bisa mengubah data tugas rekannya', !(await panggil(M, 'ubahDataUsaha', bukanTugas.id, { alamat: 'Jl. Coba No. 1, Desa X' })).ok);
+  cek('peran pimpinan di luar lapangan tidak bisa mengubah data usaha', !(await panggil(token.RM_CB, 'ubahDataUsaha', a.id, { alamat: 'Jl. Coba No. 1, Desa X' })).ok);
+
+  /* Usul tutup: menunggu, tidak terlambat, lalu disahkan Kepala Unit. */
+  const t = milikM.find(x => x.lewat && x.id !== a.id) || milikM.find(x => x.id !== a.id);
+  cek('alasan tutup di luar daftar ditolak', !(await panggil(M, 'usulTutup', t.id, { alasan: 'malas' })).ok);
+  const us = await panggil(M, 'usulTutup', t.id, { alasan: 'pemilik meninggal dunia', catatan: 'kata tetangga, sebulan lalu' });
+  const sd = (await panggil(M, 'kunjunganSaya')).hasil.item.find(x => x.id === t.id);
+  cek('usulan Mantri menunggu pengesahan', us.ok && us.hasil.status === 'menunggu' && sd.penutupan?.status === 'menunggu');
+  cek('selama menunggu tidak dihitung terlambat', sd && !sd.lewat);
+  cek('Mantri tidak bisa mengesahkan usulannya sendiri', !(await panggil(M, 'putusTutup', t.id, true)).ok);
+  cek('menolak tanpa alasan ditolak', !(await panggil(KU, 'putusTutup', t.id, false, '')).ok);
+  const sah = await panggil(KU, 'putusTutup', t.id, true);
+  const m1 = (await panggil(M, 'kunjunganSaya')).hasil, k1 = (await panggil(KU, 'kunjunganSaya')).hasil;
+  cek('sesudah disahkan, keluar dari daftar Mantri dan Kepala Unit', sah.ok && !m1.item.some(x => x.id === t.id) && !k1.item.some(x => x.id === t.id));
+  cek('yang ditutup tampil di daftar Ditutup Kepala Unit', k1.ditutup.some(x => x.id === t.id && x.alasan === 'pemilik meninggal dunia'));
+  const peta = (await panggil(M, 'kunjunganSaya', { peta: true })).hasil;
+  cek('yang ditutup tidak tampil di peta wilayah', !peta.item.some(x => x.id === t.id));
+  cek('kunjungan untuk usaha yang ditutup ditolak', !(await panggil(M, 'isiHasilKunjungan', t.id, { sudah: true, foto: FOTO })).ok);
+  const st = (await panggil(KU, 'resume')).hasil.status;
+  cek('status unit tetap utuh: tiga kelompok = total', st.tanpa.n + st.tugas.n + st.sudah.n === st.total && st.total === k1.item.length);
+  cek('Mantri tidak bisa membuka lagi yang sudah disahkan', !(await panggil(M, 'bukaTutup', t.id)).ok);
+  const buka = await panggil(KU, 'bukaTutup', t.id);
+  cek('Kepala Unit membuka lagi: kembali ke daftar Mantri', buka.ok && (await panggil(M, 'kunjunganSaya')).hasil.item.some(x => x.id === t.id));
+
+  /* Ditolak: kembali normal, catatannya terlihat Mantri. Lalu Mantri membatalkan usulan keduanya. */
+  await panggil(M, 'usulTutup', t.id, { alasan: 'usaha sudah tutup' });
+  const tolak = await panggil(KU, 'putusTutup', t.id, false, 'Usahanya masih buka, saya lewat kemarin');
+  const se = (await panggil(M, 'kunjunganSaya')).hasil.item.find(x => x.id === t.id);
+  cek('usulan ditolak: Mantri melihat catatan penolakan', tolak.ok && se.penutupan?.status === 'ditolak' && /masih buka/.test(se.penutupan.catatanPemutus));
+  await panggil(M, 'usulTutup', t.id, { alasan: 'menolak dikunjungi' });
+  const batal = await panggil(M, 'bukaTutup', t.id);
+  cek('Mantri bisa membatalkan usulannya yang masih menunggu', batal.ok);
+  const lgs = await panggil(KU, 'usulTutup', t.id, { alasan: 'data ganda dengan usaha lain' });
+  cek('Kepala Unit menutup langsung sah', lgs.ok && lgs.hasil.status === 'disahkan');
+  await panggil(KU, 'bukaTutup', t.id);
+
+  /* Koreksi titik dari Google Maps. */
+  const tm = await panggil(M, 'simpanLokasi', a.id, { lat: -6.31, lng: 107.31 }, { manual: true });
+  const sf = (await panggil(M, 'kunjunganSaya')).hasil.item.find(x => x.id === a.id);
+  cek('koordinat tempelan disimpan sebagai manual', tm.ok && sf.lokasi === 'manual' && sf.lat === -6.31);
+  cek('koordinat tertukar (bujur dulu) ditolak dengan petunjuk', !(await panggil(M, 'simpanLokasi', a.id, { lat: 107.31, lng: -6.31 }, { manual: true })).ok);
+  await panggil(M, 'simpanLokasi', a.id, { lat: -6.3101, lng: 107.3101, akurasi: 12 });
+  const tanpaTegas = await panggil(M, 'simpanLokasi', a.id, { lat: -6.32, lng: 107.32 }, { manual: true });
+  cek('titik GPS tidak ditimpa titik manual tanpa ditegaskan', !tanpaTegas.ok && /GPS/.test(tanpaTegas.error));
+  const tegas = await panggil(M, 'simpanLokasi', a.id, { lat: -6.32, lng: 107.32 }, { manual: true, timpaGps: true });
+  cek('titik GPS bisa ditimpa bila ditegaskan', tegas.ok && tegas.hasil.lokasi === 'manual');
+}
+
 console.log('\n17. Audit putaran 2: hak akses, angka, dan masukan');
 {
   /* Anchor tidak melihat nilai prioritas dan status kunjungan BRI per usaha. */

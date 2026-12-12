@@ -27,6 +27,7 @@ const chipHasil = (x) => x.hasil === 'cocok' ? '<span class="bdg g">cocok</span>
   : x.hasil === 'tidak_cocok' ? '<span class="bdg b">tidak cocok</span>'
   : x.hasil === 'perlu_ditinjau' ? '<span class="bdg w">perlu ditinjau</span>'
   : x.sudah ? '<span class="bdg g">sudah didatangi</span>'
+  : x.penutupan && x.penutupan.status === 'menunggu' ? '<span class="bdg w">usul tutup</span>'
   : x.lewat ? '<span class="bdg b">terlambat dikunjungi</span>' : '<span class="bdg n">belum</span>';
 
 /* Blok isi hasil kunjungan. Dipakai di lembar kunjungan (Mantri) dan di kartu calon nasabah.
@@ -160,6 +161,14 @@ async function lihatFoto(id, wadah) {
   } catch (e) { isi.innerHTML = `<div class="empty">${E(e.message)}</div>`; }
 }
 
+/* Status usulan tutup di kartu (masukan Mantri, 12 Des 2026). */
+function catatanTutup(x) {
+  const t = x.penutupan;
+  if (!t) return '';
+  if (t.status === 'menunggu') return `<span class="kj-cek">Diusulkan tutup: ${E(t.alasan)} · menunggu ${E(x.pengesahTutup)}</span>`;
+  return `<span class="kj-cek">Usul tutup ditolak ${E(nm(t.pemutus || x.pengesahTutup))}: ${E(t.catatanPemutus || '')}</span>`;
+}
+
 function barisKunjungan(x, i) {
   return `<button class="kj${x.sudah ? ' sudah' : ''}" data-k="${E(x.id)}">
     <span class="kj-no">${i + 1}</span>
@@ -167,6 +176,8 @@ function barisKunjungan(x, i) {
       <b>${E(x.nama)}</b>
       <span class="kj-sub">${E(x.jenis)} · <em style="color:${warnaRantai(x.rantai)}">●</em> ${E(x.rantaiNama)} · ${E(x.wilayah.replace(/^Kabupaten /, 'Kab. '))}</span>
       ${x.cekUlang ? `<span class="kj-cek">Diminta cek ulang: ${E(x.cekUlang)}</span>` : ''}
+      ${catatanTutup(x)}
+      ${teksTempo(x) ? `<span class="kj-tempo${x.lewat ? ' lewat' : ''}">${E(teksTempo(x))}</span>` : ''}
       <span class="kj-alasan">${E(x.alasan)}${x.temuan ? ' · temuan lapangan' : ''}${x.penilaian ? (x.penilaian.layak ? ' · dinilai layak' : ' · dinilai tidak layak') : ''}${x.asalNilai === 'klaim' ? ' · potensi belum diverifikasi' : ''}${x.waspada ? ' · <b class="waspada">perlu hati-hati</b>' : ''}${!x.milikSaya && x.petugas ? ` · dipegang ${E(x.petugas.replace(' (contoh)', ''))}` : ''}${['KEPALA_UNIT', 'CABANG'].includes(S.saya.peran) && !x.petugas ? (x.keUnit && S.saya.peran === 'CABANG' ? ` · <b class="waspada">di ${E(x.keUnit)}, menunggu Kepala Unit</b>` : ` · <b class="waspada">belum ada petugas</b>${S.saya.peran === 'CABANG' && !x.bolehBagi ? ' (Kepala Unit yang menugaskan)' : ''}`) : ''}${x.sudah ? (x.adaFoto ? ' · ada foto bukti' : ' · <span style="color:var(--warn)">tanpa foto</span>') : ''}</span>
     </span>
     <span class="kj-st">${!x.petugas && x.bolehBagi ? '<span class="bdg b">Tugaskan</span>' : chipHasil(x)}</span>
@@ -204,7 +215,7 @@ function lembarKunjungan(x, setelah) {
       <div class="info warn lk-kunci">${x.petugas ? `Usaha ini ditugaskan ke <b>${E(nm(x.petugas))}</b>.`
         : `Usaha ini belum ada petugasnya. ${x.lapisan === 'L2' ? 'Pimpinan Cabang' : 'Kepala Unit'} yang menugaskan.`}
         Isian kunjungan hanya untuk petugas yang ditugaskan.</div>
-      ${x.lat ? tombolArah(x.lat, x.lng) : ''}`;
+      ${x.lat ? tombolArah(x.lat, x.lng, x.lokasi) : ''}`;
     return;
   }
   if (gayaBank()) return wizardKunjungan(x, setelah);
@@ -217,14 +228,16 @@ function lembarKunjungan(x, setelah) {
   isi.innerHTML = `
     <div class="lk-sub">${E(x.jenis)} · ${E(x.rantaiNama)} · ${E(x.alamat || x.wilayah)}</div>
     ${x.cekUlang ? `<div class="info warn" style="margin:8px 0">${E(nm(x.pemutus || 'Pemutus'))} meminta cek ulang: <b>${E(x.cekUlang)}</b></div>` : ''}
+    <div id="lkPutusTutup"></div>
+    ${garisTempo(x)}
     ${tigaNama({ pengerja: x.petugas, pengawas: x.pengawas, pemutus: x.pemutus })}
     ${kaunitBoleh ? '<div id="lkTugas"></div>' : ''}
     ${x.petugas ? '<div id="lkHasil"></div>'
       : `<div class="info warn lk-kunci">Isian kunjungan terkunci sampai ada petugasnya. ${x.keUnit ? `Kios ini sudah di ${E(x.keUnit)}; Kepala Unit yang menunjuk Mantri.` : 'Tugaskan dulu ke nama orang.'}</div>`}
     ${bolehPotensi ? `<div id="lkPot">${isianPotensi(x)}<button class="btn sec sm" type="button" data-simpan-pot>Simpan potensi</button></div>` : ''}
-    ${x.lat ? tombolArah(x.lat, x.lng) : ''}
+    ${x.lat ? tombolArah(x.lat, x.lng, x.lokasi) : ''}
     <div id="lkLokasi"></div>
-    <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}${x.lewat ? ' · sudah terlambat dikunjungi' : ''}</span></div>
+    <div class="lk-kenapa"><b>Kenapa didahulukan</b><span>${E(x.alasan)}</span></div>
     ${x.waspada ? '<div class="info warn" style="margin-top:8px">Ada catatan dari tim Risk untuk usaha ini: perlu hati-hati.</div>' : ''}
     <details class="lk-rinci"><summary>Rincian usaha</summary>
       <div class="kv"><span class="k">Lama usaha</span><span class="v">${x.lamaUsaha ?? '—'} tahun</span></div>
@@ -232,7 +245,11 @@ function lembarKunjungan(x, setelah) {
       <div class="kv"><span class="k">Nilai belanja</span><span class="v">${x.asalNilai === 'klaim' ? `klaim ${rp(x.nilaiKlaimRp)} per bulan, belum diverifikasi` : rp(x.nilaiRp) + ' per bulan'}</span></div>
       <div class="kv"><span class="k">Petugas</span><span class="v">${E(x.petugas ? x.petugas.replace(' (contoh)', '') : 'belum ditugaskan')}</span></div>
       <button class="btn sec sm" id="lkKartu" style="margin-top:8px">Buka kartu lengkap</button>
-    </details>`;
+    </details>
+    ${x.milikSaya || x.bolehBagi ? '<button type="button" class="tautan lk-ubah" id="lkUbah">Pindah, tutup, atau datanya salah? Ubah data usaha</button>' : ''}`;
+  const ubah = isi.querySelector('#lkUbah');
+  if (ubah) ubah.onclick = () => { tutup(); lembarUbahData(x, setelah); };
+  blokPutusTutup(isi.querySelector('#lkPutusTutup'), x, async () => { tutup(); if (setelah) await setelah(); });
   if (x.petugas) blokHasil(isi.querySelector('#lkHasil'), x, {
     bolehHasil: S.saya.akses.C === 'penuh',
     setelah: async () => { tutup(); if (setelah) await setelah(); },
@@ -267,13 +284,16 @@ function lembarKunjungan(x, setelah) {
           ${S.unitCabang.map(n => `<option value="unit:${E(n)}"${'unit:' + n === kini ? ' selected' : ''}>${E(n)}</option>`).join('')}</optgroup>` : ''}
         </select>
         <button class="btn sec" id="btnTugas">Tugaskan</button>
-      </div></div>`;
+      </div>
+      <label for="pilihTarget" class="lk-target-label">Kunjungi paling lambat <span class="sisa">kosongkan untuk ${S.tenggat || 10} hari sejak ditugaskan</span></label>
+      <input type="date" id="pilihTarget" min="${hariIniLokal(0)}" max="${hariIniLokal(60)}" value="${x.targetPimpinan ? E(x.jatuhTempo) : ''}">
+      </div>`;
     wTugas.querySelector('#btnTugas').onclick = async (ev) => {
       const n = wTugas.querySelector('#pilihPetugas').value;
       if (!n) return toast('Pilih petugasnya dulu', true);
       ev.target.disabled = true;
       try {
-        await api('tugaskan', x.id, n);
+        await api('tugaskan', x.id, n, n.startsWith('unit:') ? '' : wTugas.querySelector('#pilihTarget').value);
         toast(n.startsWith('unit:') ? 'Diserahkan ke ' + n.slice(5) + '. Kepala Unit akan menunjuk Mantri.' : 'Ditugaskan ke ' + n.replace(' (contoh)', ''));
         tutup(); if (setelah) await setelah();
       } catch (e) { toast(e.message, true); ev.target.disabled = false; }
@@ -285,6 +305,7 @@ async function layar_kunjungan() {
   const d = await api('kunjunganSaya');
   S.petugasUnit = d.petugasUnit || null;
   S.unitCabang = d.unitCabang || null;
+  S.tenggat = d.tenggat; S.alasanTutup = d.alasanTutup;
   const kaunit = S.saya.peran === 'KEPALA_UNIT';
   const cabang = S.saya.peran === 'CABANG';
   /* Tab untuk pimpinan mengikuti tiga kelompok Status calon nasabah (mentoring 4): belum ada petugas,
@@ -292,6 +313,8 @@ async function layar_kunjungan() {
   const pimpinan = kaunit || cabang;
   const kelompok = {
     cek: d.item.filter(x => x.cekUlang),
+    usul: d.item.filter(x => x.penutupan && x.penutupan.status === 'menunggu' && x.bolehBagi),
+    ditutup: d.ditutup || [],
     tanpa: d.item.filter(x => !x.sudah && !x.petugas),
     tugas: d.item.filter(x => !x.sudah && x.petugas),
     belum: d.item.filter(x => !x.sudah),
@@ -319,11 +342,12 @@ async function layar_kunjungan() {
     <div class="seg-tab">
       ${[...(kelompok.cek.length ? [['cek', 'Diminta cek ulang']] : []),
         ...(pimpinan ? [['tanpa', 'Belum ada petugas'], ['tugas', 'Ada petugas, belum didatangi']] : [['belum', 'Belum didatangi']]),
-        ['lewat', 'Terlambat'], ['sudah', 'Sudah didatangi']].map(([k, l]) =>
+        ['lewat', 'Terlambat'], ['sudah', 'Sudah didatangi'],
+        ...(kelompok.usul.length ? [['usul', 'Usul ditutup']] : []), ...(kelompok.ditutup.length ? [['ditutup', 'Ditutup']] : [])].map(([k, l]) =>
         `<button data-sk="${k}" class="${saringKunjungan === k ? 'on' : ''}">${l} <b>${kelompok[k].length}</b></button>`).join('')}
     </div>
 
-    <div class="kj-daftar">${tampil.length ? tampil.map(gayaBank() ? kartuKunjunganBank : barisKunjungan).join('')
+    <div class="kj-daftar">${tampil.length ? tampil.map(saringKunjungan === 'ditutup' ? barisDitutup : gayaBank() ? kartuKunjunganBank : barisKunjungan).join('')
       : '<div class="empty">Tidak ada calon nasabah di kelompok ini.</div>'}</div>
     ${daftar.length > 10 ? `<button class="btn sec" id="kjSemua" style="width:100%;margin-top:10px">
       ${tampilSemuaKunjungan ? 'Tampilkan 10 saja' : `Tampilkan semua (${daftar.length})`}</button>` : ''}
@@ -338,6 +362,109 @@ async function layar_kunjungan() {
     const x = d.item.find(i => i.id === b.dataset.k);
     lembarKunjungan(x, layar_kunjungan);
   };
+  for (const b of document.querySelectorAll('[data-buka-tutup]')) b.onclick = async () => {
+    b.disabled = true;
+    try { await api('bukaTutup', b.dataset.bukaTutup); toast('Dibuka lagi. Calon nasabah kembali ke daftar kunjungan.'); await layar_kunjungan(); }
+    catch (e) { toast(e.message, true); b.disabled = false; }
+  };
+}
+
+/* Yang sudah ditutup, untuk atasan yang bisa membukanya lagi. */
+function barisDitutup(x) {
+  return `<div class="kj kj-tutup">
+    <span class="kj-isi"><b>${E(x.nama)}</b>
+      <span class="kj-alasan">${E(x.alasan)}${x.catatan ? ' · ' + E(x.catatan) : ''}</span>
+      <span class="kj-sub">Diusulkan ${E(nm(x.oleh))} · disahkan ${E(nm(x.pemutus))} ${E(tanggalID(x.waktu))}</span></span>
+    <button type="button" class="btn sec sm" data-buka-tutup="${E(x.id)}">Buka lagi</button>
+  </div>`;
+}
+
+const hariIniLokal = (n) => { const d = new Date(Date.now() + n * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+/* Atasan memutus usulan tutup dari petugas, di lembar kunjungan. */
+function blokPutusTutup(wadah, x, setelah) {
+  if (!wadah || !x.bolehBagi || !x.penutupan || x.penutupan.status !== 'menunggu') return;
+  const t = x.penutupan;
+  wadah.innerHTML = `<div class="info warn lk-usul">
+    <b>${E(nm(t.oleh))} mengusulkan tutup dari daftar kunjungan</b>
+    <span>${E(t.alasan)}${t.catatan ? ' · ' + E(t.catatan) : ''}</span>
+    <label for="lkCatTutup">Catatan untuk petugas <span class="sisa">wajib bila menolak</span></label>
+    <input type="text" id="lkCatTutup" autocomplete="off" placeholder="mis. usahanya masih buka, coba datang sore">
+    <div class="lk-usul-aksi"><button type="button" class="btn pri sm" data-sah="1">Sahkan tutup</button>
+      <button type="button" class="btn sec sm" data-sah="0">Tolak</button></div></div>`;
+  for (const b of wadah.querySelectorAll('[data-sah]')) b.onclick = async () => {
+    const setuju = b.dataset.sah === '1';
+    const cat = wadah.querySelector('#lkCatTutup').value;
+    if (!setuju && cat.trim().length < 10) return toast('Tulis alasan menolak supaya petugas tahu langkah berikutnya', true);
+    b.disabled = true;
+    try {
+      await api('putusTutup', x.id, setuju, cat);
+      toast(setuju ? 'Disahkan. Calon nasabah keluar dari daftar kunjungan.' : 'Usulan ditolak. Tugas kembali berjalan.');
+      if (setelah) await setelah();
+    } catch (e) { toast(e.message, true); b.disabled = false; }
+  };
+}
+
+/* Ubah data usaha dan usul tutup (masukan Mantri, 12 Des 2026). Pindah di dalam wilayah cukup ubah
+   alamat; pindah ke luar wilayah, meninggal, atau tutup diusulkan keluar dari daftar. */
+function lembarUbahData(x, setelah) {
+  const { isi, tutup } = sheet('Ubah data usaha', '');
+  const atasan = !!x.bolehBagi;
+  const t = x.penutupan;
+  const st = { alasan: null, lain: '' };
+  const selesai = async () => { tutup(); if (setelah) await setelah(); };
+  const gambar = () => {
+    isi.innerHTML = `<div class="lk-sub">${E(x.nama)} · ${E(x.jenis)} · ${E(x.rantaiNama)}</div>
+      <div class="hk-jd">Pindah alamat di wilayah ini, atau nama usahanya salah?</div>
+      <label class="lk-lbl" for="ubAlamat">Alamat</label>
+      <textarea id="ubAlamat" rows="2" autocomplete="off">${E(x.alamat || '')}</textarea>
+      <label class="lk-lbl" for="ubNama">Nama usaha</label>
+      <input type="text" id="ubNama" autocomplete="off" value="${E(x.nama)}">
+      <button type="button" class="btn sec" id="ubSimpan">Simpan perubahan</button>
+      <p class="hk-catatan">Titik di peta diubah dari lembar kunjungan: tandai dengan GPS atau tempel dari Google Maps.</p>
+
+      <div class="hk-jd lk-jd-tutup">Tidak bisa dikunjungi lagi?</div>
+      ${t && t.status === 'menunggu'
+        ? `<div class="info warn">Sudah diusulkan tutup: <b>${E(t.alasan)}</b>. Menunggu ${E(x.pengesahTutup)}. Selama menunggu, usaha ini tidak dihitung terlambat.</div>
+           <button type="button" class="btn sec" id="ubBatal">${atasan ? 'Buka lagi' : 'Batalkan usulan'}</button>`
+        : `<p class="hk-catatan">${atasan ? 'Usaha ini langsung keluar dari daftar kunjungan dan peta wilayah. Bisa dibuka lagi dari tab Ditutup.'
+            : `Usulan dikirim ke ${E(x.pengesahTutup)}. Selama menunggu, usaha ini tidak dihitung terlambat. Sesudah disahkan, keluar dari daftar kunjungan.`}</p>
+           ${pilihanAlasan(S.alasanTutup || [], st.alasan, 'data-tt', st.lain)}
+           <label class="lk-lbl" for="ubCatatan">Catatan <span class="sisa">boleh kosong</span></label>
+           <input type="text" id="ubCatatan" autocomplete="off" placeholder="mis. pindah ke Bekasi sejak November">
+           <button type="button" class="btn pri" id="ubTutup">${atasan ? 'Tutup dari daftar' : 'Usulkan tutup'}</button>`}`;
+    isi.querySelector('#ubSimpan').onclick = async (ev) => {
+      ev.target.disabled = true;
+      try {
+        const r = await api('ubahDataUsaha', x.id, { alamat: isi.querySelector('#ubAlamat').value, nama: isi.querySelector('#ubNama').value });
+        toast(r.berubah ? 'Data usaha diperbarui' : 'Tidak ada yang berubah');
+        if (r.berubah) await selesai(); else ev.target.disabled = false;
+      } catch (e) { toast(e.message, true); ev.target.disabled = false; }
+    };
+    for (const b of isi.querySelectorAll('[data-tt]')) b.onclick = () => {
+      const l = isi.querySelector('[data-tt-lain]'); if (l) st.lain = l.value;
+      st.alasan = b.dataset.tt; gambar();
+    };
+    const batal = isi.querySelector('#ubBatal');
+    if (batal) batal.onclick = async () => {
+      batal.disabled = true;
+      try { await api('bukaTutup', x.id); toast('Usulan tutup dibatalkan'); await selesai(); }
+      catch (e) { toast(e.message, true); batal.disabled = false; }
+    };
+    const kirim = isi.querySelector('#ubTutup');
+    if (kirim) kirim.onclick = async () => {
+      const l = isi.querySelector('[data-tt-lain]'); if (l) st.lain = l.value;
+      if (!st.alasan) return toast('Pilih alasannya dulu', true);
+      if (st.alasan === LAINNYA && st.lain.trim().length < 10) return toast('Tulis alasan lainnya minimal satu kalimat pendek', true);
+      kirim.disabled = true;
+      try {
+        const r = await api('usulTutup', x.id, { alasan: alasanKirim(st.alasan, st.lain), catatan: isi.querySelector('#ubCatatan').value });
+        toast(r.status === 'disahkan' ? 'Ditutup dari daftar kunjungan' : 'Usulan terkirim ke ' + x.pengesahTutup);
+        await selesai();
+      } catch (e) { toast(e.message, true); kirim.disabled = false; }
+    };
+  };
+  gambar();
 }
 
 async function layar_rekap() {
@@ -363,7 +490,7 @@ async function layar_rekap() {
       </tbody></table></div>
     <h3>Penilaian per petugas <span class="sisa">dibanding rekan seunit</span></h3>
     ${tabelKinerja(d.kinerja || [])}
-    <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi. Terlambat dihitung sejak tanggal penugasan.</p>
+    <p class="sumber">Batas waktu kunjungan ${d.tenggat} hari adalah usulan tim, belum dikalibrasi. Terlambat dihitung sejak tanggal penugasan ke petugas itu, atau memakai tanggal paling lambat yang ditetapkan saat menugaskan.</p>
   </section>`;
   blokResume($('#rkStatus'));
 }

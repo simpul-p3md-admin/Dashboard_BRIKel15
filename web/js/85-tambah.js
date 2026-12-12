@@ -428,18 +428,64 @@ async function lembarTemuan(setelah) {
   gambar();
 }
 
-/* Tandai titik usaha dengan GPS dari lembar kunjungan. */
+/* Tandai titik usaha dengan GPS dari lembar kunjungan, atau tempel koordinat dari Google Maps bila
+   tidak sedang di tempat (masukan Mantri, 12 Des 2026). Titik GPS tidak ditimpa tanpa ditegaskan. */
+function bacaKoordinat(teks) {
+  const t = String(teks || '').trim();
+  if (/goo\.gl|maps\.app/i.test(t)) throw new Error('Tautan pendek belum bisa dibaca. Di Google Maps, tekan lama titiknya lalu salin angka koordinat yang muncul.');
+  const pola = [/@(-?\d+\.\d+),(-?\d+\.\d+)/, /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /[?&](?:q|query|destination|ll)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i, /^(-?\d+\.\d+)\s*[,;\s]\s*(-?\d+\.\d+)$/];
+  for (const p of pola) {
+    const m = t.match(p);
+    if (m) return { lat: Number(m[1]), lng: Number(m[2]) };
+  }
+  throw new Error('Koordinat tidak terbaca. Tempel angka seperti -6.30512, 107.30871 atau tautan panjang Google Maps.');
+}
 function blokLokasi(wadah, x) {
+  const ket = { gps: '✓ Titik usaha sudah ditandai dengan GPS', manual: '✓ Titik dari koordinat yang ditempel petugas' };
+  let buka = false;
+  /* Tombol arah di lembar yang sama ikut titik baru. */
+  const segarkanArah = () => {
+    const induk = wadah.parentElement;
+    const a = induk && induk.querySelector('a.arah');
+    if (a) a.href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent((+x.lat).toFixed(5) + ',' + (+x.lng).toFixed(5));
+    const ket = induk && induk.querySelector('.arah-perkiraan');
+    if (ket && !titikPerkiraan(x.lokasi)) ket.remove();
+  };
   const gambar = (sibuk) => {
     wadah.innerHTML = `<div class="tm-gps lk-lokasi">
-      <span${x.lokasi === 'gps' ? ' class="ok"' : ''}>${x.lokasi === 'gps' ? '✓ Titik usaha sudah ditandai dengan GPS' : 'Titik di peta masih perkiraan'}</span>
-      <button type="button" class="btn sec sm" ${sibuk ? 'disabled' : ''}>${sibuk ? 'Mencari sinyal GPS…' : x.lokasi === 'gps' ? 'Tandai ulang' : 'Tandai lokasi di sini'}</button></div>`;
-    wadah.querySelector('button').onclick = async () => {
+      <span${ket[x.lokasi] ? ' class="ok"' : ''}>${ket[x.lokasi] || 'Titik di peta masih perkiraan'}</span>
+      <button type="button" class="btn sec sm" data-gps ${sibuk ? 'disabled' : ''}>${sibuk ? 'Mencari sinyal GPS…' : x.lokasi === 'gps' ? 'Tandai ulang' : 'Tandai lokasi di sini'}</button>
+      <button type="button" class="tautan" data-manual aria-expanded="${buka}">Tempel dari Google Maps</button></div>
+      ${buka ? `<div class="lk-manual">
+        <label for="lkKoord">Koordinat atau tautan Google Maps</label>
+        <input type="text" id="lkKoord" inputmode="text" autocomplete="off" placeholder="-6.30512, 107.30871">
+        <p class="hk-catatan">Di Google Maps, tekan lama lokasi usahanya, lalu salin angka koordinat yang muncul di kolom pencarian.</p>
+        <button type="button" class="btn pri sm" data-simpan>Simpan titik</button></div>` : ''}`;
+    wadah.querySelector('[data-gps]').onclick = async () => {
       gambar(true);
       try {
         const t = await api('simpanLokasi', x.id, await ambilGps());
         Object.assign(x, t, { lokasi: 'gps' });
+        segarkanArah();
         toast('Lokasi usaha tersimpan');
+      } catch (e) { toast(e.message, true); }
+      gambar(false);
+    };
+    wadah.querySelector('[data-manual]').onclick = () => { buka = !buka; gambar(false); if (buka) wadah.querySelector('#lkKoord').focus(); };
+    const simpan = wadah.querySelector('[data-simpan]');
+    if (simpan) simpan.onclick = async () => {
+      let k;
+      try { k = bacaKoordinat(wadah.querySelector('#lkKoord').value); } catch (e) { return toast(e.message, true); }
+      const timpa = x.lokasi === 'gps';
+      if (timpa && !confirm('Titik ini sudah ditandai dengan GPS di tempat. Ganti dengan koordinat yang ditempel?')) return;
+      simpan.disabled = true;
+      try {
+        const t = await api('simpanLokasi', x.id, k, { manual: true, timpaGps: timpa });
+        Object.assign(x, t);
+        segarkanArah();
+        buka = false;
+        toast('Titik usaha diperbarui');
       } catch (e) { toast(e.message, true); }
       gambar(false);
     };

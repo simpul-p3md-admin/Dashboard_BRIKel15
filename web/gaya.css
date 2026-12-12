@@ -897,3 +897,38 @@ body.wz-buka{overflow:hidden}
 .bk-struk dd.bad{color:var(--bad)}
 .bk-struk dd.warn{color:var(--warn)}
 .bk-menunggu{margin:16px 16px 0;font-size:14px;line-height:1.45}
+
+/* Masukan Mantri (12 Des 2026): jatuh tempo, ubah data dan tutup, koreksi titik. */
+.kj-tempo{display:block;margin:2px 0;font-size:13px;color:var(--redup)}
+.kj-tempo.lewat,.bk-tempo.lewat{color:var(--bad);font-weight:600}
+.bk-tempo{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13.5px;color:var(--teks)}
+.bk-tempo svg.i{width:16px;height:16px;flex:none}
+.lk-tempo{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:12px 0 4px;padding:0;border:1px solid var(--garis);border-radius:10px;overflow:hidden}
+.lk-tempo li{display:flex;flex-direction:column;gap:2px;padding:9px 10px;border-left:1px solid var(--garis);background:#fff}
+.lk-tempo li:first-child{border-left:0}
+.lk-tempo b{font-size:12.5px;color:var(--redup);font-weight:600}
+.lk-tempo span{font-size:14px;color:var(--ink);line-height:1.35}
+.lk-tempo li.kini{background:var(--aksen-lembut)}
+.lk-tempo.lewat li.kini{background:var(--badbg)} .lk-tempo.lewat li.kini span{color:var(--bad);font-weight:600}
+.arah-perkiraan{margin:6px 0 0;font-size:13px;color:var(--warn);line-height:1.4}
+.lk-manual{margin-top:8px;padding:11px 12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+.lk-manual label,.lk-lbl,.lk-target-label{display:block;margin:10px 0 5px;font-size:13px;font-weight:600;color:var(--ink)}
+.lk-manual label{margin-top:0}
+.lk-manual input,#pilihTarget,#ubNama,#ubCatatan,#lkCatTutup{height:44px;font-size:15px}
+#ubAlamat{height:auto;min-height:64px;padding:10px 12px;font:inherit;font-size:15px;line-height:1.4;resize:vertical}
+.lk-manual .btn{min-height:44px;margin-top:8px}
+.tm-gps .tautan{min-height:44px;text-decoration:none}
+.lk-ubah{display:block;min-height:44px;margin-top:12px;text-align:left;font-size:14px}
+.lk-usul{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.lk-usul label{margin-top:6px;font-size:13px;font-weight:600}
+.lk-usul-aksi{display:flex;gap:8px;margin-top:8px}
+.lk-usul-aksi .btn{min-height:44px;flex:1}
+.lk-lbl .sisa,.lk-usul .sisa,.lk-target-label .sisa{margin-left:6px;font-weight:400;color:var(--samar)}
+.lk-jd-tutup{margin-top:22px;padding-top:14px;border-top:1px solid var(--garis)}
+#sheetIsi>.btn{width:100%;min-height:44px;margin-top:12px}
+.kj-tutup{align-items:center}
+.kj-tutup .btn{min-height:44px;flex:none}
+@media (max-width:899px){
+  .lk-manual input,#pilihTarget,#ubNama,#ubCatatan,#lkCatTutup,#ubAlamat{font-size:16px}
+  .lk-tempo span{font-size:13.5px}
+}
