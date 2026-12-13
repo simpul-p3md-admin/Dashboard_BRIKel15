@@ -253,7 +253,7 @@ async function blokResume(wadah) {
 function cetakResume(r) {
   const w = window.open('', '_blank');
   if (!w) return toast('Izinkan jendela baru untuk mencetak', true);
-  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Resume JARI Dashboard</title>
+  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Resume JARI WebApp</title>
     <style>body{font-family:Inter,Arial,sans-serif;color:#1f2937;margin:32px}h1{font-size:20px;color:#13223f;margin:0 0 4px}
     p{color:#6b7280;margin:0 0 20px;font-size:13px}table{width:100%;border-collapse:collapse;font-size:14px}
     td{padding:10px 12px;border-bottom:1px solid #e5e7eb}td:first-child{color:#6b7280;width:30%}td b{font-size:16px;color:#13223f}
@@ -261,7 +261,7 @@ function cetakResume(r) {
     <h1>${E(r.judul)} · ${E(S.saya.nama.replace(' (contoh)', ''))}</h1>
     <p>${E(S.saya.namaPeran)} · ${E(S.saya.lingkup || '')} · ${r.dataPer ? 'data per ' + E(tanggalID(r.dataPer)) : ''}</p>
     <table>${r.baris.map(b => `<tr><td>${E(b.label)}</td><td><b>${E(b.nilai)}</b><br>${E(b.ket)}</td></tr>`).join('')}</table>
-    <div class="kaki">JARI Dashboard · Prototype · seluruh angka adalah angka contoh</div>
+    <div class="kaki">JARI WebApp · Prototype · seluruh angka adalah angka contoh</div>
     <script>window.onload=()=>window.print()<\/script></body></html>`);
   w.document.close();
 }
