@@ -336,7 +336,7 @@ export function buatApi(q) {
   /* ================= fungsi API ================= */
   const fn = {};
 
-  fn.versi = async () => ({ versi: '2.0.0', nama: 'Dashboard Pengawalan Pipeline', mode: 'prototipe' });
+  fn.versi = async () => ({ versi: '2.0.0', nama: 'JARI WebApp', mode: 'prototipe' });
   fn.istilah = async () => ({ alasanTidakCocok: ALASAN_TIDAK_COCOK, alasanTidakLayak: ALASAN_TIDAK_LAYAK, alasanTutup: ALASAN_TUTUP, statusData: LABEL_STATUS_DATA });
   fn.istilah.tanpaToken = true;
 
